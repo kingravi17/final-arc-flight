@@ -143,9 +143,26 @@ body #game.liveHud:not(.review,.impact) #brake.standby:not(:active) {
 }
 #game.liveHud #brake.standby small {font:700 11px/1 Condensed,sans-serif;letter-spacing:0}
 @media (orientation:portrait) and (max-width:480px) {
+  /* The fallback panel draws the centreline at 61.5% and attitude
+     display below 69.8%. Keep the four levers in a single row between. */
   body.basic #game.liveHud.cockpit:not(.real,.review,.impact) #advanced:not(.compactConfig,[hidden]) {
-    top:auto;
-    bottom:calc(26vh + var(--bottom));
+    display:flex;
+    flex-wrap:nowrap;
+    width:auto;
+    gap:4px;
+    top:calc(61.5% + 16px);
+    bottom:auto;
+    left:50%;
+    right:auto;
+    transform:translateX(-50%);
+    translate:none!important;
+  }
+  body.basic #game.liveHud.cockpit:not(.real,.review,.impact) #advanced:not(.compactConfig) button {
+    flex:none;
+    width:clamp(44px,14vw,58px);
+    height:44px;
+    min-width:44px;
+    padding-inline:1px;
   }
 }
 

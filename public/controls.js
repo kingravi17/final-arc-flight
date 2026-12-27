@@ -320,8 +320,16 @@ export function fly(c, exit, finish, journal, held = {}) {
     // selector clear of the whole cluster and the live flight gauges.
     const row = config.getBoundingClientRect()
     const obstacles = Array.from(game.querySelectorAll(
-      '#hud .gauge,#hud .air-band,#advanced button,#stick,#power,#brake,#tools button'
+      '#hud .gauge,#hud .air-band,#advanced button,#stick,#power,#brake,#tools button,#airRadio,#avionics button'
     ), el => el.getBoundingClientRect()).filter(r => r.width && r.height)
+    // The fallback renderer draws its instruments into a canvas, so
+    // include their screen area along with the DOM flight gauges.
+    if (document.body.classList.contains('basic') && game.classList.contains('cockpit') &&
+        innerWidth <= 480 && innerHeight >= 500 && innerHeight > innerWidth) {
+      const cx = innerWidth / 2
+      obstacles.push({left:cx-92, right:cx+92, top:innerHeight*.615-14, bottom:innerHeight*.615+14},
+        {left:cx-70, right:cx+96, top:innerHeight*.698, bottom:innerHeight})
+    }
     const anchor = rect.left + rect.width/2
     const xs = [anchor - 90, ...obstacles.flatMap(r => [r.left - 186, r.right + 6])]
     const ys = [row.top - 70, row.bottom + 10, ...obstacles.flatMap(r => [r.top - 66, r.bottom + 6])]
