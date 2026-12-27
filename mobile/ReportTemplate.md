@@ -16,7 +16,7 @@ Windows build on {date}. The two Android artifacts use application ID `games.fin
 
 ## Flight and timing tests
 
-All {total} tests across eight suites passed against JavaScript extracted from the signed APK. Tests covered direct and assisted turns, circuit time limits, small-screen joystick placement and dead zones, all nine carrier qualification starts, 288 timing trials, coached and constant-power approaches across eight daily checkrides, replay markers, score preservation, scenery and contact links. Six no-input carrier drills at 57% throttle produced no passes. The [no-input script](verify-drills.mjs) can repeat this check independently.
+All {total} tests passed against JavaScript extracted from the signed APK. Tests covered aircraft-specific approach and rotation speeds, late gear locks, emergency sequences, unannounced takeoff decisions, direct and assisted turns, circuit time limits, small-screen joystick placement and dead zones, all nine carrier qualification starts, 288 timing trials, coached and constant-power approaches across eight daily checkrides, replay markers, score preservation, scenery and contact links. Six no-input carrier drills at 57% throttle produced no passes. The [no-input script](verify-drills.mjs) can repeat this check independently.
 
 ## Apple verification
 
