@@ -8,7 +8,11 @@ The GitHub Pages edition stores scores and flight paths locally. The Cloudflare 
 
 ## Controls
 
-Pull the stick down to lift the nose. Push up to descend. Bank with the horizontal axis. Adjust the throttle on the right. On a keyboard use arrows, W and S for power, Space for brakes, C for the camera and J for the carrier hook. The Controls menu adjusts stick position, size, dead zone and sensitivity.
+Pull the stick down to lift the nose. Push up to descend. Bank with the horizontal axis. Adjust the throttle on the right. On a keyboard use arrows, W and S for power, hold Space for brakes, C for the camera and J for the carrier hook. The Controls menu adjusts stick position, size, dead zone and sensitivity.
+
+Tap **GEAR** or press **G** in flight to raise or lower the wheels. Green **DOWN** means the gear has locked. Transit takes five seconds on the transports or three seconds on the fighter. A red warning and a callout flag unlocked gear on approach below 500 ft. **FLAPS** or **F** cycles 0%, 50% and 100%. Full-flight automation manages both until a manual selection. Re-engage AP to resume the automatic schedule. **H** hides or restores just the stick. Keep pressing the brake through **HELD** until the aircraft stops or the release cue appears.
+
+Assisted controls help with quick course corrections. Hold a turn to bank continuously and let go to level. Heading can wrap through 360°. There are still bank limits for each mode and finite mission boundaries. Realistic mode holds bank until you apply opposite stick.
 
 On the carrier approach start with 57% thrust and aim for 145 kt. In Direct bank release the stick to level on your new heading. Approach assist uses gentle automatic corrections after short inputs. A sustained turn at landing power can stall the aircraft. In the night storm watch for the low-path cue and fly through contact without a flare.
 

@@ -56,6 +56,8 @@ export function installTraining() {
     <dt>Pitch</dt><dd>Stick up or down · ↑ ↓</dd>
     <dt>Fine input</dt><dd>Hold Shift with arrows or A D</dd>
     <dt>Thrust</dt><dd>Right slider · W S</dd>
+    <dt>Gear</dt><dd>Tap GEAR or G in flight · green DOWN before landing</dd>
+    <dt>Flaps</dt><dd>Tap FLAPS or F · 0%, 50%, 100%</dd>
     <dt>Brake</dt><dd>Hold Brake or Space on the ground</dd>
     <dt>Fighter</dt><dd>Hook or J to catch wires. In gusts, rudder or Q/E to steer. Air brake or Space slows the jet.</dd>
     <dt>View</dt><dd>Camera or C · Drag open sky to orbit</dd>

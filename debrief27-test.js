@@ -4,8 +4,9 @@ import {daily,start,step,grade,measure} from './public/flight.js'
 import {landingFocus,replayMarker,replayMarkers,flightReview} from './public/coach.js'
 
 const c=daily('2026-12-26')
-function approach(push){
+function approach(push, offset = 0){
   const f=start(c), tape=[]
+  f.x += offset
   for(let i=0; i<120*60&&!f.done; i++){
     const x=0, y=i>=36 && i<36+push*60?-1:0
     f.stickX=x
@@ -25,10 +26,13 @@ function checkLead(tape,marker) {
   if(tape.at(-1).crash)assert.ok(list.some(m=>m.label==='Impact' && m.index===tape.length-1))
 }
 test('The 16 s Mumbai push identifies a left miss and earlier steering opportunity',()=>{
-  const tape=approach(16), f=tape.at(-1)
+  // With wind taper on short final the same push now reaches the runway.
+  // Offset the starting track to continue probing a genuine lateral miss.
+  const tape=approach(16,-20), f=tape.at(-1)
   assert.equal(f.crash,'Off runway')
   const m=landingFocus(c,tape)
-  assert.equal(m.fact,'27 m left')
+  assert.ok(f.x < -25)
+  assert.equal(m.fact,Math.round(-f.x)+' m left')
   assert.equal(m.label,'Line up')
   assert.equal(m.action,'Bank right earlier.')
   assert.ok(tape[m.index].z < -2900)
@@ -38,7 +42,8 @@ test('The 16 s Mumbai push identifies a left miss and earlier steering opportuni
 test('A 20 s push marks the sustained low glide, without advising a change to an already on-target final speed',()=>{
   const tape=approach(20), f=tape.at(-1)
   const m=landingFocus(c,tape)
-  assert.equal(m.fact,'27 m short')
+  assert.ok(f.z < -15 && f.z > -40)
+  assert.equal(m.fact,Math.round(-f.z)+' m short')
   assert.equal(m.label,'Glide low')
   assert.equal(m.action,'Ease the push earlier.')
   assert.ok(tape[m.index].z < -4100)

@@ -81,7 +81,7 @@ export function bindStick28(game,signal){
     const p=profile, right=p.side==='right'
     game.classList.toggle('rightThumb28',right)
     if(!right && p.size===100 && !p.inset && !p.lift)return
-    if(game.hidden||game.classList.contains('keyFlying')||!$('pauseMenu').hidden)return
+    if(game.hidden||!$('pauseMenu').hidden)return
     const w=game.clientWidth,h=game.clientHeight
     const base=stick.getBoundingClientRect()
     if(!base.width)return
@@ -136,12 +136,17 @@ export function bindStick28(game,signal){
     if(records.some(r=>r.oldValue!==r.target.getAttribute(r.attributeName)))queue()
   })
   changes.observe(game,{attributes:true,attributeFilter:['class'],attributeOldValue:true})
+  // Captions and configuration rows can resize between frames without
+  // changing their hidden state. Refit on size changes, never mid-drag.
+  const sizes = typeof ResizeObserver === 'function' ? new ResizeObserver(queue) : null
   for(const id of [...group,'pauseMenu']){
     const el=$(id)
     if(el)changes.observe(el,{attributes:true,attributeFilter:['hidden'],attributeOldValue:true})
+    if(el && (id==='advanced' || id==='airRadio'))sizes?.observe(el)
   }
   signal.addEventListener('abort',()=>{
     changes.disconnect()
+    sizes?.disconnect()
     if(raf)cancelAnimationFrame(raf)
     clear()
     game.classList.remove('rightThumb28')

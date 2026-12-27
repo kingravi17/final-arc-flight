@@ -9,6 +9,12 @@ const white = '#f0f6ff',
 const rad = Math.PI / 180,
   R = Math.round
 const bearing = (v) => String((R(v) + 360) % 360).padStart(3, '0')
+// vz is exactly zero in a beam-on pass. Preserve that vector and use
+// the aircraft heading only when the aircraft has no ground track.
+export function trackAngle(f) {
+  const vx = f.vx ?? 0, vz = f.vz ?? 0
+  return vx || vz ? Math.atan2(vx, vz) : (f.heading || 0) * rad
+}
 // The range selector uses a shared detent for the panel and enlarged map.
 // A route swaps to the local runway scale for the last 6.25 km.
 export const ranges = [0, 10, 5, 2]
@@ -171,9 +177,7 @@ export function glass(
     vs = f.vs * 196.85,
     hdg = (f.course ?? c.a.hdg) + f.heading
   if (mode === 0) {
-    const pitch = f.ground
-      ? f.pitch + Math.max(0, 2.4 - 1.6 * (f.t - f.touch))
-      : (f.attitude ?? 2.4)
+    const pitch = f.attitude ?? (f.pitch ?? 0) + 2.4
     const loc = clamp((f.err ?? -f.x) / 100, -1, 1),
       gs = clamp((f.h - (300 - f.z) * 0.0524) / 23, -1, 1)
     // A full-width attitude window for a 55–240 px screen. The drawer
@@ -658,17 +662,16 @@ export function glass(
       g.stroke()
       g.fill()
       g.restore()
-      const trackAngle =
-        (f.course ?? c.a.hdg) + Math.atan2(f.vx || 0, f.vz || 1) / rad
+      const track = (f.course ?? c.a.hdg) + trackAngle(f) / rad
       if (mobile) {
         fill(0, 298, 400, 102, '#0c2130')
-        readout('TRK ' + bearing(trackAngle) + '°', 200, 372, 86, white)
+        readout('TRK ' + bearing(track) + '°', 200, 372, 86, white)
       } else if (brief) {
-        readout('TRK ' + bearing(trackAngle) + '°', 12, 379, 40, white, 'left')
+        readout('TRK ' + bearing(track) + '°', 12, 379, 40, white, 'left')
         readout(rangeLabel(c, range), 388, 379, 40, cyan, 'right', 166)
       } else {
         txt(
-          'TRK ' + bearing(trackAngle) + '°',
+          'TRK ' + bearing(track) + '°',
           10,
           369,
           compact ? 23 : 19,
@@ -749,7 +752,7 @@ export function glass(
       line(mag, 6, [x, z], [x, z + 350])
       g.restore()
       g.save()
-      g.rotate(Math.atan2(f.vx || 0, f.vz || 1) + north)
+      g.rotate(trackAngle(f) + north)
       line(teal, mobile ? 9 : 4, [0, 0], [0, 22 - radius])
       g.restore()
       let lastLabel = Infinity
@@ -852,7 +855,7 @@ export function glass(
       )
     g.restore()
     g.save()
-    g.rotate(Math.atan2(f.vx || 0, f.vz || 1) - f.heading * rad)
+    g.rotate(trackAngle(f) - f.heading * rad)
     line(teal, 2, [0, 0], [0, -208])
     g.restore()
     line(yellow, 4, [0, -23], [0, 18])

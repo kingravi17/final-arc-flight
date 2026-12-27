@@ -45,6 +45,7 @@
     <link rel="stylesheet" href="training25.css" />
     <link rel="stylesheet" href="sorties26.css" />
     <link rel="stylesheet" href="stick28.css" />
+    <link rel="stylesheet" href="config30.css" />
   </head>
   <body>
     <main id="main"></main>
@@ -104,11 +105,14 @@
       <div id="advanced" hidden>
         <button id="rudL" aria-label="Left rudder">◀ RUD</button
         ><button id="rudR" aria-label="Right rudder">RUD ▶</button
-        ><button id="gear">GEAR</button><button id="flaps">FLAPS</button
+        ><button id="gear" aria-keyshortcuts="G"><small>GEAR</small> <b>DOWN</b></button
+        ><button id="flaps" aria-keyshortcuts="F" title="Cycle flaps 0%, 50%, 100% (F)"><small>FLAPS</small> <b>100%</b></button
         ><button id="system" hidden>PARK</button
         ><button id="rev" hidden>REV</button>
       </div>
-      <button id="brake">BRAKE</button>
+      <button id="brake" aria-keyshortcuts="Space" aria-label="Hold brake" aria-pressed="false" hidden>
+        <b>BRAKE</b><small>HOLD</small>
+      </button>
       <div id="pauseMenu" hidden>
         <article>
           <h2>Flight paused</h2>

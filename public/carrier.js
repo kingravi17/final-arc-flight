@@ -82,7 +82,7 @@ export function carrierStart(c) {
     clearance: h - deck, glideError: 0, rudder: 0, trim: 0, spoiler: 0,
     turbulence: 0, shear: false, gustTorque: 0, lateralG: 0, dragBrake: 0,
     lastSteer: -10, pathCue: 0, pathCheck: 0, flightPath: gamma / rad,
-    directBank:!!c.directBank && (!c.deckDrill||c.deckDrill.stage==='direct'), sightAssist:c.directBank?0:1,
+    directBank:!!c.directBank && (!c.deckDrill||c.deckDrill.stage==='direct'),
     loadFactor: Math.cos(gamma), bankTime: 0, freeTurn: false, turnBlend: 0,
     energyHeight: h + (ref * kt) ** 2 / (2*g),
     deckBearing: Math.atan2(-(c.offset ?? -18), aim-z)/rad,
@@ -258,12 +258,16 @@ function airborne(f, u, dt) {
   const moving=stormAssist?clamp((f.throttle-60)/10):0
   const assist=held?align+(positive-align)*Math.max(moving,clamp((1-deflection)/.18)):align
   const blend=f.turnBlend**2*(3-2*f.turnBlend)
+  // A gust can put the jet beyond the capture heading before the pilot
+  // eases off. Keep the blended target on the commanded side, allowing
+  // alignment to countersteer only once the stick is centred. Constrain
+  // the target, not the actual bank, so inertia and gusts still act.
+  const target=assist+blend*(52*x-assist)
+  const guided=held?direction*Math.max(2.5*deflection,direction*target):target
   // Direct command is available in the three full recoveries. It never
   // seeks a carrier heading, including just after a reversal or release.
   // The nonlinear stick keeps a gentle approach response near centre.
-  const demand=f.directBank?52*x*(.63+.37*Math.abs(x)):assist+blend*(52*x-assist)
-  f.sightAssist=follow(f.sightAssist??1,
-    f.directBank||f.bankCommand||f.freeTurn?0:1,3.4,dt)
+  const demand=f.directBank?52*x*(.63+.37*Math.abs(x)):guided
   const rollTarget = clamp((demand - f.roll) * rollServo + f.slip * .56, -63, 63)
   const buffet = f.separation * (8 * Math.sin(8.7*f.t) + 11 * Math.sin(3.4*f.t))
   f.rollRate = follow(f.rollRate, rollTarget * authority * (1-.49*f.separation)
@@ -271,7 +275,9 @@ function airborne(f, u, dt) {
   f.roll = clamp(f.roll + f.rollRate * dt, -54, 54)
   if (Math.abs(f.roll) === 54 && f.roll*f.rollRate > 0) f.rollRate = 0
   const bank = f.roll * rad
-  f.pull = y > 0.8 ? Math.min(4, f.pull + dt) : Math.max(0, f.pull - 4 * dt)
+  const pressure = clamp((y-.75)/.25)
+  f.backPressure = follow(f.backPressure ?? pressure, pressure*pressure*(3-2*pressure), 8, dt)
+  f.pull = pressure ? Math.min(4, f.pull + dt) : Math.max(0, f.pull - 4 * dt)
   // The approach trim servo unloads the pilot during small bank manoeuvres.
   // Both terms are limited. A steep turn or a slow aeroplane still sinks.
   // In approach assist, back off bank compensation during a sharp
@@ -283,7 +289,7 @@ function airborne(f, u, dt) {
   // Limit the rate at which the compensation actuator can add nose-up
   // trim as loading changes. The basic lesson retains ideal auto-trim.
   f.trim = f.sea ? f.trim + clamp(trim - f.trim, -dt*7, dt*7) : trim
-  const command = f.trim + 6.2 * y + 12 * clamp((f.pull - 1.25) / 2.4)
+  const command = f.trim + 6.2 * y + 12 * clamp((f.pull - 1.25) / 2.4) * f.backPressure
   const rate = clamp((command - f.pitch) * 3.75, -17, 17) * authority
   f.pitchRate = follow(f.pitchRate, rate - f.separation * (16 - 5 * y), 8, dt)
   f.pitch = clamp(f.pitch + dt * f.pitchRate, -40, 29)
@@ -434,7 +440,7 @@ function checkApproach(f, prevZ, prevHeight, oldDeck, dt, c) {
     f.h = f.deck
     const bank = Math.abs(f.roll - f.deckRoll)
     f.contact = { td, offset: f.x, sink, bank, speed: f.airspeed }
-    if (f.gear < 0.99) return end(f, 'Gear up')
+    if (f.gear < 1 - 1e-8) return end(f, 'Gear up')
     if (f.stall) return end(f, 'Stall')
     if (sink > 1450) return end(f, 'Hard impact')
     if (f.attitude - f.deckPitch > 15) return end(f, 'Tail strike')

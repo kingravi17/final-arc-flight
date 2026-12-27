@@ -66,7 +66,9 @@ export function enroute(f, c, u, dt) {
   // The pilot can unload before full reattachment. Reducing incidence
   // cuts the drag penalty, letting descent and thrust restore energy.
   const unloading = f.ap ? 1 : clamp(-u.y * 1.6)
-  f.accel = clamp(acceleration, -3, 3.2) -
+  // Manual extension in cruise adds drag even when NAV is flying.
+  const addedDrag = (f.gear * .30 + f.flaps * .45) * (f.v / 145) ** 2
+  f.accel = clamp(acceleration - addedDrag, -3, 3.2) -
     separated * (2.5 + 0.7 * clamp(u.y) - 1.75 * unloading)
   f.v = clamp(f.v + dt * f.accel, 60, 365)
   const tas = f.v * kt * Math.exp(alt / 19400)
@@ -109,8 +111,8 @@ export function enroute(f, c, u, dt) {
   f.h += f.vs * dt
   f.t += dt
   const floor = c.geo.altitude(f.x, f.z)
-  f.flaps = delta(f.flaps, (u.flaps = d < 12200 ? 1 : 0), 0.125)
-  f.gear = delta(f.gear, (u.gear = d < 10800 ? 1 : 0), 0.2)
+  f.flaps = delta(f.flaps, (u.flaps = f.selectedFlaps ?? (d < 12200 ? 1 : 0)), 0.125)
+  f.gear = delta(f.gear, (u.gear = f.selectedGear ?? (d < 10800 ? 1 : 0)), 0.2)
   Object.assign(f, {
     phase,
     goal: target,

@@ -20,7 +20,7 @@ import { traffic } from './traffic.js'
 import { airliner } from './airframe.js'
 import { buildWorld } from './environment.js'
 import { papi, clamp, windAt } from './flight.js'
-import { draw as basic } from './scene.js'
+import { chaseBearing, draw as basic } from './scene.js'
 let engine,
   lens,
   disabled = false,
@@ -576,10 +576,7 @@ export function draw(
       y = f.h + 0.33,
       z = c.sector === 1 ? 0 : -f.z
     const yaw = -(f.heading || 0) * rad,
-      pitch =
-        (f.ground
-          ? f.pitch + Math.max(0, 2.4 - 1.6 * (f.t - f.touch))
-          : (f.attitude ?? f.pitch + 2.4)) * rad
+      pitch = (f.attitude ?? f.pitch + 2.4) * rad
     jet.position.set(x, y - (f.hullDrop ?? 0), z)
     scene.userData.ops26?.(f)
     jet.rotation.set(pitch, yaw, -f.roll * rad, 'YXZ')
@@ -714,11 +711,10 @@ export function draw(
       if (w < 560 && aspect <= 1.05 && !reducedMotion.matches) {
         glance = followGlance(level.headTurn ??= {}, runwayGlance(w, h, c, f), f.t)
       } else level.headTurn = null
-      camera.position.set(
-        x - 15 * Math.sin(yaw),
-        y + 5.3 + 15 * Math.sin(pitch),
-        z - 15 * Math.cos(yaw),
-      )
+      // The pilot moves with the aircraft, including roll and the different
+      // distances from the main gear to the flight deck across the fleet.
+      camera.position.set(0, 5.3, -15 * level.profile.length)
+        .applyQuaternion(jet.quaternion).add(jet.position)
       camera.rotation.set(
         pitch -
           (aspect <= 1.05
@@ -746,8 +742,7 @@ export function draw(
               2 *
               Math.tan((camera.fov * rad) / 2)),
         )
-      // Keep camera position continuous through the ±180° heading wrap.
-      const a = orbit + yaw - (f.impact ? 0 : c.route ? 0.28 : 0.68) * Math.sin(yaw)
+      const a = orbit - chaseBearing(f, c)
       camera.position.set(
         x + Math.sin(a) * distance,
         y + 5 + distance * (0.214 + lift + 0.29 * climb),

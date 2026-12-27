@@ -1,14 +1,26 @@
 // All callouts are game aids, independent of the score.
+// Use radio height above terrain or the moving deck, not MSL. The two
+// low-pass missions intentionally fly with retracted gear and never land.
+export function gearWarning(c, f) {
+  if (f.ground || f.rolling || f.done || f.gear == null || f.gear >= 1 - 1e-8 ||
+      c.sortie?.gearUp || f.bolter || f.wire) return false
+  const arriving = c.sector === 1 ? f.phase === 'DESCENT' : !c.takeoff
+  if (!arriving && !(f.vs < -1 && !f.rolling)) return false
+  const height = c.carrier ? f.h - (f.deck ?? 0) : f.clearance ?? f.h
+  return height <= 152.4 && f.vs < 1
+}
+
 export function warning(c, f) {
   if (f.ground || f.rolling || f.done) return ''
   if (f.stall) return 'STALL · NOSE DOWN'
   if (f.nearStall) return 'STALL RISK · EASE STICK'
   if (f.shear) return 'WIND SHEAR'
-  if (c.carrier) return '' // Deck hazards use relative motion and the fighter-specific cues.
+  if (c.carrier) return gearWarning(c, f) ? 'GEAR NOT DOWN' : ''
   if (c.sector === 1) {
     const height = f.clearance ?? f.h
     if (height + Math.min(0, f.vs) * 8 < 45) return 'TERRAIN · PULL UP'
     if (height < 200 && f.vs < -8) return 'SINK RATE'
+    if (gearWarning(c, f)) return 'GEAR NOT DOWN'
     if (Math.abs(f.roll) > 40) return 'BANK ANGLE'
     return ''
   }
@@ -25,8 +37,8 @@ export function warning(c, f) {
     if (margin < 2 && (!c.takeoff || f.vs < 0 || ground > 8))
       return 'TERRAIN · PULL UP'
   }
-  if (!c.takeoff && !c.sortie?.gearUp && f.h < 125 && f.gear < 0.99) return 'GEAR NOT DOWN'
   if (f.h < 46 && f.vs < -9) return 'PULL UP'
+  if (gearWarning(c, f)) return 'GEAR NOT DOWN'
   if (f.h < 105 && f.vs < -6.3) return 'SINK RATE'
   if (f.h < 50 && Math.abs(f.roll) > 14) return 'BANK ANGLE'
   return ''

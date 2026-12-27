@@ -76,11 +76,15 @@ export function runwayGlance(w, h, c, f) {
       c.sector === 1 || (c.takeoff && c.sector !== 2) || !(f.z < -180)) return 0
   const wind = ease((Math.abs(c.cross || 0) - 9) / 10)
   if (!wind) return 0
-  const relative = Math.atan2(-(f.x || 0), 300 - f.z) - (f.heading || 0) * rad
+  const aim = Math.atan2(-(f.x || 0), 300 - f.z)
+  const relative = aim - (f.heading || 0) * rad
   const delta = Math.atan2(Math.sin(relative), Math.cos(relative))
   const front = ease((38 - Math.abs(delta) / rad) / 19)
   const approach = ease((-f.z - 180) / 980)
-  return clamp(0.59 * delta, -0.097, 0.097) * wind * front * approach
+  // Compensate for the forecast crab at the nominal 140 kt approach.
+  // Basing this offset on live heading canceled part of the pilot's turn.
+  const crab = Math.asin(clamp(c.cross / 140, -0.4, 0.4))
+  return clamp(0.59 * (aim + crab), -0.097, 0.097) * wind * front * approach
 }
 
 // A short head movement follows sustained corrections, not every gust.

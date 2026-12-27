@@ -16,7 +16,7 @@ try{
    await p.goto(base+'/refresh?mission=storm',{waitUntil:'domcontentloaded'})
    await p.waitForSelector('#startMission',{timeout:16000})
    assert.match(await p.innerText('h2'),/black squall/i)
-   assert.match(await p.innerText('.brand'),/29\.0\.1/)
+   assert.match(await p.innerText('.brand'),/30\.0\.0/)
    assert.deepEqual(errors,[])
    console.log('PASS',denied?'denied worker access':'blocked worker registration')
    await p.close()

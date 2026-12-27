@@ -145,11 +145,12 @@ const dynamicRef = 0.5 * 1.225 * reference ** 2 * area
 const trimCL = (mass * gravity * Math.cos(3 * rad)) / dynamicRef
 const trimDrag = dynamicRef * (0.039 + 0.019 + 0.029 + 0.047 * trimCL ** 2)
 const gustStrength = (c) => c.gust ?? Math.abs(c.cross) * 0.073 + 0.22
+const windGradient = h => 0.72 + 0.28 * Math.pow(clamp(h / 105), 0.38)
 export function windAt(c, h, z, t) {
   const seed = (c.seed ?? 0) % 37,
     phase = seed + t * 0.31 + z * 0.0017
   const strength = gustStrength(c)
-  const gradient = 0.72 + 0.28 * Math.pow(clamp(h / 105), 0.38)
+  const gradient = windGradient(h)
   const shear = (c.shear ? 1 : 0) * Math.exp(-(((z + 970) / 235) ** 2))
   // A radial outflow produces a headwind gain before the downdraft and
   // a loss of headwind beyond it. Each component is sampled at the same point.
@@ -176,28 +177,45 @@ export function windAt(c, h, z, t) {
     shear: shear > 0.16,
   }
 }
-// A short assisted nudge is a precision correction relative to the runway.
-// A sustained deflection blends into bank command. Level the wings when the
-// pilot releases the stick, preserving the new heading until NAV is engaged.
-export function turnBank(f, x, dt, correction, maxBank) {
-  // A centred stick near the runway course brings back fine alignment.
-  if (f.ap || (f.sector !== 1 && Math.abs(x) < 0.05 && Math.abs(f.yaw) < 8)) {
-    f.turnHold = 0
-    f.bankControl = false
+// Precision taps steer onto a parallel track. As the input persists, blend
+// into proportional bank and progressively keep the new course on release.
+// Never switch control laws at a heading boundary (including ±180°).
+function ease01(n) {
+  const a = clamp(n)
+  return a * a * (3 - 2 * a)
+}
+
+export function turnBank(f, x, dt, correction, maxBank, captureTime = 1.2) {
+  if (f.ap) {
+    f.turnHold = f.retainCourse = 0
     return correction
   }
-  if (!f.bankControl) {
-    const direction = Math.abs(x) > 0.05 ? Math.sign(x) : 0
-    f.turnHold = direction * (
-      dt * (0.25 + 0.75 * x * x) +
-      (direction === Math.sign(f.turnHold || 0) ? Math.abs(f.turnHold || 0) : 0)
-    )
-    const blend = clamp((Math.abs(f.turnHold) - 1.2) / 0.8)
-    if (blend < 1) return correction + blend * blend * (3 - 2 * blend) *
-      (maxBank * x - correction)
-    f.bankControl = true
+  const sign = Math.sign(x)
+  if (!sign) {
+    const keep = f.retainCourse || 0
+    if (f.turnHold && keep > 0 && keep < 1) {
+      // Estimate the residual turn while rolling out. Interpolating the
+      // target (rather than the gain) prevents a delayed snap to runway.
+      const lead = .42 * gravity * Math.tan(f.roll * rad) / (Math.max(60, f.v) * kt * rad)
+      f.rolloutCourse = (f.yaw + lead) * keep
+    }
+    f.turnHold = 0
+    if (!keep) return clamp(correction, -15, 15)
+    if (keep === 1) return 0
+    return clamp(wrapHeading(f.rolloutCourse - f.yaw) * 2.46, -15, 15)
   }
-  return maxBank * x
+  const elapsed = dt + (Math.sign(f.turnHold) === sign ? Math.abs(f.turnHold) : 0)
+  f.turnHold = sign * elapsed
+  const blend = ease01((elapsed - 1.2) / .8)
+  // A second steering command after a deliberate turn is still direct
+  // control. Only an explicit NAV engagement restores course capture.
+  f.retainCourse = Math.max(f.retainCourse || 0, ease01((elapsed - captureTime) / 1.25))
+  const input = Math.abs(x)
+  const demand = sign * Math.max(6 * input, sign * correction)
+  const mix = Math.max(blend, f.retainCourse)
+  // The outer part of the throw progressively gives access to steep turns.
+  const extra = (maxBank - 30) * ease01((elapsed - 3.25) / 1.85) * input ** 2
+  return demand + mix * ((30 + extra) * x - demand)
 }
 
 export function wrapHeading(degrees) {
@@ -266,10 +284,11 @@ function physics(f, c, u, dt) {
     )
     f.attitude = f.pitch
     const q = 0.5 * rho * tas ** 2 * area
-    const lift = q * (0.64 + 0.096 * f.pitch)
+    f.flaps += clamp((u.flaps ?? f.flaps) - f.flaps, -dt / 8, dt / 8)
+    const lift = q * (0.48 + 0.32 * f.flaps + 0.096 * f.pitch)
     const thrust = profile.thrust * (f.power / 100) ** 1.22
     const accel =
-      (thrust - q * (0.056 + 0.00085 * f.pitch ** 2)) / mass -
+      (thrust - q * (0.0415 + 0.029 * f.flaps + 0.00085 * f.pitch ** 2)) / mass -
       0.16 * clamp(1 - lift / (mass * gravity)) -
       f.brakePressure * profile.brakes * (c.wet ? 3.2 : 4.7)
     f.vz = f.parking ? 0 : Math.max(0, f.vz + dt * accel)
@@ -298,15 +317,15 @@ function physics(f, c, u, dt) {
   if (f.ground) {
     f.roll = follow(f.roll, 0, 4)
     f.pitch = follow(f.pitch, 0, 2)
+    f.attitude = follow(f.attitude ?? f.pitch, 0, 2)
     f.power = follow(f.power, 0, 1.64)
     f.brakePressure = follow(f.brakePressure, u.brake ? 1 : 0, 4.5)
     f.reverse = follow(f.reverse, !c.sortie?.powerOut && u.brake && f.v > 52 ? 1 : 0, 2.25)
     f.heading = follow(f.heading, clamp(u.x + rudder, -1, 1) * 4, 1.96)
     const speed = f.v * kt,
       relative = speed + wind.head * kt
-    f.x +=
-      dt *
-      (speed * Math.sin(f.heading * rad) + (wind.cross * 0.014 * speed) / 72)
+    f.vx = speed * (Math.sin(f.heading * rad) + wind.cross * 0.014 / 72)
+    f.x += dt * f.vx
     // Rolling resistance, spoiler drag, speed-limited reverse and wet tyre friction.
     const decel =
       0.51 +
@@ -315,10 +334,11 @@ function physics(f, c, u, dt) {
       f.reverse * 0.38
     f.v = Math.max(0, (speed - decel * dt) / kt)
     f.groundSpeed = f.v
-    f.z += dt * f.v * kt * Math.cos(f.heading * rad)
+    f.vz = f.v * kt * Math.cos(f.heading * rad)
+    f.z += dt * f.vz
     if (Math.abs(f.x) > 25 || f.z > c.a.len) return fail('Runway excursion')
     if (f.v < 0.5) {
-      f.v = 0
+      f.groundSpeed = f.vx = f.vz = f.v = 0
       f.done = true
     }
     return
@@ -342,12 +362,15 @@ function physics(f, c, u, dt) {
   const track = Math.atan2(ax, az),
     gamma = Math.atan2(ay, horizontal)
   f.v = (V * rhoRatio) / kt
-  const crab = -Math.asin(clamp((0.82 * c.cross * kt) / V, -0.6, 0.6))
+  // Follow the same boundary-layer taper as the wind field. Correcting
+  // for the full wind at altitude all the way to the wheels over-crabbed.
+  const crab = -Math.asin(clamp((0.82 * c.cross * windGradient(f.h) * kt) / V, -0.6, 0.6))
   const bias = c.manual ? 0 : crab
   f.yaw = wrapHeading((track - bias) / rad)
   let bankDemand = c.manual || c.real
-    ? u.x * 30
-    : turnBank(f, u.x, dt, clamp(wrapHeading(u.x * 9.6 - f.yaw) * 2.46, -24, 24), 30)
+    ? u.x * (30 + 16 * u.x ** 2)
+    : turnBank(f, u.x, dt, clamp(wrapHeading(u.x * 9.6 - f.yaw) * 2.46, -24, 24),
+        42, c.sortie?.drop ? 3.85 : c.gates ? 2.65 : 1.2)
   const turbulence = (wind.cross - c.cross) * 0.46 * Math.sin(f.t * 1.57)
   const authority = c.real
     ? clamp((f.v / f.perf.vr) ** 2, 0.28, 1.05) *
@@ -358,8 +381,8 @@ function physics(f, c, u, dt) {
   if (c.real) {
     f.bankTrim = clamp(
       (f.bankTrim ?? f.roll) + dt * u.x * 22 * profile.roll * authority,
-      -36,
-      36,
+      -50,
+      50,
     )
     const gust = gustStrength(c)
     const gustTilt =
@@ -375,23 +398,25 @@ function physics(f, c, u, dt) {
       : clamp((bankDemand + turbulence - f.roll) * 3.4 * profile.roll, -32, 32),
     7.2 * profile.roll,
   )
-  f.roll = clamp(f.roll + dt * f.rollRate, -36, 36)
+  f.roll = clamp(f.roll + dt * f.rollRate, -53, 53)
   f.power = follow(
     f.power,
     c.sortie?.powerOut ? 0 : u.throttle,
     (u.throttle > f.power ? 0.79 : 1.16) * profile.spool,
   )
   // Short pulls flare. Sustained back pressure can exceed the critical angle.
-  f.pull =
-    !f.ap && u.y > 0.8
-      ? Math.min(4, (f.pull || 0) + dt)
-      : Math.max(0, (f.pull || 0) - dt * 4)
+  // Blend the extra pull over the outer quarter of the stick. A one-pixel
+  // input change should never arm a full elevator command.
+  const pull = f.ap ? 0 : ease01((u.y - .75) / .25)
+  f.pull = clamp((f.pull || 0) + dt * (pull ? 1 : -4), 0, 4)
+  f.backPressure = follow(f.backPressure ?? pull, pull, 8)
   // Silent final starts with nose-down trim to preserve speed on the
   // unpowered descent. The pilot still controls pitch and flare.
   const pitchCommand =
-    (c.sortie?.trim ?? 0) + clamp((f.pull - 1.3) / 2.2) * 15 +
+    (c.sortie?.trim ?? 0) + clamp((f.pull - 1.3) / 2.2) * 15 * f.backPressure +
     u.y * (c.manual || c.route ? 8 : 5.8) +
-    (c.manual ? 0 : 9 * (1 - Math.cos(f.roll * rad)))
+    (c.manual ? 0 : Math.min(5.2, (9 + 4 * ease01((Math.abs(f.roll) - 26) / 16)) *
+      (1 / Math.cos(f.roll * rad) - 1)))
   const critical = 12.8 + 1.3 * f.flaps
   const separated = f.separation || 0
   // A separated wing loses pitch stability. Reduce the trim servo's
@@ -497,7 +522,7 @@ function physics(f, c, u, dt) {
         (2 * mass * gravity) /
           (1.225 * area * maxLift(f.flaps) * Math.cos(bank)),
       ) / kt
-    : (114 + 14 * (1 - f.flaps)) / Math.sqrt(Math.max(0.65, Math.cos(bank)))
+    : (114 + 14 * (1 - f.flaps)) / Math.sqrt(Math.max(0.5, Math.cos(bank)))
   // The published 1g minimum is a warning reference. An unloaded wing can
   // still be attached below it. Entry and recovery depend on incidence.
   f.stall = f.separation > (f.stall ? 0.11 : 0.18)
@@ -558,7 +583,7 @@ function physics(f, c, u, dt) {
       speed: f.v,
     }
   if (c.real && Math.abs(f.heading) > 7) return fail('Excessive crab')
-  if (f.gear < 0.99) return fail('Gear up')
+  if (f.gear < 1 - 1e-8) return fail('Gear up')
   if (f.stall) return fail('Stall')
   if (impact > 1050) return fail('Hard impact')
   if (Math.abs(f.roll) > 15 || Math.abs(f.heading) > 12)

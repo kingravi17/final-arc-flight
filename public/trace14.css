@@ -1,15 +1,71 @@
+#game.liveHud #brake {
+  touch-action: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  padding: 5px 4px 8px;
+  line-height: 1;
+  font-family: Barlow, sans-serif;
+}
+#brake :is(b, small) {
+  display: block;
+  pointer-events: none;
+}
+#brake small {
+  margin-top: 3px;
+  color: inherit;
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: .08em;
+  line-height: 1;
+}
 #game.liveHud #brake:is(:active, [aria-pressed='true']) {
-  background: linear-gradient(
-    to top,
-    #64e6ce var(--pressure, 100%),
-    #bef8ea var(--pressure, 100%)
-  ) !important;
+  background: #83f4d9 !important;
   color: #032b31 !important;
   box-shadow:
     0 0 0 2px #031929,
     0 0 0 4px #75e6cf,
     inset 0 4px 5px #16423955;
   border-color: #c1ffee !important;
+}
+#game.liveHud #brake:has(small:not([hidden]))::after {
+  content: '';
+  position: absolute;
+  bottom: 3px;
+  left: 12%;
+  right: 12%;
+  height: 3px;
+  background: currentColor;
+  pointer-events: none;
+  border-radius: 2px;
+  transform: scaleX(var(--pressure, 0));
+}
+#game.liveHud #brake.now small::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin: 0 6px 2px 0;
+  border: solid currentColor;
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #game.liveHud #brake.now small::before {
+    animation: holdBrake .95s ease-in-out infinite;
+  }
+  #game.liveHud #brake::after {
+    transition: transform 70ms linear;
+  }
+  #game.liveHud #brake :is(b,small) {
+    transition: transform 100ms ease;
+  }
+  #game.liveHud #brake[aria-pressed='true'] :is(b,small) {
+    transform: translateY(1px) scale(.95);
+  }
+}
+@keyframes holdBrake {
+  0%, 100% { transform: translateY(-2px) rotate(45deg); }
+  50% { transform: translateY(2px) rotate(45deg); }
 }
 .trace {
   width: min(94vw, 600px);
@@ -252,7 +308,7 @@
 /* Keep the centre brake reachable under the radio in exterior views. */
 @media (orientation: landscape) {
   body
-    #game.liveHud:not(.review, .impact, .keyFlying):has(#brake:not([hidden]))
+    #game.liveHud:not(.review, .impact):has(#brake:not([hidden]))
     #airRadio {
     bottom: calc(var(--bottom) + 65px);
     top: auto;

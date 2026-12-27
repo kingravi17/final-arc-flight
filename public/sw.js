@@ -1,4 +1,4 @@
-const version = 'final-arc-v29.0.1'
+const version = 'final-arc-v30.0.0'
 const shell = [
   '/',
   '/index.html',
@@ -40,6 +40,7 @@ const shell = [
   '/captains.webp',
   '/pilot.css',
   '/hud11.css',
+  '/config30.css',
   '/coach.css',
   '/coach.js',
   '/review.css',

@@ -219,7 +219,7 @@
   body #game.liveHud.rightThumb28 #advanced #rudL {right:calc(var(--right) + 169px)}
 }
 @media (orientation:landscape) and (max-height:510px) and (max-width:559px) {
-  body #game.liveHud:not(.review,.impact,.keyFlying) #advanced {
+  body #game.liveHud:not(.review,.impact) #advanced {
     display:flex;
     align-items:center;
     gap:2px;
@@ -229,7 +229,7 @@
     right:auto;
     transform:none;
   }
-  body #game.liveHud:not(.review,.impact,.keyFlying) #advanced button {
+  body #game.liveHud:not(.review,.impact) #advanced button {
     padding:0;
     width:44px;
     min-width:44px;

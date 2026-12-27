@@ -1,5 +1,16 @@
 import { airframe } from './fleet.js'
 import { clamp, papi, random } from './flight.js'
+// Frame the actual ground track in a crosswind. A camera spring tied to
+// runway heading compressed every turn near final and accelerated as the
+// pilot flew away. This signed drift is independent of the runway axis.
+export function chaseBearing(f, c) {
+  const heading = (f.heading || 0) * Math.PI / 180
+  if (f.impact || f.vx == null || f.vz == null) return heading
+  const { vx, vz } = f
+  const lateral = vx * Math.cos(heading) - vz * Math.sin(heading)
+  const drift = lateral / Math.max(25, Math.hypot(vx, vz))
+  return heading + (c.route ? 0.28 : 0.68) * clamp(drift, -0.3, 0.3)
+}
 export function draw(
   canvas,
   c,
@@ -74,7 +85,7 @@ export function draw(
     ? -0.34
     : tower
       ? Math.atan2(-130, f.z - 600) + orbit
-      : orbit + attitudeYaw - (pit || f.impact ? 0 : c.route ? 0.28 : 0.68) * sin(attitudeYaw)
+      : pit ? attitudeYaw + orbit : chaseBearing(f, c) - orbit
   const Y = pit
     ? f.h + 5
     : tower
@@ -149,15 +160,22 @@ export function draw(
     w + margin * 2,
     h + margin * 2,
   )
-  const sun = w * (0.77 - yaw * 0.53),
+  // Keep the celestial and sea references moving through a full turn,
+  // even when the runway has gone out of view over open water.
+  const azimuth = 0.51 - yaw
+  const sun = w * (0.5 + Math.atan2(sin(azimuth), cos(azimuth)) * 0.53),
     sy = H - h * 0.155
   const glow = g.createRadialGradient(sun, sy, 0, sun, sy, h * 0.38)
   glow.addColorStop(0, night ? '#ffffff55' : '#fff6b9e0')
   glow.addColorStop(1, '#fff5ab00')
   box(glow, 0, 0, w, h)
   dot('#fff9df', sun, sy, h * (night ? 0.025 : 0.048))
+  const skyX = () => {
+    const u = rand() - (yaw * 3) / (2 * pi)
+    return (u - Math.floor(u)) * w
+  }
   for (let i = 0; i < 48; i++) {
-    const x = rand() * w,
+    const x = skyX(),
       y = H - rand() * h * 0.44
     if (night) dot('#fff9', x, y, rand() * 1.25)
     else {
@@ -220,7 +238,7 @@ export function draw(
     Math.max(h * 3, h - H) + margin,
   )
   for (let i = 0; i < 175; i++) {
-    const x = rand() * w,
+    const x = skyX(),
       y = H + rand() ** 2 * h * 0.8
     box(
       sea ? '#ffeeb34a' : night ? '#ffc17599' : '#eed5ac27',
@@ -353,6 +371,7 @@ export function draw(
       'abcdefg',
       'abcdfg',
     ][+ch]
+    if (!segments) continue
     for (const s of segments) {
       const [x, z, b, l] = {
         a: [0, 26, 9, 3],
@@ -471,8 +490,8 @@ export function draw(
       '#384d63',
       '#657d90',
     ],
-    navy = '#' + profile.tail.toString(16).padStart(6, '0'),
-    orange = '#' + profile.color.toString(16).padStart(6, '0')
+    navy = '#' + (profile.tail ?? 0x304253).toString(16).padStart(6, '0'),
+    orange = '#' + (profile.color ?? 0x94a2a9).toString(16).padStart(6, '0')
   tube(
     0,
     4,
@@ -500,8 +519,8 @@ export function draw(
       '#688699',
       [t, 3.6, -3],
       [17 * t, 4.6, -7],
-      [13 * t, 4.2, -7],
-      [t, 3.4, -5],
+      [13 * t, 4.6 - (f.flaps ?? 1) * 0.4, -7],
+      [t, 3.6 - (f.flaps ?? 1) * 0.2, -5],
     )
     face(orange, [17 * t, 4.6, -7], [18 * t, 7, -7], [17 * t, 4.6, -4.9])
     face(
@@ -535,24 +554,28 @@ export function draw(
       ],
       Array(6).fill('#182334'),
     )
-    tube(
-      2.65 * t,
-      0.94,
-      0.45,
-      [
-        [-1, 0],
-        [-1, 1],
-        [1, 1],
-      ],
-      Array(6).fill('#152435'),
-    )
-    face(
-      '#30415b',
-      [2.5 * t, 0.8, -0.5],
-      [2.9 * t, 0.8, -0.5],
-      [2.9 * t, 3, 0],
-      [2.5 * t, 3, 0],
-    )
+    const gear = f.gear ?? 1
+    if (gear > 0.01) {
+      const hub = 3 - 2.06 * gear
+      tube(
+        (1 + 1.65 * gear) * t,
+        hub,
+        0.45,
+        [
+          [-1, 0],
+          [-1, 1],
+          [1, 1],
+        ],
+        Array(6).fill('#152435'),
+      )
+      face(
+        '#30415b',
+        [(0.85 + 1.65 * gear) * t, hub, -0.5],
+        [(1.25 + 1.65 * gear) * t, hub, -0.5],
+        [2.9 * t, 3, 0],
+        [2.5 * t, 3, 0],
+      )
+    }
     for (let j = 0; j < 17; j++) {
       const z = -7 + j * 1.19
       face(
