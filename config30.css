@@ -87,7 +87,8 @@ body #game.liveHud:not(.review,.impact) #advanced :is(#gear,#flaps):active {back
 }
 
 @media (min-width:960px) and (max-width:1100px) and (min-height:600px) {
-  body #game.liveHud.real:not(.cockpit,.review,.impact) #airRadio:not([hidden]) {
+  body #game.liveHud.real:not(.cockpit,.review,.impact) #airRadio:not([hidden]),
+  body #game.liveHud:not(.cockpit,.review,.impact):has(#advanced:not(.compactConfig,[hidden])) #airRadio:not([hidden]) {
     max-width:calc(100% - 700px);
   }
 }
