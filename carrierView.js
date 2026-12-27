@@ -1,0 +1,2477 @@
+// Deck coordinates are metres relative to the stern. Positive Z in the
+// flight model is bow-wards (negative WebGL Z); Y=0 is the mean deck.
+import * as T from './three.js'
+import {
+  deckRoll,
+  deckHeight,
+  deckOutline,
+  wires,
+  shipKnots,
+} from './carrier.js'
+import { hasSky, skyFor, skyPainter, solarVector } from './sky14.js'
+import { stormFlash } from './jetAudio24.js'
+import { impactFX } from './impact.js'
+
+const PI = Math.PI,
+  rad = PI / 180,
+  rate = shipKnots * 0.514444
+function rng() {
+  let s = 948273
+  return () => (s = (Math.imul(1664525, s) + 1013904223) >>> 0) / 4294967296
+}
+function canvas(w, h, paint) {
+  const cv = document.createElement('canvas')
+  cv.width = w
+  cv.height = h
+  if (paint) paint(cv.getContext('2d'), w, h)
+  const tex = new T.CanvasTexture(cv)
+  tex.colorSpace = T.SRGBColorSpace
+  return tex
+}
+function mesh(group, geometry, material, x = 0, y = 0, z = 0) {
+  const m = new T.Mesh(geometry, material)
+  m.position.set(x, y, z)
+  group.add(m)
+  return m
+}
+function batch(group, unlit = false) {
+  // Pack the small solid parts into one vertex-colour draw. Analytic smooth
+  // normals survive on cylinders and ellipsoids, with flat normals on plates.
+  const p = [],
+    n = [],
+    c = [],
+    idx = [],
+    color = new T.Color(),
+    unit = new T.Vector3(0, 1, 0)
+  function push(g, hex) {
+    color.setHex(hex)
+    const a = g.attributes,
+      base = p.length / 3
+    for (let i = 0; i < a.position.count; i++) {
+      p.push(a.position.getX(i), a.position.getY(i), a.position.getZ(i))
+      n.push(a.normal.getX(i), a.normal.getY(i), a.normal.getZ(i))
+      c.push(color.r, color.g, color.b)
+    }
+    if (g.index)
+      for (let i = 0; i < g.index.count; i++) idx.push(g.index.getX(i) + base)
+    else for (let i = 0; i < a.position.count; i++) idx.push(base + i)
+    g.dispose()
+  }
+  function quad(a, b, d, e, hex) {
+    const geo = new T.BufferGeometry()
+    geo.setAttribute(
+      'position',
+      new T.Float32BufferAttribute([...a, ...b, ...d, ...e], 3),
+    )
+    geo.setIndex([0, 1, 2, 0, 2, 3])
+    geo.computeVertexNormals()
+    push(geo, hex)
+  }
+  function box(x, y, z, w, h, l, col, rot = 0) {
+    push(new T.BoxGeometry(w, h, l).rotateY(rot).translate(x, y, z), col)
+  }
+  function oval(x, y, z, w, h, l, col) {
+    push(new T.SphereGeometry(1, 16, 9).scale(w, h, l).translate(x, y, z), col)
+  }
+  function rod(a, b, r, col, r2 = r, k = 8) {
+    const vec = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
+    const g = new T.CylinderGeometry(r2, r, vec.length(), k)
+    g.applyQuaternion(
+      new T.Quaternion().setFromUnitVectors(unit, vec.normalize()),
+    )
+    push(
+      g.translate((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2),
+      col,
+    )
+  }
+  function finish() {
+    const g = new T.BufferGeometry()
+    for (const [name, values] of [
+      ['position', p],
+      ['normal', n],
+      ['color', c],
+    ])
+      g.setAttribute(name, new T.Float32BufferAttribute(values, 3))
+    g.setIndex(idx)
+    return mesh(
+      group,
+      g,
+      unlit
+        ? new T.MeshBasicMaterial({ vertexColors: true, side: T.DoubleSide })
+        : new T.MeshPhongMaterial({
+            vertexColors: true,
+            side: T.DoubleSide,
+            specular: 0x181f25,
+            shininess: 26,
+          }),
+    )
+  }
+  return { quad, box, oval, rod, push, finish }
+}
+// All texture UVs are in airframe space. The small tiled grayscale map is
+// generated on mission entry, with millimetre-scale joints and wider access
+// panels. Mips integrate the fasteners into the finish on distant airframes.
+function maintenanceSkin() {
+  const roll = rng()
+  const plate = canvas(640, 640, (g, w, h) => {
+    g.fillStyle = '#9a9a9a'
+    g.fillRect(0, 0, w, h)
+    for (let y = 0; y < h; y += 160) {
+      let x = 0
+      while (x < w) {
+        const width = Math.min(w - x, 80 * (1 + Math.floor(roll() * 3)))
+        const v = 134 + Math.round(32 * roll())
+        g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')'
+        g.fillRect(x, y, width, 160)
+        g.strokeStyle = '#444'
+        g.lineWidth = 2
+        g.strokeRect(x + 0.5, y + 0.5, width, 160)
+        g.strokeStyle = '#b8b8b8'
+        g.lineWidth = 1
+        g.strokeRect(x + 2.5, y + 2.5, width - 5, 155)
+        g.fillStyle = '#626262'
+        for (let i = 8; i < width; i += 10) g.fillRect(x + i, y + 5, 2, 2)
+        for (let i = 8; i < 160; i += 10) g.fillRect(x + 5, y + i, 2, 2)
+        if (roll() < 0.42 && width >= 160) {
+          g.strokeStyle = '#636363'
+          g.lineWidth = 1.7
+          g.strokeRect(x + 29, y + 41, 61, 42)
+          for (let j = 0; j < 6; j++) g.fillRect(x + 34, y + 47 + j * 5, 34, 2)
+          g.fillRect(x + 102, y + 108, 16, 4)
+        }
+        x += width
+      }
+    }
+    for (let i = 0; i < 1230; i++) {
+      g.fillStyle = roll() > 0.5 ? '#00000010' : '#ffffff12'
+      g.fillRect(w * roll(), h * roll(), 0.5 + roll() * 2, 2 + roll() * 30)
+    }
+    const pixels = g.getImageData(0, 0, w, h),
+      d = pixels.data
+    for (let i = 0; i < d.length; i += 4)
+      d[i] = d[i + 1] = d[i + 2] = d[i] + (roll() - 0.5) * 25
+    g.putImageData(pixels, 0, 0)
+  })
+  plate.wrapS = plate.wrapT = T.RepeatWrapping
+  plate.colorSpace = T.NoColorSpace
+  plate.anisotropy = 2
+  return plate
+}
+
+// A small light-space depth image of the actual moving fighter. Cache it
+// relative to the jet so translating at 145 knots doesn't invalidate it.
+// The sun view is also used on the aircraft itself, e.g. the fins shade the
+// engines and cast shadows on the deck or waves at the correct pitch.
+function fighterOcclusion(engine, jet, body, canopy, light) {
+  const shadow = new T.WebGLRenderTarget(512, 512, {
+    depthBuffer: true,
+    stencilBuffer: false,
+  })
+  shadow.depthTexture = new T.DepthTexture(512, 512, T.UnsignedIntType)
+  shadow.depthTexture.minFilter = shadow.depthTexture.magFilter =
+    T.NearestFilter
+  const scene = new T.Scene(),
+    cam = new T.OrthographicCamera(-11, 11, 11, -11, 0.1, 48)
+  const matte = new T.MeshBasicMaterial({
+    side: T.DoubleSide,
+    colorWrite: false,
+  })
+  mesh(scene, body.geometry, matte)
+  const glass = mesh(scene, canopy.geometry, matte)
+  glass.position.copy(canopy.position)
+  glass.scale.copy(canopy.scale)
+  const inverse = new T.Matrix4(),
+    toLight = new T.Matrix4(),
+    worldToLight = new T.Matrix4()
+  const local = new T.Vector3(),
+    last = new T.Vector3(),
+    centre = new T.Vector3(0, 2, -2.35)
+  let clock = -1,
+    ready = false
+  const uniforms = {
+    depthPass: { value: shadow.depthTexture },
+    lightMatrix: { value: worldToLight },
+  }
+  function refresh(t, seat) {
+    jet.updateMatrixWorld(true)
+    inverse.copy(jet.matrixWorld).invert()
+    local.copy(light).transformDirection(inverse)
+    if (
+      !ready ||
+      (Math.abs(t - clock) > 0.045 &&
+        (last.dot(local) < 0.99996 ||
+          (Math.abs(t - clock) > 1 && last.dot(local) < 0.999999)))
+    ) {
+      cam.position.copy(centre).addScaledVector(local, 22)
+      cam.lookAt(centre)
+      cam.updateMatrixWorld()
+      toLight.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse)
+      const target = engine.getRenderTarget(),
+        clear = engine.autoClear
+      try {
+        engine.autoClear = true
+        engine.setRenderTarget(shadow)
+        engine.render(scene, cam)
+      } finally {
+        engine.setRenderTarget(target)
+        engine.autoClear = clear
+      }
+      clock = t
+      ready = true
+      last.copy(local)
+    }
+    worldToLight.multiplyMatrices(toLight, inverse)
+  }
+  return {
+    uniforms,
+    refresh,
+    dispose() {
+      matte.dispose()
+      shadow.dispose()
+    },
+  }
+}
+const shadowCode = `
+ uniform sampler2D depthPass;
+ uniform mat4 lightMatrix;
+ float fighterShade(vec3 world,float bias,float radius){
+   vec3 samplePos=(lightMatrix*vec4(world,1.)).xyz*.5+.5;
+   if(any(greaterThan(abs(samplePos.xy-.5),vec2(.496))) || samplePos.z<.15)return 0.;
+   vec2 r=vec2(radius/512.);
+   float h=samplePos.z-bias;
+   return .25*(
+      step(texture2D(depthPass,samplePos.xy+r).r,h)+step(texture2D(depthPass,samplePos.xy-r).r,h)
+      +step(texture2D(depthPass,samplePos.xy+vec2(r.x,-r.y)).r,h)
+      +step(texture2D(depthPass,samplePos.xy+vec2(-r.x,r.y)).r,h));
+ }
+`
+const commonMetal = `
+ uniform float dark,amber,wet,flash,clock,thrust,mist;
+ uniform sampler2D environment,finish,deckMap,weather; uniform vec3 recovery;
+ uniform vec3 sunDir,horizon;
+ varying vec3 P,N,A;
+ vec3 skyLookup(vec3 r,float blur){
+  float angle=atan(r.z,-r.x)/6.2831853;
+  vec2 uv=vec2(fract(angle),.5+asin(clamp(abs(r.y),0.,.999))*.31831);
+  vec3 env=texture2D(environment,uv,blur).rgb;
+  return mix(env*vec3(.12,.22,.28),env,smoothstep(-.17,.07,r.y));
+ }
+ vec3 keyTint(){
+   return mix(mix(vec3(1.16,1.06,.91),vec3(1.53,.76,.36),amber),vec3(.24,.36,.56)+flash*.9,dark);
+ }
+ float litGGX(vec3 n,vec3 l,vec3 v,float rough){
+   float a=rough*rough;
+   float nh=clamp(dot(n,normalize(v+l)),0.,1.);
+   float d=nh*nh*(a*a-1.)+1.;
+   return min(.86,a*a*.012/max(.00001,d*d));
+ }
+ vec3 air(vec3 col){
+   float h=length(P-cameraPosition)*mist;
+   return mix(col,horizon,1.-exp(-h*h));
+ }
+`
+function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
+  const plate = maintenanceSkin()
+  const uniforms = {
+    ...occlusion.uniforms,
+    dark: { value: c.time === 'Night' ? 1 : 0 },
+    amber: { value: /Dusk|Dawn/.test(c.time) ? 1 : 0 },
+    wet: { value: c.wet || c.vis === 'Storm' ? 1 : 0 },
+    clock: { value: 0 },
+    flash: ocean.flash,
+    thrust: { value: 0 },
+    sunDir: { value: ocean.light },
+    environment: { value: ocean.dome },
+    finish: { value: plate },
+    horizon: { value: ocean.fog.color },
+    mist: { value: ocean.fog.density },
+    deckMap: { value: deck.material.map },
+    recovery: { value: new T.Vector3() },
+    weather: { value: ocean.wave },
+    control: { value: new T.Vector4() },
+  }
+  const meshVS = `
+   varying vec3 A,P,N,C;
+   varying vec2 panel;
+   uniform vec4 control;
+   void main(){
+     A=position;
+     vec3 q=position;
+     #ifdef MOVING
+       C=color;
+       // Flaperon differential and pitch stabilator. Parked jets keep their surfaces neutral.
+       if(length(modelMatrix[0].xyz)>.97){
+         float width=abs(q.x);
+         if(width>1.19&&width<4.36&&q.z>3.80&&q.y>1.70&&q.y<1.96)
+            q.y+=control.y*(q.z-3.8)*.29;
+         if(width>4.61&&q.z>2.7&&q.y<2.26&&q.y>1.98)
+            q.y+=sign(q.x)*control.x*(q.z-2.7)*.48;
+         if(q.y>2.38&&width>1.11&&width<2.12&&q.z>3.39)
+            q.x+=control.z*max(0.,q.z-3.39)*.46;
+         if(width<=.47&&q.z>1.70&&q.z<1.85&&q.y>2.8)
+            q.y+=control.w*1.01;
+       }
+       panel=mix(position.xz,vec2(position.y*1.11,position.z),step(.69,abs(normal.x)))*.197;
+     #else
+       panel=uv;
+       C=vec3(1.);
+     #endif
+     P=(modelMatrix*vec4(q,1.)).xyz;
+     N=normalize((vec4(normalMatrix*normal,0.)*viewMatrix).xyz);
+     gl_Position=projectionMatrix*viewMatrix*vec4(P,1.);
+   }`
+  const material = (name, frag, moving = false) =>
+    new T.ShaderMaterial({
+      name,
+      uniforms,
+      side: T.DoubleSide,
+      vertexColors: moving,
+      defines: moving ? { MOVING: 1 } : {},
+      vertexShader: meshVS,
+      fragmentShader:
+        commonMetal +
+        shadowCode +
+        `
+     varying vec3 C;
+     varying vec2 panel;
+     void main(){
+       vec3 V=normalize(cameraPosition-P);
+       vec3 n=normalize(N)*(gl_FrontFacing?1.:-1.);
+       vec3 R=reflect(-V,n);
+       float facing=max(0.,dot(n,V));
+       float fresnel=pow(1.-facing,5.);
+       float nl=max(0.,dot(n,sunDir));
+       vec3 key=keyTint();
+       vec3 rgb=vec3(0.);
+       float opacity=1.;
+    ` +
+        frag +
+        `
+       gl_FragColor=vec4(air(rgb),opacity);
+       #include <colorspace_fragment>
+     }
+    `,
+    })
+  body.material = material(
+    'Naval composite and alloy',
+    `
+   float metal=texture2D(finish,panel).r;
+   float variation=clamp((metal-.58)*.77,-.42,.2);
+   vec3 base=C*(1.+variation);
+   float skin=smoothstep(.09,.24,C.r);
+   float ao=1.-.39*exp(-abs(abs(A.x)-1.45)*1.8)*smoothstep(-3.,1.,A.z)*(1.-smoothstep(2.4,5.2,A.y));
+   ao*=1.-.22*smoothstep(3.8,5.1,A.z);
+   float shadow=fighterShade(P,.0029+.003*(1.-nl),.71);
+   vec3 fill=mix(vec3(.16,.215,.26),vec3(.66,.73,.81),.5+.5*n.y);
+   fill*=mix(vec3(1.),vec3(.79,.56,.48),amber);
+   fill*=mix(vec3(1.),vec3(.18,.29,.42)+.65*flash,dark);
+   vec3 bounce=skyLookup(R,3.3);
+   float glossy=clamp(.1+metal*.45-wet*.12,.22,.48);
+   float highlight=litGGX(n,sunDir,V,glossy);
+   vec3 direct=key*nl*(1.-shadow*.94);
+   vec3 rim=vec3(.44,.53,.66)*pow(1.-facing,3.)*(1.-dark*.6);
+   vec3 deckGlow=vec3(.32,.21,.103)*dark*(1.-smoothstep(2.,20.,P.y))*(1.-smoothstep(0.,24.,P.z));
+   rgb=ao*base*(fill+deckGlow)+direct*(base*.78+highlight*.63);
+   rgb+=bounce*(.025+.15*fresnel+.04*wet)*skin + rim*.19;
+   if(A.z>4.4 && abs(abs(A.x)-.90)<.70 && A.y<2.5) {
+      vec2 nozzle=vec2(abs(A.x)-.904,A.y-1.83);
+      float d=length(nozzle);
+      float petal=.5+.5*cos(atan(nozzle.y,nozzle.x)*18.);
+      float ring=exp(-abs(d-.39)*37.)*.67+.27*exp(-abs(d-.22)*45.);
+      rgb+=vec3(1.,.32,.08)*ring*(.34+.66*petal)*(.16+thrust*thrust*1.65)*step(5.175,A.z);
+   }
+   float hot=smoothstep(.83,1.,thrust)*smoothstep(3.,5.3,A.z)*(1.-smoothstep(1.5,3.2,abs(A.x)));
+   rgb+=vec3(.26,.069,.017)*hot*(.4+dark);
+   rgb+=vec3(.04,.079,.055)*dark*step(5.58,abs(A.x))*skin;
+  `,
+    true,
+  )
+  // Parked models keep the original low-cost materials.
+  canopy.material = material(
+    'Reflective visor',
+    `
+   opacity=min(.95,.54+fresnel*.62);
+   vec3 glass=mix(vec3(.017,.031,.044),vec3(.011,.019,.031),dark);
+   vec3 coating=mix(vec3(.69,.92,.99),vec3(.99,.71,.51),smoothstep(.38,.81,facing));
+   rgb=glass+coating*skyLookup(R,1.2)*(.28+.56*fresnel)
+      +key*litGGX(n,sunDir,V,.19)*nl;
+  `,
+  )
+  canopy.material.transparent = true
+  canopy.material.side = T.FrontSide
+  // The bridge and hull share the deck lighting. Salt streaks on the
+  // paint become visible up close and glass reflects the actual sky.
+  structure.material.dispose()
+  structure.material = material(
+    'Island and hull',
+    `
+   vec2 joint=vec2(A.x+A.z,A.y);
+   vec2 uv=joint*vec2(.093,.056);
+   float wear=texture2D(finish,uv).r-.57;
+   float salt=texture2D(weather,uv*vec2(.92,.12)).b-.5;
+   float shade=.68+.32*smoothstep(.0,4.,abs(A.y));
+   vec3 fill=mix(vec3(.46,.56,.67),vec3(.112,.161,.231)+.55*flash,dark);
+   fill*=mix(vec3(1.),vec3(1.04,.78,.68),amber);
+   float rim=pow(1.-facing,3.);
+   rgb=C*(fill+key*nl*.87)*shade*(1.+wear*.60+salt*.27);
+   rgb+=.014*rim*(1.-dark*.71);
+   if(distance(C,vec3(.01521,.04092,.06480))<.008){
+     vec3 pane=skyLookup(R,1.78);
+     rgb+=pane*(.15+.33*rim)*(.77+.23*cos(floor(A.z*.49)));
+   }
+  `,
+    true,
+  )
+  deck.material.dispose()
+  deck.material = material(
+    'Flight deck',
+    `
+    vec3 surface=texture2D(deckMap,panel).rgb;
+    vec2 metres=vec2(A.x,-A.z);
+    // A worn, non-slip coating and wind-aligned rain streaks. The specular
+    // lobe is broken by patches of grit between the wet tie-down plates.
+    float stripe=texture2D(finish,metres*.125).r;
+    float grit=texture2D(weather,metres*vec2(.012,.004)).b;
+    float slick=wet*smoothstep(.03,.94,grit);
+    vec3 base=surface*(.75+grit*.53+(stripe-.55)*.31);
+    float shadow=fighterShade(P,.0007,1.);
+    vec2 delta=P.xz-recovery.xz;
+    float height=max(0.,recovery.y-P.y);
+    float ao=exp(-.15*dot(delta,delta)-height*.35);
+    float keySun=nl*(1.-.88*shadow);
+    vec3 fill=mix(vec3(.54,.64,.78),vec3(.14,.24,.36)+.62*flash,dark);
+    rgb=base*(fill+key*keySun)*(1.-.38*ao);
+    rgb+=litGGX(n,sunDir,V,.51-.21*slick)*.14*keySun*key;
+    if(wet>.0){
+     vec2 ripple=texture2D(weather,metres*.12+.01*clock).rg-.5;
+     vec3 reflection=reflect(-V,normalize(n+vec3(ripple.x,.0,ripple.y)*.22));
+     rgb=mix(rgb,skyLookup(reflection,1.2),(.08+fresnel*.54)*slick);
+    }
+    if(dark>.0||amber>.0){
+     float light=dark+.35*amber;
+     vec2 q=vec2(abs(metres.x)-12.94,mod(metres.y-1.,8.));
+     float edge=1.-smoothstep(160.,172.,metres.y);
+     float scatter=exp(-abs(q.x)*1.3-min(q.y,8.-q.y)*.54)*edge;
+     float streak=exp(-abs(q.x+(.5-grit)*1.9)*1.85)*.37*slick*edge;
+     rgb+=vec3(1.,.68,.31)*(scatter+streak)*light;
+     float deckLight=exp(-abs(metres.x)*.12)*exp(-abs(delta.y+28.)*.027);
+     rgb+=(base+.025)*deckLight*2.5*light;
+     float island=exp(-abs(metres.x-21.)*.125)*smoothstep(87.,110.,metres.y)*(1.-smoothstep(162.,181.,metres.y));
+     rgb+=(base+.02)*island*vec3(1.5,1.17,.9)*light;
+     float flare=exp(-abs(metres.y-2.8)*.98)*(1.-smoothstep(8.,14.,abs(metres.x)));
+     rgb+=light*vec3(.73,.041,.012)*flare*wet*(.15+grit*.42);
+    }
+  `,
+  )
+  return {
+    update(f) {
+      uniforms.clock.value = f.t
+      uniforms.thrust.value = f.power * 0.01
+      uniforms.weather.value = ocean.wave
+      uniforms.recovery.value.set(f.x, f.h, -f.z)
+      uniforms.control.value.set(
+        f.stickX ?? T.MathUtils.clamp((f.rollRate || 0) / 40, -1, 1),
+        f.stickY ?? T.MathUtils.clamp((f.pitchRate || 0) / 14, -1, 1),
+        f.rudder ?? 0,
+        f.spoiler ?? 0,
+      )
+    },
+    dispose() {
+      plate.dispose()
+      uniforms.deckMap.value.dispose()
+    },
+  }
+}
+
+// Two camera-facing axial fields in engine-local coordinates. The nozzle
+// rings continue to read at idle. The plume follows spool speed, narrows
+// under acceleration and grows a shock train when the reheat stage lights.
+export function engineEnvelope(throttle, t = 0) {
+  // Visual power follows the actual engine spool, including afterburner
+  // onset above military power. Flight replay is independent of wall time.
+  const power = T.MathUtils.clamp(throttle * 0.01, 0, 1)
+  const reheat = T.MathUtils.smoothstep(power, 0.88, 1)
+  const length =
+    (0.47 + power * 1.67 + reheat * 4.48) * (1 + 0.019 * Math.sin(83 * t))
+  return { power, reheat, length }
+}
+function enginePlumes(jet, night) {
+  const uniforms = {
+    t: { value: 0 },
+    reheat: { value: 0 },
+    power: { value: 0 },
+    night: { value: night ? 1 : 0 },
+    scale: { value: 1 },
+  }
+  const p = [],
+    uv = [],
+    index = []
+  for (const side of [-1, 1]) {
+    const b = p.length / 3
+    for (const z of [0, 1])
+      for (const u of [-1, 1]) {
+        uv.push(u, z)
+        p.push(side * 0.904, 1.83, 5.25)
+      }
+    index.push(b, b + 1, b + 2, b + 2, b + 1, b + 3)
+  }
+  const geo = new T.BufferGeometry()
+  geo.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  geo.setIndex(index)
+  const mat = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    depthWrite: false,
+    side: T.DoubleSide,
+    blending: T.AdditiveBlending,
+    vertexShader: `
+     varying vec2 q; varying float phase;
+     uniform float scale;
+     void main() {
+       vec4 origin=modelViewMatrix*vec4(position,1.);
+       vec3 axis=normalize(modelViewMatrix[2].xyz);
+       vec3 across=cross(normalize(origin.xyz),axis);
+       across=normalize(across+vec3(.0001,.0,.0));
+       q=uv;
+       phase=position.x;
+       origin.xyz+=axis*(uv.y*scale)+across*(uv.x*(.54+.44*uv.y));
+       gl_Position=projectionMatrix*origin;
+     }`,
+    fragmentShader: `
+     uniform float power,reheat,t,night;
+     varying vec2 q; varying float phase;
+     void main(){
+       float h=q.y;
+       float flow=sin(20.*h-67.*t+phase)+sin(47.*h-109.*t-2.*phase)*.38;
+       float tail=(.81-.48*h+.08*flow);
+       float r=abs(q.x+flow*.063*h)/max(.01,tail);
+       float edge=exp(-3.6*r*r)*(1.-smoothstep(.0,1.,h));
+       float rings=pow(max(.0,cos(21.*h+flow*.4-h*h*6.)),4.);
+       float heat=clamp(.65+.21*flow+.17*rings,.1,1.);
+       vec3 flame=mix(vec3(.26,.41,.85),vec3(1.,.26,.06),exp(-3.*h));
+       vec3 inner=mix(vec3(.39,.25,.11),flame,reheat)*heat;
+       inner+=vec3(.6,.62,.83)*(rings*.48+.13)*reheat*reheat;
+       float opacity=edge*(.03+.11*power*power+reheat*.68)*(1.+night*.08);
+       gl_FragColor=vec4(inner,opacity);
+       #include <colorspace_fragment>
+     }`,
+  })
+  const plumes = mesh(jet, geo, mat)
+  plumes.frustumCulled = false
+  plumes.renderOrder = 4
+  mat.forceSinglePass = true
+  return (f) => {
+    const { power: p, reheat: heat, length } = engineEnvelope(f.power, f.t)
+    uniforms.power.value = p
+    uniforms.reheat.value = heat
+    uniforms.t.value = f.t
+    uniforms.scale.value = length
+    plumes.visible = !f.impact && f.power > 1
+  }
+}
+
+// One additive pass for all deck lamps with camera-distance limiting.
+// Their angular cores remain legible from 3.5 km without scaling the deck.
+function navLights(ship, c) {
+  const night = c.time === 'Night',
+    dim = c.time === 'Dusk'
+  const pts = [],
+    color = [],
+    sizes = []
+  const add = (x, y, z, hex, size) => {
+    pts.push(x, y, -z)
+    color.push(...new T.Color(hex).toArray())
+    sizes.push(size)
+  }
+  for (const side of [-1, 1]) {
+    for (let i = 0; i <= 10; i++)
+      add(12.94 * side, 0.26, 16 * i + 1, 0xffedb7, 1.55)
+    for (let i = 1; i <= 4; i++)
+      add(-18 + side * 0.8 * i, 2.76, 64.72, 0x56ff94, 1.76)
+    for (let i = 0; i < 4; i++)
+      add(side * (3.25 + 3.26 * i), 0.25, 0.45, 0xff4930, 2.55)
+    for (let i = 0; i < 12; i++)
+      add(side * (i < 7 ? 18 : 17), 0.12, 14 * i + 10, 0x679eff, 1.54)
+  }
+  for (let i = 0; i <= 18; i++) add(0, 0.15, 9 * i + 10, 0xffefc2, 1.04)
+  for (const z of [119, 143, 153])
+    add(28, z === 143 ? 45 : 35, z, 0xff422c, 3.9)
+  for (const z of [107, 119, 151, 165]) add(20.96, 5.2, z, 0xffd89c, 2.25)
+  for (const s of [-1, 1]) add(12.94 * s, 0.26, 168, 0x63ffad, 2.89)
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(pts, 3))
+  g.setAttribute('tint', new T.Float32BufferAttribute(color, 3))
+  g.setAttribute('diameter', new T.Float32BufferAttribute(sizes, 1))
+  const shader = new T.ShaderMaterial({
+    uniforms: {
+      screen: { value: 768 },
+      luminance: { value: night ? 0.98 : dim ? 0.73 : 0.27 },
+      pulse: { value: 1 },
+    },
+    transparent: true,
+    blending: T.AdditiveBlending,
+    depthWrite: false,
+    vertexShader: `
+    attribute vec3 tint;
+    attribute float diameter;
+    varying vec3 lamp;
+    uniform float screen,luminance,pulse;
+    void main(){
+      vec4 v=modelViewMatrix*vec4(position,1.);
+      float z=max(1.,-v.z);
+      gl_Position=projectionMatrix*v;
+      float radius=screen*diameter/z;
+      gl_PointSize=clamp(radius,4.,63.);
+      lamp=tint*luminance*mix(.34,1.,smoothstep(.5,9.,radius));
+      if(position.y>20.)lamp*=pulse;
+    }`,
+    fragmentShader: `
+    varying vec3 lamp;
+    void main(){
+     float d=length(gl_PointCoord-.5)*2.;
+     float k=exp(-d*5.)*.79+exp(-d*d*41.)*.64;
+     gl_FragColor=vec4(lamp,k);
+     #include <colorspace_fragment>
+    }`,
+  })
+  const lights = new T.Points(g, shader)
+  ship.add(lights)
+  return (t, h) => {
+    shader.uniforms.screen.value = h
+    shader.uniforms.pulse.value =
+      0.26 + Math.pow(0.5 + 0.5 * Math.cos(t * 4), 6) * 0.74
+  }
+}
+
+// The windscreen layer uses a stationary polar rain field. A thin wake
+// crosses the canopy only in the cockpit. No camera-sized texture copies.
+function squall(c) {
+  const count = 590,
+    random = rng(),
+    geo = new T.BufferGeometry()
+  const seeds = [],
+    position = [],
+    index = []
+  for (let i = 0; i < count; i++) {
+    const j = position.length / 3
+    const x = random(),
+      y = random(),
+      r = random()
+    for (let k = 0; k < 4; k++) {
+      position.push(k % 2 ? 1 : -1, k < 2 ? 0 : 1, i > 367 ? 1 : 0)
+      seeds.push(x, y, r)
+    }
+    index.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
+  }
+  geo.setAttribute('position', new T.Float32BufferAttribute(position, 3))
+  geo.setAttribute('seed', new T.Float32BufferAttribute(seeds, 3))
+  geo.setIndex(index)
+  const uniforms = {
+    clock: { value: 0 },
+    power: { value: 0 },
+    side: { value: 0 },
+    seat: { value: 0 },
+    flash: { value: 0 },
+    ratio: { value: 2 },
+  }
+  const rain = new T.ShaderMaterial({
+    uniforms,
+    transparent: true,
+    side: T.DoubleSide,
+    depthWrite: false,
+    depthTest: false,
+    vertexShader: `
+    attribute vec3 seed;
+    varying vec3 q;
+    varying float k;
+    uniform float clock,power,side,seat,ratio;
+    void main(){
+      vec2 point=seed.xy*2.-1.;
+      float rate=seed.z;
+      q=position;
+      if(position.z>.5){
+        float cycle=fract(seed.x+clock*(.32+.27*rate));
+        point*=1.+cycle*cycle*(.05+.35*rate)*power;
+        point.x+=side*.14*cycle;
+        point.y-=cycle*.07;
+        point+=vec2(position.x/ratio,position.y*2.-1.)*(.003+.004*rate);
+        k=sin(3.14159*cycle)*seat*smoothstep(-.53,-.32,point.y)*.39;
+      } else {
+        float cycle=fract(seed.y+clock*(1.36+2.75*rate));
+        vec2 root=vec2(point.x+.21*sin(seed.y*83.),point.y);
+        vec2 dir=vec2(root.x+.22*side,root.y-.36);
+        point=root*.65+dir*(cycle+position.y*(.015+.124*rate*power));
+        point.x+=position.x*(.00095+.00122*rate)/ratio;
+        k=(.091+.39*rate)*sin(cycle*3.1415);
+        k*=smoothstep(.04,.5,length(point));
+      }
+      gl_Position=vec4(point,.0,1.);
+    }`,
+    fragmentShader: `
+      varying vec3 q; varying float k;
+      uniform float flash;
+      void main(){
+        vec3 color=vec3(.52,.70,.87)+flash*.35;
+        float alpha=k*(1.-q.y)*(1.-abs(q.x));
+        if(q.z>.5) {
+           vec2 r=vec2(q.x,q.y*2.-1.);
+           float d=length(r);
+           alpha=k*(1.-smoothstep(.62,.94,d))*(.37+abs(r.y));
+           color=mix(vec3(.005,.02,.036),color,smoothstep(-.5,.35,r.y));
+        }
+        gl_FragColor=vec4(color,alpha);
+      }`,
+  })
+  rain.forceSinglePass = true
+  const layer = new T.Scene(),
+    cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 2)
+  mesh(layer, geo, rain).frustumCulled = false
+  return {
+    layer,
+    cam,
+    draw(engine, f, aspect, seat, light) {
+      uniforms.clock.value = f.t
+      uniforms.power.value = Math.min(1.3, f.v / 145)
+      uniforms.side.value = f.wind / 20
+      uniforms.seat.value = seat ? 1 : 0
+      uniforms.flash.value = light
+      uniforms.ratio.value = aspect
+      engine.autoClear = false
+      engine.render(layer, cam)
+    },
+  }
+}
+
+function fighter(scene, halo, c) {
+  const jet = new T.Group()
+  scene.add(jet)
+  const parts = batch(jet),
+    { box, oval, quad, rod, push } = parts
+  const skin = 0x94a2a9,
+    edge = 0x68757c,
+    accent = 0xc48b4e,
+    dark = 0x2f3944,
+    metal = 0xaab8bb
+  // Fuselage with a tapered radome, high shoulder and pinched tail boom.
+  function loft(rings, col, x = 0) {
+    const p = [],
+      indices = [],
+      count = 22
+    for (let j = 0; j < rings.length; j++) {
+      const [z, y, w, h] = rings[j]
+      for (let i = 0; i < count; i++) {
+        const a = (i * 2 * PI) / count,
+          k = j * count + i,
+          next = j * count + ((i + 1) % count)
+        p.push(x + Math.cos(a) * w, y + Math.sin(a) * h, z)
+        if (j) indices.push(k - count, next - count, k, next - count, next, k)
+      }
+    }
+    const g = new T.BufferGeometry()
+    g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+    g.setIndex(indices)
+    g.computeVertexNormals()
+    push(g, col)
+  }
+  loft(
+    [
+      [-10.4, 1.94, 0.035, 0.035],
+      [-9.9, 1.96, 0.25, 0.24],
+      [-9, 2, 0.48, 0.45],
+      [-8, 2.08, 0.66, 0.65],
+    ],
+    edge,
+  )
+  loft(
+    [
+      [-8, 2.08, 0.66, 0.65],
+      [-6.1, 2.11, 0.74, 0.86],
+      [-4, 2.08, 0.92, 0.94],
+      [-2, 2.12, 1.29, 0.98],
+      [1, 2.04, 1.48, 0.8],
+      [3.3, 1.98, 1.18, 0.74],
+      [5.1, 1.87, 0.17, 0.25],
+      [5.3, 1.85, 0, 0],
+    ],
+    skin,
+  )
+  // Glass, dark sill, framing and ejection seat.
+  oval(0, 2.73, -5.14, 0.63, 0.33, 2.23, dark)
+  const canopy = mesh(
+    jet,
+    new T.SphereGeometry(1, 30, 16),
+    new T.MeshPhongMaterial({
+      color: 0x264760,
+      specular: 0xfff3d3,
+      shininess: 40,
+    }),
+    0,
+    2.75,
+    -5.22,
+  )
+  canopy.scale.set(0.6, 0.84, 2.07)
+  // Ejection seat, pilot helmet, visor and oxygen mask inside the canopy.
+  box(0, 3.14, -4.88, 0.47, 0.55, 0.19, 0x1c242b)
+  box(0, 3.32, -4.9, 0.35, 0.23, 0.24, 0x0c121b)
+  oval(0, 3.06, -5.13, 0.31, 0.18, 0.29, 0x363e32)
+  oval(0, 3.31, -5.19, 0.183, 0.195, 0.212, 0xe0dccd)
+  oval(0, 3.33, -5.31, 0.186, 0.106, 0.125, 0x101d22)
+  oval(0, 3.21, -5.35, 0.095, 0.086, 0.115, 0x404944)
+  // Dorsal speed brake, hinged at the front behind the canopy.
+  quad(
+    [-0.41, 3.1, -0.09],
+    [0.41, 3.1, -0.09],
+    [0.46, 2.86, 1.81],
+    [-0.46, 2.86, 1.81],
+    0x7a898f,
+  )
+  for (const side of [-1, 1]) {
+    const x = side * 0.39
+    rod([x, 3.104, -0.09], [x, 2.871, 1.81], 0.019, edge, 0.019, 4)
+  }
+  for (const z of [-5.98, -4.05]) {
+    const r = Math.sqrt(1 - ((z + 5.22) / 2.07) ** 2)
+    for (let i = 0; i < 10; i++) {
+      const pt = (j) => [
+        0.604 * r * Math.cos((j * PI) / 10),
+        2.75 + 0.855 * r * Math.sin((j * PI) / 10),
+        z,
+      ]
+      rod(pt(i), pt(i + 1), 0.031, edge)
+    }
+  }
+  oval(0, 2.83, -2.13, 0.5, 0.36, 2.85, skin)
+  box(0, 2.947, -0.37, 0.025, 0.32, 0.58, edge)
+  const glows = []
+  for (const s of [-1, 1]) {
+    const x = s * 0.904
+    loft(
+      [
+        [-4.42, 1.75, 0.45, 0.42],
+        [-3.1, 1.84, 0.71, 0.63],
+        [-1.3, 1.89, 0.84, 0.86],
+        [1.4, 1.88, 0.86, 0.87],
+        [3.5, 1.86, 0.74, 0.74],
+        [4.55, 1.83, 0.63, 0.62],
+      ],
+      skin,
+      x,
+    )
+    oval(x, 1.74, -4.42, 0.44, 0.42, 0.08, 0x13212c)
+    rod([x, 1.83, 4.48], [x, 1.83, 5.18], 0.66, 0x404853, 0.555, 22)
+    rod([x, 1.83, 5.18], [x, 1.83, 5.222], 0.49, 0x0f1821, 0.5, 22)
+    for (let i = 0; i < 14; i++) {
+      const d = Math.sin((i * PI) / 7),
+        e = Math.cos((i * PI) / 7)
+      rod(
+        [x + d * 0.65, 1.83 + e * 0.65, 4.52],
+        [x + d * 0.55, 1.83 + e * 0.55, 5.16],
+        0.029,
+        0x81898d,
+        0.041,
+        5,
+      )
+    }
+    const glow = new T.Sprite(
+      new T.SpriteMaterial({
+        map: halo,
+        depthWrite: false,
+        color: 0xff792a,
+        blending: T.AdditiveBlending,
+      }),
+    )
+    glow.position.set(x, 1.83, 5.32)
+    jet.add(glow)
+    glows.push(glow)
+    // Leading-edge extensions, folded taper at the tips and distinct flaps.
+    const wing = (a, b, c, d, color) =>
+      quad(...[a, b, c, d].map(([i, j, k]) => [i * s, j, k]), color)
+    wing(
+      [0.64, 2.38, -6.8],
+      [1.53, 2.44, -3.1],
+      [1.98, 2.42, -1.4],
+      [0.8, 2.45, -0.3],
+      edge,
+    )
+    wing(
+      [1.2, 2.33, -2.17],
+      [6.45, 2.22, 1.54],
+      [6.45, 2.21, 2.72],
+      [1.26, 2.34, 1.92],
+      skin,
+    )
+    // Airfoil thickness, with leading and trailing edge closures.
+    wing(
+      [1.2, 2.25, -2.17],
+      [1.26, 2.13, 1.92],
+      [6.45, 2.15, 2.72],
+      [6.45, 2.16, 1.54],
+      skin,
+    )
+    wing(
+      [1.2, 2.33, -2.17],
+      [6.45, 2.22, 1.54],
+      [6.45, 2.16, 1.54],
+      [1.2, 2.25, -2.17],
+      edge,
+    )
+    wing(
+      [1.26, 2.34, 1.92],
+      [1.26, 2.13, 1.92],
+      [6.45, 2.15, 2.72],
+      [6.45, 2.21, 2.72],
+      edge,
+    )
+    wing(
+      [6.45, 2.22, 1.54],
+      [6.45, 2.21, 2.72],
+      [6.45, 2.15, 2.72],
+      [6.45, 2.16, 1.54],
+      edge,
+    )
+    wing(
+      [1.5, 2.34, 1.94],
+      [4.61, 2.26, 2.45],
+      [4.51, 1.98, 2.97],
+      [1.54, 1.91, 2.78],
+      edge,
+    )
+    wing(
+      [4.66, 2.26, 2.45],
+      [6.45, 2.21, 2.72],
+      [6.45, 2.13, 3.05],
+      [4.65, 2.09, 2.98],
+      metal,
+    )
+    wing(
+      [1.23, 2.36, -2.1],
+      [6.45, 2.24, 1.54],
+      [6.45, 2.24, 1.66],
+      [1.2, 2.36, -1.72],
+      metal,
+    )
+    wing(
+      [5.58, 2.263, 0.972],
+      [5.77, 2.26, 1.1],
+      [5.77, 2.244, 2.6],
+      [5.58, 2.246, 2.57],
+      edge,
+    )
+    rod([s * 6.45, 2.21, 1.33], [s * 6.45, 2.19, 3.08], 0.067, 0x405871)
+    oval(s * 6.45, 2.18, 3.1, 0.095, 0.07, 0.065, s === 1 ? 0x27ff77 : 0xff2020)
+    // Non-mirrored naval identifiers sit on a separate opaque-colour
+    // stencil batch to avoid a full texture read for each of the parked jets.
+    const plate = (a, z, b, t, colour) =>
+      wing(
+        [a, 2.37 - 0.019 * a, z],
+        [b, 2.37 - 0.019 * b, z],
+        [b, 2.37 - 0.019 * b, t],
+        [a, 2.37 - 0.019 * a, t],
+        colour,
+      )
+    const mark = 0x414f59
+    for (const i of [1.98, 3.04, 4.28, 5.48]) {
+      const lead = (i - 1.2) * 0.707 - 1.9,
+        tail = 1.65 + i * 0.15
+      plate(i, lead, i + 0.036, tail, edge)
+    }
+    wing(
+      [1.79, 2.35, 1.53],
+      [5.64, 2.28, 2.16],
+      [5.64, 2.28, 2.21],
+      [1.79, 2.35, 1.58],
+      mark,
+    )
+    plate(5.67, 1.2, 6.27, 2.62, mark)
+    plate(5.67, 1.64, 6.27, 1.8, accent)
+    // Compass chevrons and inboard panel inspection hatches.
+    wing(
+      [3.12, 2.33, 0.66],
+      [3.53, 2.32, 0.19],
+      [4.01, 2.315, 0.95],
+      [3.53, 2.32, 0.68],
+      mark,
+    )
+    wing(
+      [3.1, 2.33, 0.93],
+      [3.54, 2.32, 0.81],
+      [4.05, 2.315, 1.26],
+      [3.54, 2.32, 1.08],
+      0xb99560,
+    )
+    plate(2.22, 0.06, 2.76, 0.61, edge)
+    plate(2.27, 0.11, 2.71, 0.56, skin)
+    for (let i = 0; i < 5; i++)
+      plate(2.17, -0.67 + i * 0.106, 2.58, -0.617 + i * 0.106, mark)
+    for (const z of [1.32, 2.31, 3.07]) {
+      const r = 0.866 - Math.max(0, z - 1.4) * 0.057
+      for (let j = 0; j < 6; j++) {
+        const pt = (i) => [
+          x + Math.cos((i * PI) / 6) * r,
+          1.88 + Math.sin((i * PI) / 6) * r,
+          z,
+        ]
+        rod(pt(j), pt(j + 1), 0.022, 0x5e7082, 0.022, 4)
+      }
+    }
+    // Canted twin stabilisers, squadron cap and segmented rudder.
+    wing(
+      [1.16, 1.9, 2.85],
+      [4.25, 1.84, 4.52],
+      [4.05, 1.82, 5.46],
+      [1.24, 1.89, 4.99],
+      edge,
+    )
+    wing(
+      [1.04, 2.18, 0.3],
+      [2.08, 5.24, 2.65],
+      [2.08, 5.23, 3.78],
+      [1.05, 2.2, 3.6],
+      dark,
+    )
+    wing(
+      [1.13, 2.43, 2.84],
+      [2.09, 5.22, 3.44],
+      [2.09, 5.23, 3.78],
+      [1.13, 2.4, 3.61],
+      edge,
+    )
+    wing(
+      [1.97, 4.87, 2.35],
+      [2.11, 5.24, 2.63],
+      [2.11, 5.24, 3.78],
+      [1.97, 4.87, 3.76],
+      accent,
+    )
+    wing(
+      [1.92, 4.7, 2.26],
+      [1.959, 4.81, 2.36],
+      [1.959, 4.81, 3.74],
+      [1.92, 4.7, 3.74],
+      metal,
+    )
+    wing(
+      [1.3, 2.97, 1.12],
+      [1.33, 3.01, 1.17],
+      [1.33, 3.03, 3.63],
+      [1.3, 2.97, 3.63],
+      0x5b8096,
+    )
+    // Main exhaust hatch, lock pins and stripe around the nacelle.
+    rod([x, 1.83, 4.39], [x, 1.83, 4.5], 0.68, dark, 0.657, 20)
+    rod([x, 1.83, 4.49], [x, 1.83, 4.55], 0.667, metal, 0.663, 20)
+    rod([x, 1.83, 4.55], [x, 1.83, 4.63], 0.666, 0x786752, 0.65, 20)
+    // Landing gear: extended strut, retraction linkage, hubs, outer tyre.
+    const ax = s * 1.46
+    rod([x, 1.65, -0.16], [ax, 0.378, 0], 0.098, metal)
+    rod([x, 1.63, -1.2], [ax, 0.55, 0], 0.056, edge)
+    rod([ax, 0.378, 0], [ax + s * 0.263, 0.378, 0], 0.378, 0x131921, 0.378, 14)
+    rod(
+      [ax + s * 0.26, 0.378, 0],
+      [ax + s * 0.278, 0.378, 0],
+      0.207,
+      edge,
+      0.207,
+      12,
+    )
+    box(s * 1.83, 1.206, -0.34, 0.059, 0.87, 1.1, skin)
+    box(s * 1.87, 1.083, -0.34, 0.022, 0.091, 1.1, edge)
+    box(s * 1.87, 0.96, -0.34, 0.022, 0.046, 1.1, accent)
+    rod(
+      [ax + s * 0.27, 0.378, 0],
+      [ax + s * 0.295, 0.378, 0],
+      0.12,
+      metal,
+      0.12,
+      12,
+    )
+    rod(
+      [ax + s * 0.29, 0.378, 0],
+      [ax + s * 0.31, 0.378, 0],
+      0.058,
+      dark,
+      0.058,
+      12,
+    )
+    rod([x, 1.63, 0.76], [ax, 0.68, 0], 0.047, dark)
+    rod([0.71 * s, 2.22, -7.28], [0.77 * s, 2.26, -5.6], 0.04, edge)
+    rod([0.72 * s, 2.26, -6.92], [0.79 * s, 2.3, -6.51], 0.072, accent)
+    rod([0.767 * s, 2.25, -6.48], [0.82 * s, 2.3, -5.86], 0.09, dark)
+  }
+  rod([0, 1.59, -6.17], [0, 0.29, -5.67], 0.086, metal)
+  for (const s of [-1, 1])
+    rod(
+      [s * 0.03, 0.29, -5.67],
+      [s * 0.196, 0.29, -5.67],
+      0.29,
+      0x171d25,
+      0.29,
+      14,
+    )
+  // The actual F7 number is readable in low orbit and tower view.
+  const stencil = canvas(512, 96, (g, w, h) => {
+    g.fillStyle = '#213342'
+    g.textAlign = 'center'
+    g.font = '900 74px sans-serif'
+    g.fillText('F7  /  CV 07', 256, 75)
+  })
+  const insignia = new T.MeshLambertMaterial({ map: stencil, alphaTest: 0.3 })
+  const tailNumber = canvas(256, 144, (g, w, h) => {
+    g.fillStyle = '#bac7ce'
+    g.textAlign = 'center'
+    g.font = 'italic 900 123px sans-serif'
+    g.fillText('07', 125, 104)
+    g.fillRect(32, 116, 192, 6)
+  })
+  const number = new T.MeshLambertMaterial({ map: tailNumber, alphaTest: 0.4 })
+  for (const s of [-1, 1]) {
+    const decal = mesh(
+      jet,
+      new T.PlaneGeometry(1.67, 0.317),
+      insignia,
+      s * 0.804,
+      1.998,
+      -5.563,
+    )
+    decal.rotation.y = s * (PI / 2 + 0.08)
+    const fin = mesh(
+      jet,
+      new T.PlaneGeometry(1.24, 0.722),
+      number,
+      s * 1.577,
+      3.657,
+      2.396,
+    )
+    fin.rotation.set(0, (s * PI) / 2, -s * Math.atan(0.34), 'ZYX')
+  }
+  const body = parts.finish()
+  const hook = new T.Group()
+  jet.add(hook)
+  hook.position.set(0, 1.32, 1.86)
+  const bar = batch(hook)
+  for (let i = 0; i < 8; i++)
+    bar.rod(
+      [0, 0, i * 0.312],
+      [0, 0, (i + 1) * 0.312],
+      0.045,
+      i % 2 ? metal : dark,
+    )
+  bar.rod([0, 0, 2.5], [0, -0.09, 2.35], 0.073, dark)
+  bar.finish()
+  return { jet, hook, glows, body, canopy }
+}
+
+// Drawn in metres so the painted boxes, lane and arrestor lanes retain exact
+// registration with the flight model even as the deck pitches.
+function deckPaint(g, w, h, c) {
+  const r = rng()
+  g.scale(w / 80, h / 300)
+  g.translate(30, 300)
+  const line = (x, z, x2, z2, color, width, dash = []) => {
+    g.beginPath()
+    g.moveTo(x, -z)
+    g.lineTo(x2, -z2)
+    g.lineWidth = width
+    g.strokeStyle = color
+    g.setLineDash(dash)
+    g.stroke()
+    g.setLineDash([])
+  }
+  g.fillStyle = '#4b5157'
+  g.fillRect(-30, -300, 80, 300)
+  for (let i = -28; i < 50; i += 4)
+    for (let j = 0; j < 300; j += 12) {
+      const tint = r() * 13
+      g.fillStyle = 'rgba(1,10,24,' + tint * 0.009 + ')'
+      g.fillRect(i, -j - 12, 3.97, 11.89)
+      line(i, -0.04 + j, i, j + 12, '#202d3666', 0.053)
+      for (let x = 1; x <= 3; x += 2)
+        for (let z = 1; z < 12; z += 2) {
+          g.fillStyle = '#1a232b'
+          g.fillRect(i + x, -j - z, 0.16, 0.16)
+          g.fillStyle = '#858a90'
+          g.fillRect(i + x, -j - z, 0.16, 0.049)
+        }
+    }
+  // Bow catapults, blast deflector outlines and the two numbered tracks.
+  for (const x of [-6.6, 6.6]) {
+    const a = 12 + x,
+      b = 27 + x
+    line(a, 179, b, 298, '#242d35', 1.82)
+    line(a, 179, b, 298, '#a7b0b6', 1.02)
+    line(a, 179, b, 298, '#161e29', 0.37)
+    for (const j of [-1, 1]) line(a + j, 179, b + j, 298, '#f6ae3a', 0.165)
+    for (let i = -5; i <= 5; i++)
+      line(a + i - 2, 170, a + i - 1, 176, '#8796a2', 0.81)
+    line(a - 8, 168, a + 4, 168, '#ffc95a', 0.27, [1, 0.46])
+  }
+  for (let i = 0; i < 12; i++) line(2 + i, 5, 17 + i, 131, '#c1d3da37', 0.05)
+  line(10, 0, 20, 99, '#ffcf4a', 0.33)
+  line(17, 0, 27, 99, '#fbf3e3', 0.23, [1.25, 0.6])
+  for (let i = 0; i < 6; i++) {
+    const z = 7 + 13 * i
+    line(20, z, 35, z + 1.3, '#eab045', 0.18)
+    line(27, z, 27, z + 6, '#fff5d9', 0.19)
+    line(25, z + 4, 29, z + 4, '#fff5d9', 0.19)
+  }
+  const white = '#f6f3e7'
+  for (const s of [-1, 1]) {
+    line(12.9 * s, 0.5, 12.9 * s, 168, '#182229', 2)
+    line(12.9 * s, 0.5, 12.9 * s, 168, white, 1.53)
+    line(11.39 * s, 0.5, 11.39 * s, 168, '#ffc751', 0.28)
+    line(13.8 * s, 0.5, 13.8 * s, 168, '#f64f37', 0.42, [2.8, 2.4])
+    for (const z of [5, 17, 29, 41, 108, 119, 130, 141, 152]) {
+      line(11.41 * s, z, 8.76 * s, z + 1.5, white, 0.52)
+      line(11.41 * s, z + 3, 8.76 * s, z + 1.5, white, 0.52)
+    }
+    for (const z of wires) {
+      line(10.88 * s, z, 8 * s, z, '#fff9e8', 0.52)
+      line(10.88 * s, z + 1, 9.71 * s, z + 1, '#f4b934', 0.46)
+    }
+    for (let i = 0; i < 55; i++) {
+      const x = s * (1.26 + (r() - 0.5) * 2.43),
+        z = 45 + r() * 47
+      line(
+        x,
+        z,
+        x + s * (r() - 0.5) * 1.76,
+        z + r() * 36,
+        '#18212c29',
+        0.16 + r() * 0.26,
+      )
+    }
+    line(6.41 * s, 64, 6.41 * s, 76, '#ffbb26', 1.18)
+    line(10.82 * s, 69.9, 7.78 * s, 69.9, white, 1.98)
+  }
+  line(-13.1, 1.2, 13.1, 1.2, white, 1.52)
+  line(-12.5, 3.2, 12.5, 3.2, '#d5352f', 0.65)
+  line(0, 1, 0, 192, '#252934', 1.74)
+  line(0, 1, 0, 192, white, 1.16, [5, 2.8])
+  line(0, 1, 0, 192, '#ffbb23', 0.33)
+  // Painted deck numbers and a marked safety exclusion around the island.
+  g.font = '900 12px sans-serif'
+  g.textAlign = 'center'
+  g.fillStyle = white
+  g.fillText('07', 25, -277)
+  line(17, 96, 17, 171, white, 0.85)
+  line(17, 96, 17, 171, '#df5135', 0.81, [2.36, 2])
+  line(18.69, 95, 18.69, 177, '#e09732', 0.2)
+  g.font = '900 2.1px sans-serif'
+  for (let i = 0; i < 4; i++) g.fillText('' + (i + 1), 15, -wires[i] + 0.6)
+  // Scuff variation is baked once rather than evaluated in a per-pixel loop.
+  for (let i = 0; i < 7000; i++) {
+    g.fillStyle = i & 1 ? '#fff8dc0d' : '#171e2326'
+    g.fillRect(r() * 80 - 30, -300 * r(), 0.1 + 0.14 * r(), 0.08 + r() * 0.72)
+  }
+  // Static casters are baked on the same deck plane as their markings.
+  // Project a soft contact patch and the directional silhouette separately.
+  const [sx, sy, sz] = solarVector(c)
+  const side = [
+    [0, -10.35],
+    [0.78, -6.8],
+    [1.8, -2.29],
+    [6.49, 1.52],
+    [6.49, 3.04],
+    [1.89, 2.94],
+    [4.21, 4.48],
+    [4.05, 5.71],
+    [1.71, 4.96],
+    [1.34, 5.23],
+    [0, 5.23],
+  ]
+  for (const contact of [false, true]) {
+    const scale = contact ? 0 : 1 / sy
+    g.save()
+    g.fillStyle = contact
+      ? 'rgba(8,15,22,.42)'
+      : c.vis === 'Storm'
+        ? 'rgba(8,15,22,.18)'
+        : 'rgba(8,15,22,.47)'
+    g.shadowColor = 'rgba(5,11,14,.6)'
+    g.shadowBlur = contact ? 13 : 5
+    for (const z of [27, 48, 69, 196, 214]) {
+      g.save()
+      g.translate(
+        (z < 100 ? 26 : 35) - 1.85 * sx * scale,
+        -z - 1.85 * sz * scale,
+      )
+      g.rotate(-1.16)
+      const k = contact ? 0.64 : 0.89
+      g.scale(k, k)
+      g.beginPath()
+      for (const [x, z] of side) g.lineTo(x, z)
+      for (let j = side.length - 2; j > 0; j--)
+        g.lineTo(-side[j][0], side[j][1])
+      g.closePath()
+      g.fill()
+      g.restore()
+    }
+    for (const z of [99, 105, 160, 164, 169])
+      g.fillRect(
+        18.91 - 1.4 * sx * scale,
+        -z - 1.6 - 1.4 * sz * scale,
+        2.18,
+        3.2,
+      )
+    g.beginPath()
+    g.moveTo(22, -156)
+    g.lineTo(38, -156)
+    g.lineTo(38 - 14 * sx * scale, -156 - 14 * sz * scale)
+    g.lineTo(38 - 14 * sx * scale, -109 - 14 * sz * scale)
+    g.lineTo(22 - 14 * sx * scale, -109 - 14 * sz * scale)
+    g.lineTo(22, -109)
+    g.closePath()
+    g.fill()
+    g.restore()
+  }
+}
+function flightDeck(scene, model, halo, c) {
+  const ship = new T.Group()
+  scene.add(ship)
+  const steel = 0x84939d,
+    gray = 0x647887,
+    pale = 0xbcc6cb,
+    shade = 0x465767,
+    rail = 0xa2afb8,
+    glass = 0x213948,
+    amber = 0xe49732
+  const hull = batch(ship),
+    { box, rod, quad, oval } = hull,
+    lights = batch(ship, true)
+  const g = new T.ShapeGeometry(
+    new T.Shape(deckOutline.map(([x, z]) => new T.Vector2(x, z))),
+  )
+  const uv = g.attributes.uv
+  for (let i = 0; i < uv.count; i++)
+    uv.setXY(i, (uv.getX(i) + 30) / 80, uv.getY(i) / 300)
+  g.rotateX(-PI / 2)
+  const map = canvas(1024, 3072, (g, w, h) => deckPaint(g, w, h, c))
+  map.anisotropy = 4
+  const deck = mesh(
+    ship,
+    g,
+    new T.MeshPhongMaterial({
+      map,
+      side: T.DoubleSide,
+      shininess: 13,
+      specular: 0x0c1112,
+    }),
+  )
+  for (let i = 0; i < deckOutline.length; i++) {
+    const [x, z] = deckOutline[i],
+      [X, Z] = deckOutline[(i + 1) % deckOutline.length]
+    const depth = (x, z, y) => [
+      x * (1 + y * 0.028) - y * (0.12 + z * 0.0029),
+      y,
+      -z - 0.17 * y,
+    ]
+    for (const [a, b, color] of [
+      [0, -0.67, steel],
+      [-0.67, -1.95, shade],
+      [-1.95, -5, gray],
+      [-5, -14, steel],
+      [-14, -16.2, shade],
+      [-16.2, -21, 0x482931],
+    ]) {
+      quad(
+        depth(x, z, a),
+        depth(X, Z, a),
+        depth(X, Z, b),
+        depth(x, z, b),
+        color,
+      )
+    }
+    const len = Math.hypot(X - x, Z - z)
+    for (let i = 0; i < len - 3; i += 5.5) {
+      const r = i / len,
+        dx = x + (X - x) * r,
+        dz = z + (Z - z) * r
+      rod(depth(dx, dz, -1.7), depth(dx, dz, -5), 0.091, shade)
+      lights.box(
+        dx,
+        0.065,
+        -dz,
+        0.35,
+        0.14,
+        0.49,
+        z === 0 ? 0xff673a : 0x80cee9,
+      )
+    }
+  }
+  box(3, -7.7, 1.28, 23, 5.8, 1.2, shade)
+  for (let i = -6; i <= 13; i += 1.3) box(i, -8, 1.97, 1.14, 4, 0.42, glass)
+  box(2, -3.48, 1.5, 34, 0.64, 2.2, steel)
+  for (let j = -13; j < 19; j += 2) box(j, -2.85, 2.5, 0.11, 1.04, 0.08, rail)
+  box(3, -2.34, 2.55, 32, 0.09, 0.08, pale)
+  // Bridge, operations decks, catwalks, strip windows, radar and masts.
+  box(29, 0.4, -137, 17, 1, 65, shade)
+  for (const [x, y, z, w, h, d] of [
+    [29, 5.3, -137, 14, 10, 53],
+    [28, 12, -136, 12, 7, 43],
+    [29, 17, -141, 10, 9, 24],
+    [30, 24, -144, 8, 7, 17],
+  ]) {
+    box(x, y, z, w, h, d, steel)
+    box(x, y + h * 0.5, z, w + 1, 0.62, d + 1, pale)
+    for (const s of [-1, 1]) {
+      box(x + s * (w / 2 + 0.13), y + h * 0.5 - 1.69, z, 0.28, 1.93, d, glass)
+      box(x, y + h * 0.5 - 1.69, z + d * s * 0.505, w, 1.94, 0.27, glass)
+      for (let i = -d / 2; i < d / 2; i += 2.13)
+        box(
+          x + s * (w / 2 + 0.27),
+          y + h * 0.5 - 1.69,
+          z + i,
+          0.19,
+          2,
+          0.11,
+          rail,
+        )
+      for (let i = -w / 2; i < w / 2; i += 2.1)
+        box(x + i, y + h * 0.5 - 1.69, z + d * s * 0.506, 0.15, 2, 0.39, rail)
+      box(
+        x,
+        y - h * 0.5 + 0.74,
+        z + (d * 0.5 + 0.25) * s,
+        w + 1.4,
+        0.34,
+        1.15,
+        gray,
+      )
+    }
+  }
+  for (let i = 0; i < 13; i++) {
+    const z = -107 - i * 4
+    box(20.95, 0.67, z, 1.22, 1.26, 3.35, i % 3 === 0 ? amber : gray)
+    if (i > 0 && i < 13)
+      lights.box(21.88, 8.62, z, 0.52, 0.63, 1.41, i % 4 ? 0x4b8390 : 0xffcf88)
+    if (i > 0 && i < 13) {
+      box(21.88, 5.64, z, 0.29, 1.14, 2.9, glass)
+      box(21.79, 5.65, z, 0.42, 1.14, 0.11, pale)
+      box(20.86, 4.63, z, 2.31, 0.33, 4.12, gray)
+      box(19.79, 5.81, z, 0.11, 0.085, 4.14, rail)
+      box(19.79, 5.22, z, 0.11, 1.24, 0.09, rail)
+      box(19.79, 5.35, z, 0.11, 0.075, 4.1, rail)
+      box(21.91, 2.19, z, 0.27, 2.64, 1.98, gray)
+      box(21.79, 2.64, z, 0.33, 0.67, 0.74, glass)
+    }
+  }
+  for (const z of [-119, -143, -153]) {
+    const ht = z === -143 ? 39 : 29
+    rod([28, 13, z], [28, ht, z], 1.05, gray, 0.36)
+    for (let j = 21; j < ht; j += 4) box(28, j, z, 7.5, 0.31, 0.6, rail)
+    rod([28, ht, z], [28, ht + 6, z], 0.11, glass)
+    lights.oval(28, ht + 6, z, 0.25, 0.25, 0.25, 0xff442d)
+    if (z !== -143) oval(28, ht, z, 2.37, 2.49, 2.37, pale)
+  }
+  for (const x of [23, 26, 29, 32]) {
+    rod([x, 4, -114], [x, 21, -114], 0.63, gray)
+    rod([x, 20, -114], [x, 22, -114], 0.68, glass)
+  }
+  const radar = new T.Group()
+  ship.add(radar)
+  radar.position.set(28, 39, -143)
+  const panel = batch(radar)
+  panel.box(0, 0, 0, 8, 2, 0.65, glass)
+  for (let i = -4; i <= 4; i++) panel.box(i, 0, 0.34, 0.14, 2.18, 0.1, pale)
+  panel.finish()
+  for (const z of [-115, -135, -153]) {
+    for (const x of [21.5, 20.8]) rod([x, 0, z], [x, 10, z], 0.087, pale)
+    for (let j = 0; j < 20; j++)
+      rod([21.5, j * 0.5, z], [20.8, j * 0.5, z], 0.05, rail)
+  }
+  for (const z of [-113, -119, -146, -151]) {
+    rod([21.75, 7, z], [21.75, 11, z], 0.18, gray)
+    rod([21.75, 11, z], [25, 11, z], 0.18, gray)
+  }
+  const number = canvas(256, 256, (g, w, h) => {
+    g.font = 'bold 188px sans-serif'
+    g.textAlign = 'center'
+    g.fillStyle = '#e6ecec'
+    g.fillText('07', w / 2, 200)
+  })
+  mesh(
+    ship,
+    new T.PlaneGeometry(8, 7),
+    new T.MeshBasicMaterial({
+      map: number,
+      transparent: true,
+      depthWrite: false,
+    }),
+    29,
+    4.36,
+    -110.12,
+  )
+  // Armoured recovery station, Fresnel lights and touchdown-zone rail lights.
+  box(-18, 1.63, -66, 4, 3.3, 1.2, shade)
+  for (const s of [-1, 1]) {
+    for (let i = 1; i <= 4; i++)
+      lights.box(-18 + s * 0.8 * i, 2.76, -65, 0.62, 0.46, 0.53, 0x63ff94)
+    for (let i = 0; i <= 20; i++)
+      lights.box(s * 12.94, 0.041, -8 * i - 1, 0.55, 0.074, 1.46, 0xfef7b2)
+  }
+  const ball = new T.Sprite(
+    new T.SpriteMaterial({
+      map: halo,
+      depthWrite: false,
+      blending: T.AdditiveBlending,
+    }),
+  )
+  ship.add(ball)
+  // Deck utility tractors and parked aircraft share a static shadow footprint.
+  for (const z of [99, 105, 160, 164, 169]) {
+    box(20, 0.65, -z, 2, 1.06, 3.2, amber)
+    box(20.2, 1.51, -z, 1.47, 0.85, 1.57, glass)
+    box(20, 1.93, -z, 1.66, 0.15, 1.83, pale)
+    for (const d of [-0.96, 0.96])
+      rod([18.92, 0.41, -z + d], [21.12, 0.41, -z + d], 0.42, 0x19202a)
+  }
+  // At approach distances each parked airframe occupies only a few pixels.
+  // Keep recognisable outlines in one batch, switching to local detail within
+  // 280 metres. Avoid rendering 45,000 invisible gear and panel triangles.
+  const parked = [],
+    distant = batch(ship)
+  for (const z of [27, 48, 69, 196, 214]) {
+    const clone = model.clone()
+    clone.rotation.y = 1.16
+    clone.position.set(z < 100 ? 26 : 35, 0.02, -z)
+    clone.scale.setScalar(0.89)
+    for (const part of clone.children)
+      if (
+        part.isSprite ||
+        part.material === undefined ||
+        part.material?.alphaTest
+      )
+        part.visible = false
+    ship.add(clone)
+    parked.push(clone)
+    clone.updateMatrix()
+    const local = (x, y, z) =>
+      new T.Vector3(x, y, z).applyMatrix4(clone.matrix).toArray()
+    distant.rod(local(0, 2, -10), local(0, 2, 4), 0.12, 0xa6b1bd, 1.12)
+    for (const s of [-1, 1]) {
+      distant.quad(
+        local(0, 2, -3),
+        local(s * 6.4, 2, 1.6),
+        local(s * 6.4, 2, 2.9),
+        local(0, 2, 2.6),
+        0x95aab9,
+      )
+      distant.quad(
+        local(s * 0.8, 2, 0),
+        local(s * 2, 5, 2.5),
+        local(s * 2, 5, 4),
+        local(s * 0.8, 2, 4),
+        0x293c4a,
+      )
+    }
+  }
+  const structure = hull.finish()
+  lights.finish()
+  const outlines = distant.finish()
+  const showLights = navLights(ship, c)
+  const cords = wires.map((z) => {
+    const halves = [-1, 1].map(() =>
+      mesh(
+        ship,
+        new T.CylinderGeometry(0.084, 0.084, 1, 6),
+        new T.MeshBasicMaterial({ color: 0x171922 }),
+      ),
+    )
+    return { z, halves }
+  })
+  const d = new T.Vector3(),
+    up = new T.Vector3(0, 1, 0)
+  function update(f, h) {
+    showLights(f.t, h)
+    const y = deckHeight(f.t, 0, c)
+    ship.position.y = y
+    ship.rotation.set(
+      Math.atan((deckHeight(f.t, 300, c) - y) / 300),
+      0,
+      -deckRoll(f.t, c) * rad,
+      'XYZ',
+    )
+    radar.rotation.y = f.t * 1.72
+    outlines.visible = f.z < -280
+    for (const jet of parked) jet.visible = !outlines.visible
+    const error = f.glideError || 0
+    ball.material.color.setHex(error < -3 ? 0xff2020 : 0xffb324)
+    ball.position.set(
+      -18,
+      2.76 + Math.min(1.75, Math.max(-1.75, error * 0.24)),
+      -64.6,
+    )
+    ball.scale.setScalar(Math.max(2.5, Math.min(27, -f.z * 0.009)))
+    cords.forEach(({ z, halves }, i) => {
+      const snag = f.wire === i + 1,
+        tx = snag ? f.x : 0,
+        tz = snag ? Math.max(f.z - 4, z) : z
+      for (let j = 0; j < 2; j++) {
+        const a = j ? 13 : -13,
+          b = halves[j]
+        b.position.set((a + tx) * 0.5, 0.125, -(z + tz) * 0.5)
+        d.set(tx - a, 0, z - tz)
+        b.scale.y = d.length()
+        b.quaternion.setFromUnitVectors(up, d.normalize())
+      }
+    })
+  }
+  return { deck, update, structure }
+}
+
+// A low scud layer below the cloud dome. Only made on storm entry.
+function scud() {
+  const rand = rng(),
+    w = 768,
+    h = 128
+  const acc = new Float32Array(w * h)
+  let amplitude = 1
+  for (let n = 1; n <= 32; n *= 2) {
+    const cols = 11 * n,
+      rows = 3 * n
+    const grid = Float32Array.from(
+      { length: cols * (rows + 1) },
+      () => rand() - 0.5,
+    )
+    for (let y = 0; y < h; y++) {
+      const b = (y / h) * rows,
+        j = Math.floor(b),
+        t = b - j,
+        v = t * t * (3 - 2 * t)
+      for (let x = 0; x < w; x++) {
+        const a = (x / w) * cols,
+          i = Math.floor(a),
+          r = a - i,
+          u = r * r * (3 - 2 * r)
+        const p = i + j * cols,
+          q = ((i + 1) % cols) + j * cols
+        const top = grid[p] * (1 - u) + grid[q] * u
+        const low = grid[p + cols] * (1 - u) + grid[q + cols] * u
+        acc[y * w + x] += amplitude * (top * (1 - v) + low * v)
+      }
+    }
+    amplitude *= 0.59
+  }
+  const layer = document.createElement('canvas')
+  layer.width = w
+  layer.height = h
+  const ctx = layer.getContext('2d')
+  const image = ctx.createImageData(w, h)
+  for (let i = 0; i < acc.length; i++) {
+    const v = Math.floor(i / w) / h
+    const grad = acc[i] - acc[Math.max(0, i - w)]
+    const level = T.MathUtils.clamp(0.44 + acc[i] * 1.13 + grad * 0.93, 0, 1)
+    image.data[i * 4] = 5 + level * 77
+    image.data[i * 4 + 1] = 11 + level * 89
+    image.data[i * 4 + 2] = 23 + level * 111
+    image.data[i * 4 + 3] =
+      220 *
+      T.MathUtils.smoothstep(v, 0.03, 0.62) *
+      (1 - T.MathUtils.smoothstep(v, 0.82, 1))
+  }
+  ctx.putImageData(image, 0, 0)
+  return layer
+}
+function seaAndSky(scene, c, limit) {
+  const night = c.time === 'Night',
+    low = /Dawn|Dusk/.test(c.time),
+    storm = c.vis === 'Storm',
+    horizon = night ? '#26374e' : low ? '#dfa989' : '#bed6e1'
+  const reduced = matchMedia('(prefers-reduced-motion:reduce)').matches
+  const dim =
+    matchMedia('(pointer:coarse)').matches || navigator.deviceMemory <= 4
+  const size = Math.min(limit || 4096, dim ? 3072 : limit >= 6144 ? 6144 : 4096)
+  const baseSky = skyPainter(c, horizon),
+    clouds = storm ? scud() : null
+  const paint = (g, w, h) => {
+      baseSky(g, w, h)
+      if (clouds) g.drawImage(clouds, 0, h * 0.312, w, h * 0.188)
+    },
+    dome = canvas(size, size / 2, paint)
+  const flash = { value: 0 }
+  let alive = true
+  if (!hasSky(c))
+    skyFor(c).then((ok) => {
+      if (!alive || !ok) return
+      const img = dome.image
+      paint(img.getContext('2d'), img.width, img.height)
+      dome.needsUpdate = true
+    })
+  const sky = mesh(
+    scene,
+    new T.SphereGeometry(21000, 48, 22),
+    new T.MeshBasicMaterial({
+      map: dome,
+      side: T.BackSide,
+      depthWrite: false,
+      fog: false,
+    }),
+  )
+  sky.renderOrder = -8
+  scene.fog = new T.FogExp2(
+    horizon,
+    storm ? 0.000291 : low ? 0.000194 : 0.000115,
+  )
+  scene.background = new T.Color(horizon)
+  const sunVector = new T.Vector3(...solarVector(c)),
+    sun = new T.DirectionalLight(
+      low ? 0xffcf9e : night ? 0xb6d4ff : 0xfff2d9,
+      night ? 0.54 : low ? 2.62 : 2.12,
+    )
+  sun.position.copy(sunVector)
+  scene.add(
+    sun,
+    new T.HemisphereLight(
+      night ? 0x809fcd : low ? 0xffe0c5 : 0xedf5ff,
+      night ? 0x263b65 : 0x7793a7,
+      night ? 0.72 : 1.66,
+    ),
+  )
+  // Baked ocean slopes, a tiny tiled fallback, and a ship-relative wake.
+  // The vessel is stationary in camera coordinates. The apparent wind and
+  // ground track are conveyed by moving the ocean at the vessel's speed.
+  const field = new Uint8Array(128 * 128 * 4),
+    r = rng()
+  for (let i = 0; i < field.length; i += 4) {
+    field[i] = 105 + r() * 46
+    field[i + 1] = 105 + r() * 46
+    field[i + 2] = r() * 255
+    field[i + 3] = 255
+  }
+  const fallback = new T.DataTexture(field, 128, 128)
+  fallback.magFilter = T.LinearFilter
+  fallback.minFilter = T.LinearMipmapLinearFilter
+  fallback.wrapS = fallback.wrapT = T.RepeatWrapping
+  fallback.generateMipmaps = true
+  fallback.needsUpdate = true
+  const uniforms = {
+    time: { value: 0 },
+    shipSpeed: { value: rate },
+    sky: { value: dome },
+    sea: { value: fallback },
+    night: { value: night ? 0.08 : low ? 0.61 : 1 },
+    rough: { value: storm ? 1 : low ? 0.39 : 0.12 },
+    flash,
+    shadowRoot: { value: new T.Vector3() },
+    depthPass: { value: null },
+    lightMatrix: { value: new T.Matrix4() },
+    sun: { value: sunVector },
+    haze: { value: new T.Color(horizon) },
+  }
+  const image = new Image(),
+    source = new T.CanvasTexture(image)
+  image.decoding = 'async'
+  image.src = './swell17.webp'
+  image
+    .decode()
+    .then(() => {
+      const map = source
+      if (!alive) return
+      map.wrapS = map.wrapT = T.RepeatWrapping
+      map.flipY = false
+      map.anisotropy = 2
+      map.needsUpdate = true
+      uniforms.sea.value = map
+    })
+    .catch(() => {})
+  const ocean = mesh(
+    scene,
+    new T.PlaneGeometry(2, 2, dim ? 64 : 86, dim ? 64 : 86).rotateX(-PI / 2),
+    new T.ShaderMaterial({
+      uniforms,
+      vertexShader: `varying vec3 p;
+  varying float swell;
+  uniform float time,shipSpeed,rough;
+  void main(){
+    vec2 xz=position.xz;
+    xz*=75.+420.*xz*xz+14800.*xz*xz*xz*xz*xz*xz;
+    vec4 world=modelMatrix*vec4(xz.x,0.,xz.y,1.);
+    vec2 wind=world.xz-vec2(0.,time*shipSpeed);
+    swell=sin(dot(wind,vec2(.061,.094))+time*.76)+.42*cos(dot(wind,vec2(-.112,.17))+time*.95);
+    world.y+=(.22+rough*.88)*swell;
+    p=world.xyz;
+    gl_Position=projectionMatrix*viewMatrix*world;
+  }`,
+      fragmentShader:
+        shadowCode +
+        `varying vec3 p;
+  varying float swell;
+  uniform float time,shipSpeed,night,rough,flash;
+  uniform vec3 shadowRoot;
+  uniform vec3 sun,haze;
+  uniform sampler2D sky,sea;
+  void main(){
+    vec3 toSea=p-cameraPosition;
+    float d=length(toSea);
+    vec3 beam=toSea/d;
+    vec2 q=p.xz-vec2(0.,time*shipSpeed);
+    mat2 crossSea=mat2(.84,.5426,-.5426,.84);
+    vec3 waves=texture2D(sea,(q+vec2(-2.,3.)*time)/940.).rgb;
+    vec3 ripples=texture2D(sea,crossSea*(q+vec2(1.21,1.3)*time)/184.).rgb;
+    vec3 noise=texture2D(sea,q/46.+.003*time).rgb;
+    vec2 slope=(waves.rg-.5)*.39+((ripples.rg-.5)*crossSea)*.29+(noise.rg-.5)*.12;
+    slope=slope*(.8+rough*1.23);
+    vec3 N=normalize(vec3(slope.x,1.,slope.y));
+    vec3 R=reflect(beam,N);
+    float fresnel=pow(1.-clamp(dot(-beam,N),0.,1.),3.);
+    vec2 uv=vec2(fract(atan(R.z,-R.x)/6.2831853),1.-acos(clamp(abs(R.y),0.,1.))/3.1415926);
+    vec3 light=texture2D(sky,uv).rgb;
+    float disk=pow(max(0.,dot(R,sun)),265.);
+    vec3 deep=night*vec3(.005,.052,.087)*(1.08+.95*waves.b+.67*slope.y);
+    vec3 water=mix(deep,light,.035+fresnel*.58)+mix(vec3(1.,.83,.58),vec3(.43,.62,.94),rough)*disk*night*1.37;
+    float foam=smoothstep(.08,.35,slope.x)*smoothstep(.15,.83,swell+.2*noise.b)*rough;
+    water=mix(water,vec3(.48,.69,.77)*night,foam*.51);
+    // Twin propeller wash with a widening turbulent centre and V bow waves.
+    float trail=max(0.,p.z);
+    float bow=p.z+300.;
+    float x=p.x-5.+min(0.,p.z)*.067;
+    float noiseAmp=waves.r+ripples.g+noise.b-.9;
+    float breakwater=abs(x+2.*noiseAmp);
+    float edge=abs(breakwater-(18.+max(bow,0.)*.132+7.*noiseAmp));
+    float crest=(1.-smoothstep(0.,7.+.01*trail,edge))*exp(-.0022*abs(bow));
+    float wash=(1.-smoothstep(.35,1.,breakwater/(24.+trail*.092+4.*noiseAmp)))*exp(-.0033*trail)*smoothstep(-20.,15.,p.z);
+    float wake=clamp((crest+wash)*smoothstep(-6.,7.,bow)*(.57+noiseAmp*.57),0.,1.);
+    float shade=1.-.59*(1.-smoothstep(17.,47.,abs(x-7.)))*smoothstep(-317.,-288.,p.z)*(1.-smoothstep(-5.,30.,p.z));
+    water=mix(water,vec3(.64,.84,.91)*night,wake)*shade;
+    if(shadowRoot.y<45.&&length(p.xz-shadowRoot.xz)<285.)
+     water*=1.-.41*fighterShade(p,.0011,1.2)*(1.-smoothstep(18.,45.,shadowRoot.y));
+    float glint=exp(-max(.0,p.z)*.009)*smoothstep(-10.,8.,p.z);
+    float wavering=abs(x+5.+slope.x*31.+5.*(noise.b-.5));
+    float track=exp(-wavering*.085)*glint*rough;
+    water+=vec3(.115,.028,.011)*track+vec3(.09,.11,.14)*glint*rough*exp(-.21*abs(x-15.+18.*slope.y));
+    water+=vec3(.058,.086,.14)*flash*(.58+.68*fresnel);
+    gl_FragColor=vec4(mix(water,haze*(1.+2.18*flash),smoothstep(rough>.75?220.:2900.,rough>.75?4100.:13500.,d)),1.);
+    #include <colorspace_fragment>
+  }`,
+    }),
+    0,
+    -18,
+  )
+  ocean.frustumCulled = false
+  return {
+    dome,
+    light: sunVector,
+    fog: scene.fog,
+    flash,
+    get wave() {
+      return uniforms.sea.value
+    },
+    advance(cam, f, occlusion) {
+      const time = f.t
+      uniforms.shadowRoot.value.set(f.x, f.h, -f.z)
+      uniforms.depthPass.value = occlusion.uniforms.depthPass.value
+      uniforms.lightMatrix.value = occlusion.uniforms.lightMatrix.value
+      // Distant cloud illumination, no strobing or hard cuts.
+      flash.value = storm && !reduced ? stormFlash(time) : 0
+      sky.material.color.setScalar(1 + 2.18 * flash.value)
+      if (night) sun.intensity = 0.54 + flash.value * 0.97
+      sky.position.copy(cam.position)
+      ocean.position.x = cam.position.x
+      ocean.position.z = cam.position.z
+      uniforms.time.value = time
+    },
+    dispose() {
+      alive = false
+      fallback.dispose()
+      source.dispose()
+    },
+  }
+}
+// Bake the static panel once at 2.5×. The frame loop composites one image
+// instead of repainting each screw, bezel, safety marking and scale.
+function instrumentFaces25(c) {
+  const cv=document.createElement('canvas')
+  cv.width=880
+  cv.height=278
+  const g=cv.getContext('2d')
+  g.scale(2.5,2.5)
+  g.translate(176,9)
+  const night=c.time==='Night', dusk=c.time==='Dusk'
+  const light=night?'#657f95':dusk?'#ad9378':'#a9b7c3'
+  function ramp(y,h,colors) {
+    const fill=g.createLinearGradient(0,y,0,y+h)
+    colors.forEach((color,i)=>fill.addColorStop(i/(colors.length-1),color))
+    return fill
+  }
+  function panel(x,y,w,h,r,fill) {
+    g.fillStyle=fill
+    g.beginPath()
+    if (g.roundRect) g.roundRect(x,y,w,h,r)
+    else g.rect(x,y,w,h)
+    g.fill()
+  }
+  function disc(x,y,r,fill) {
+    g.fillStyle=fill
+    g.beginPath()
+    g.arc(x,y,r,0,2*PI)
+    g.fill()
+  }
+  const metal=ramp(0,89,[light,'#44525f','#182632','#10202b','#384753'])
+  const glass=ramp(5,78,[night?'#14303b':'#203845','#04131b','#020d12','#06181a'])
+  panel(-115,-8,230,103,9,ramp(-8,12,[light,'#263543','#080e13']))
+  panel(-113,-4,226,98,6,'#060e16')
+  // Light grazing across the top lip of the shield.
+  panel(-106,-7,212,1.1,.5,dusk?'#ffdba4aa':'#d9edff81')
+  for (const side of [-1,1]) {
+    const x=side*139
+    panel(x-24,11,48,79,4,metal)
+    panel(x-23,13,46,76,3,'#111c27')
+    panel(x-21,14,42,72,3,'#273540')
+    panel(x-20,15,40,70,3,'#111c25')
+    disc(x,42,20.5,'#070e15')
+    disc(x,41,19.5,metal)
+    disc(x,41,17.4,'#04111a')
+    g.fillStyle='#d4e6f3'
+    g.textAlign='center'
+    g.font='bold 8px monospace'
+    g.fillText(side<0?'LEVER':'SPOOL',x,21)
+    g.save()
+    g.translate(x,41)
+    for(let j=0;j<=20;j++) {
+      g.save()
+      g.rotate((-135+j*13.5)*rad)
+      g.fillStyle=j>17?'#ff995b':j<12?'#9bc9e1':'#79f1bc'
+      g.fillRect(j%5?-.45:-.8,-16,j%5?.9:1.6,j%5?2.1:3.5)
+      g.restore()
+    }
+    g.restore()
+    disc(x,41,2.8,'#a9c5d9')
+    panel(x-19,64,38,16,3,'#05090e')
+  }
+  for (const i of [-1,0,1]) {
+    const x=i*76
+    panel(x-37,0,74,91,6,metal)
+    panel(x-36,2,72,87,5,'#101922')
+    panel(x-33,4,66,81,4,'#43525d')
+    panel(x-32,5,64,79,3,'#01090e')
+    panel(x-31,7,62,74,2,glass)
+    g.beginPath()
+    g.moveTo(x-31,7);g.lineTo(x+31,7);g.lineTo(x+31,14);g.lineTo(x-31,30)
+    g.closePath()
+    g.fillStyle='#d0efff09'
+    g.fill()
+    for(let j=-2;j<=2;j++){
+      const u=x+j*11
+      panel(u-4,1,8,4,1.2,'#070e14')
+      panel(u-3,1.5,6,2,1,'#668291')
+      panel(u-4,84,8,4,1.1,'#071118')
+      panel(u-3,84.5,6,2,1,'#415563')
+    }
+    for(const dx of [-33,33])for(const y of [5,84]){
+      disc(x+dx,y,1.7,'#080e16')
+      disc(x+dx,y,1.1,light)
+      panel(x+dx-1,y-.3,2,.7,0,'#1d2c37')
+    }
+  }
+  return cv
+}
+
+function dashboard(c) {
+  const plate=instrumentFaces25(c)
+  // Keep the centre open in portrait. A collimated flight-path marker and
+  // deck-relative sink/glide scales sit on the combiner, with live attitude,
+  // engine, airspeed and recovery-system indicators along the glare shield.
+  const layer = new T.Scene(),
+    cam = new T.OrthographicCamera(-1, 1, 1, -1, 0.1, 3)
+  cam.position.z = 1
+  const surface = canvas(32, 32)
+  surface.generateMipmaps = false
+  surface.minFilter = T.LinearFilter
+  mesh(
+    layer,
+    new T.PlaneGeometry(2, 2),
+    new T.MeshBasicMaterial({
+      map: surface,
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+    }),
+  )
+  const cv = surface.image,
+    g = cv.getContext('2d')
+  let last = -1,
+    shape = ''
+  function paint(f, w, h, fov, sight) {
+    const id = w + 'x' + h
+    if (shape === id && Math.abs(f.t - last) < 1 / 28) return
+    last = f.t
+    shape = id
+    const scale = Math.min(1.90, Math.sqrt(900000 / (w * h)))
+    if (
+      cv.width !== Math.round(w * scale) ||
+      cv.height !== Math.round(h * scale)
+    ) {
+      if (cv.width !== 32) surface.dispose()
+      cv.width = Math.round(w * scale)
+      cv.height = Math.round(h * scale)
+    }
+    g.setTransform(scale, 0, 0, scale, 0, 0)
+    g.clearRect(0, 0, w, h)
+    const mid = w / 2,
+      s = Math.min(1.72, h / 413, w / 386),
+      narrow = w < h
+    const rim = h * (narrow ? 0.655 : 0.722),
+      green = '#86ffbc',
+      white = '#e3f4fd',
+      yellow = '#ffd167'
+    const frame = g.createLinearGradient(0, 0, w, 0)
+    for (const [i, col] of [
+      [0, '#0b141d'],
+      [0.36, '#273944'],
+      [0.6, '#24303b'],
+      [1, '#0a111b'],
+    ])
+      frame.addColorStop(i, col)
+    function line(x, y, u, v, c, px = 1) {
+      g.strokeStyle = c
+      g.lineWidth = px
+      g.beginPath()
+      g.moveTo(x, y)
+      g.lineTo(u, v)
+      g.stroke()
+    }
+    function label(text, x, y, size, col = green, align = 'center') {
+      g.font = 'bold ' + size + 'px monospace'
+      g.textAlign = align
+      g.fillStyle = col
+      g.fillText(text, x, y)
+    }
+    // Canopy bow with inner seal, latch rail, fasteners, and a faint reflection.
+    for (const k of [-1, 1]) {
+      const rail = (x) => mid + k * w * x
+      g.beginPath()
+      g.moveTo(rail(0.322), -8)
+      g.bezierCurveTo(
+        rail(0.47),
+        h * 0.093,
+        rail(0.472),
+        h * 0.34,
+        rail(0.49),
+        rim + 18,
+      )
+      for (const [stroke, l] of [
+        ['#070e15', 23],
+        ['#788e9a', 17],
+        ['#233440', 14],
+        ['#111c27', 7],
+      ]) {
+        g.strokeStyle = stroke
+        g.lineWidth = l * s
+        g.stroke()
+      }
+      line(rail(0.265), h * 0.02, rail(0.364), h * 0.2, '#c9f1ff17', 4 * s)
+      line(rail(0.266), h * 0.04, rail(0.372), h * 0.23, '#c9f1ff27', s)
+    }
+    g.save()
+    g.translate(mid, rim)
+    g.scale(s, s)
+    // Shaped rather than rectangular combiner glass.
+    const top = -Math.min(202, (rim - h * 0.19) / s)
+    g.beginPath()
+    for (const [x, y] of [
+      [-100, 0],
+      [-93, top + 20],
+      [-73, top],
+      [73, top],
+      [93, top + 20],
+      [100, 0],
+    ])
+      g.lineTo(x, y)
+    g.fillStyle = '#065c6617'
+    g.fill()
+    g.lineWidth = 1.5
+    g.strokeStyle = '#d6ffff77'
+    g.stroke()
+    g.save()
+    g.clip()
+    const focal = (h * 0.5) / Math.tan(fov * 0.5 * rad)
+    const aimY = (h * 0.5 - rim) / s
+    g.translate(0, aimY)
+    g.lineJoin = 'round'
+    g.shadowBlur = 2
+    g.shadowColor = '#10272c'
+    g.save()
+    g.rotate(f.roll * rad)
+    const horizon = ((f.attitude - 8.6) * rad * focal) / s
+    for (const i of [-5, 0, 5]) {
+      const y = horizon - (i * rad * focal) / s
+      for (const k of [-1, 1])
+        line(k * 34, y, k * (i === 0 ? 72 : 56), y, '#adffcfe6', 1.25)
+      if (i) label(i, 67, y + 3, 10)
+    }
+    g.restore()
+    const mark=flightMarker28(f,sight)
+    const u=T.MathUtils.clamp(mark.x*focal/s,-60,60)
+    const v=T.MathUtils.clamp(mark.y*focal/s,top-aimY+14,-aimY-25)
+    g.strokeStyle = green
+    g.lineWidth = 1.6
+    g.beginPath()
+    g.arc(u, v, 6.2, 0, 2 * PI)
+    g.stroke()
+    for (const k of [-1, 1]) line(u + k * 6, v, u + k * 17, v, green, 1.5)
+    line(u, v - 6, u, v - 12, green, 1.5)
+    g.restore()
+    // Scale, limits and glide needle. The HUD reads metres above current deck.
+    for (const k of [-1, 1]) {
+      const x = 83 * k
+      for (let i = -2; i <= 2; i++)
+        line(x, -53 + i * 10, x - 4 * k, -53 + i * 10, green)
+      const y =
+        -53 +
+        Math.max(
+          -23,
+          Math.min(
+            23,
+            k > 0
+              ? (f.glideError || 0) * 2
+              : ((f.airspeed ?? f.v) - 145) * -1.7,
+          ),
+        )
+      line(x - 2 * k, y, x - 10 * k, y, yellow, 2.7)
+    }
+    for (const k of [-1, 1]) {
+      line(k * 98, 0, k * 100, -51, '#162330', 7)
+      line(k * 98, 0, k * 100, -51, '#b9d0db', 0.8)
+    }
+    g.restore()
+    // Matte carbon coaming and three functional MFDs.
+    g.fillStyle = frame
+    g.beginPath()
+    g.moveTo(-5, h)
+    g.lineTo(-5, rim + 36 * s)
+    g.lineTo(mid - 113 * s, rim)
+    g.lineTo(mid + 113 * s, rim)
+    g.lineTo(w + 5, rim + 36 * s)
+    g.lineTo(w + 5, h)
+    g.fill()
+    line(mid - 110 * s, rim, mid + 110 * s, rim, '#748692', 2 * s)
+    g.save()
+    g.translate(mid, rim + (narrow ? 4 : 9) * s)
+    g.scale(s, s)
+    // Omit redundant side dials if a portrait thumb control covers them.
+    // The centre displays still show indicated power and hook status.
+    const hideLeft = narrow && rim+96*s>h-120 && mid-164*s<119
+    const hideRight = narrow && rim+96*s>h-194 && mid+164*s>w-64
+    g.save()
+    if(hideLeft || hideRight){
+      const left=hideLeft?-114:-176, right=hideRight?114:176
+      g.beginPath()
+      g.rect(left,-9,right-left,111)
+      g.clip()
+    }
+    g.drawImage(plate,-176,-9,352,111)
+    g.restore()
+    // One physical lever, a separate engine spool gauge, and the warning
+    // lamps. The lever moves ahead of the spool when power changes rapidly.
+    for (const side of [-1,1]) {
+      if(side<0?hideLeft:hideRight)continue
+      const x=side*139
+      const power=side<0?(f.throttle??f.power):f.power
+      g.save()
+      g.translate(x,41)
+      g.rotate((-135+270*power*.01)*rad)
+      line(0,2,0,-13,power>88?'#ffad69':white,1.6)
+      g.restore()
+      label(Math.round(power),x,54,10,power>88?yellow:white)
+      const hot = f.stall || f.nearStall || f.crash
+      const ready=side<0 ? f.gear>.99 : f.hook
+      const hue=hot ? '#ff7263' : ready ? '#77ecc0' : '#ffbc62'
+      g.fillStyle=hot ? '#7b241d' : ready ? '#0c4135' : '#654325'
+      g.fillRect(x-18,65,36,14)
+      label(hot ? (side<0?'STALL':'WARN') : side<0?'GEAR':'HOOK',x,76,10,hue)
+      line(x-13,64,x+13,64,hue,1.3)
+    }
+    label('KT', -76, 20, 12)
+    label(Math.round(f.airspeed ?? f.v), -76, 43, 23, f.nearStall ? '#ff9e67' : white)
+    label('FT/MIN', -76, 58, 11)
+    label(Math.round(f.vs * 196.85), -76, 74, 14, f.vs < -6 ? yellow : green)
+    label('DECK FT', 76, 20, 12)
+    label(
+      Math.round((f.h - deckHeight(f.t, f.z, c, f.x)) * 3.28),
+      76,
+      43,
+      21,
+      white,
+    )
+    label('POWER', 76, 58, 11)
+    label(Math.round(f.power) + '%', 76, 74, 16, f.power>88 ? yellow : green)
+    label(
+      f.wire ? 'WIRE ' + f.wire : f.hook ? 'HOOK DN' : 'HOOK UP',
+      0,
+      19,
+      11,
+      f.hook ? green : yellow,
+    )
+    g.beginPath()
+    g.arc(0, 43, 20, 0, 2 * PI)
+    g.save()
+    g.clip()
+    g.translate(0, 43)
+    g.rotate(f.roll * rad)
+    g.fillStyle = '#126f94'
+    g.fillRect(-22, -22, 44, 44)
+    g.fillStyle = '#755c44'
+    g.fillRect(-22, Math.min(16, f.attitude * 1.6), 44, 57)
+    line(-23, f.attitude * 1.6, 23, f.attitude * 1.6, white,1.5)
+    for(const dy of [-16,-8,8,16]){
+      const y=f.attitude*1.6+dy, len=Math.abs(dy)>9 ? 7 : 4
+      line(-len,y,len,y,'#ecfbffaf',1.1)
+    }
+    g.restore()
+    g.beginPath()
+    g.arc(0,43,20,0,2*PI)
+    g.strokeStyle='#829dac'
+    g.lineWidth=1.15
+    g.stroke()
+    line(-13, 43, -4, 43, yellow, 2)
+    line(4, 43, 13, 43, yellow, 2)
+    line(0, 40, 0, 46, yellow, 1.6)
+    label('AOA ' + Math.round(f.alpha ?? f.attitude + 3), 0, 77, 11)
+    // Lower avionics and engine tapes remain under the main displays.
+    for (const sign of [-1, 1]) {
+      for (let i = 0; i < 3; i++) {
+        const u = sign * (57 + 21 * i)
+        g.fillStyle = '#07121b'
+        g.fillRect(u - 9, 95, 18, 55)
+        g.fillStyle = '#273c4a'
+        g.fillRect(u - 7, 99, 14, 9)
+        g.fillStyle = i === 2 && f.hook ? '#ffb72c' : '#97b2c0'
+        g.fillRect(u - 3, 101, 6, 4)
+        g.beginPath()
+        g.arc(u, 127, 6, 0, PI * 2)
+        g.fillStyle = '#304755'
+        g.fill()
+        line(u, 127, u, 119, '#b2c3c9', 1.5)
+      }
+      g.fillStyle = '#06101a'
+      g.fillRect(sign * 24 - 20, 95, 40, 68)
+      label(sign < 0 ? 'N1' : 'N2', sign * 24, 108, 9, white)
+      for (let i = 0; i < 10; i++) {
+        g.fillStyle =
+          i * 10 < f.power ? (i > 8 ? yellow : '#68d69e') : '#25465a'
+        g.fillRect(sign * 24 - 9, 151 - i * 4.2, 18, 2.8)
+      }
+    }
+    g.restore()
+    surface.needsUpdate = true
+  }
+  return { paint, layer, cam }
+}
+
+// Tire spin-up haze originates at the contact point on the moving deck and
+// disperses into the airflow independently of the arrested aircraft.
+function touchdownVapor(scene, halo, c) {
+  const wet = c.wet || c.vis === 'Storm'
+  const plumes = [-1, 1].map(() => {
+    const mat = new T.SpriteMaterial({
+      map: halo,
+      depthWrite: false,
+      color: c.time === 'Night' ? 0x91acc4 : 0xd9e6e8,
+    })
+    const sprite = new T.Sprite(mat)
+    sprite.visible = false
+    scene.add(sprite)
+    return sprite
+  })
+  let t,
+    originX = 0,
+    originZ = 0
+  return (f) => {
+    const age = f.t - f.touch
+    const active = !f.impact && f.touch != null && age >= 0 && age < 1.35
+    for (const puff of plumes) puff.visible = active
+    if (!active) return
+    if (t !== f.touch) {
+      t = f.touch
+      originX = f.x
+      originZ = f.z
+    }
+    for (let i = 0; i < 2; i++) {
+      const puff = plumes[i]
+      const x =
+        originX + (2 * i - 1) * (1.58 + age * 0.8) + (f.wind || 0) * age * 0.29
+      const z = originZ - age * 10
+      puff.position.set(x, 0.38 + age * 1.54 + deckHeight(f.t, z, c, x), -z)
+      puff.scale.set(2.21 + age * 6.5, 1.52 + age * 4.3, 1)
+      puff.material.opacity = (wet ? 0.83 : 0.67) * (1 - age / 1.35) ** 2
+    }
+  }
+}
+// Glance a few degrees across a wind crab to retain the deck on narrow
+// screens. Release smoothly once aligned on deck or turning away.
+// Project deck-relative velocity through the camera basis. Using an
+// actual dot product avoids a discontinuity at ±180° and works when
+// flying away from the ship. Roll applies to the ladder and the vector.
+export function flightMarker28(f,sight){
+  const vx=f.vx||0, vz=f.vz??(f.v-24)*.51444, vy=f.vs||0
+  const sx=Math.sin(sight),cx=Math.cos(sight)
+  const pitch=(f.attitude-8.6)*rad, bank=f.roll*rad
+  const right=vx*cx-vz*sx, ahead=vx*sx+vz*cx
+  const up=vy*Math.cos(pitch)-ahead*Math.sin(pitch)
+  const depth=Math.max(.25,ahead*Math.cos(pitch)+vy*Math.sin(pitch))
+  return {x:(right*Math.cos(bank)-up*Math.sin(bank))/depth,
+    y:-(right*Math.sin(bank)+up*Math.cos(bank))/depth}
+}
+export function carrierSight(f, narrow = false, seat = false) {
+  const yaw = -f.heading * rad,
+    aim = Math.atan2(f.x, Math.max(20, 70 - f.z))
+  const delta = T.MathUtils.clamp(aim - yaw, -0.169, 0.169)
+  const glance =
+    T.MathUtils.smoothstep(-f.z + 66, 0, 127) *
+    (1 - T.MathUtils.smoothstep(Math.abs(yaw), 0.23, 0.59))
+  return yaw + delta * glance * (f.sightAssist??1) * (narrow ? 0.91 : seat ? 0.8 : 0.63)
+}
+export function makeCarrierView(engine, c) {
+  const scene = new T.Scene(),
+    camera = new T.PerspectiveCamera(39, 1, 0.65, 26000)
+  const ocean = seaAndSky(scene, c, engine.capabilities.maxTextureSize)
+  const halo = canvas(64, 64, (g) => {
+    const gradient = g.createRadialGradient(32, 32, 0.5, 32, 32, 32)
+    gradient.addColorStop(0, 'white')
+    gradient.addColorStop(0.2, '#ffffff90')
+    gradient.addColorStop(0.45, '#ffffff28')
+    gradient.addColorStop(1, '#ffffff00')
+    g.fillStyle = gradient
+    g.fillRect(0, 0, 64, 64)
+  })
+  const { jet, hook, glows, body, canopy } = fighter(scene, halo, c)
+  const occlusion = fighterOcclusion(engine, jet, body, canopy, ocean.light)
+  const carrier = flightDeck(scene, jet, halo, c)
+  const finish = navalFinish(
+    body,
+    canopy,
+    carrier.deck,
+    ocean,
+    occlusion,
+    c,
+    carrier.structure,
+  )
+  const storm = c.vis === 'Storm'
+  const rain = storm ? squall(c) : null
+  const exhaust = enginePlumes(jet, c.time === 'Night')
+  const beacon = [-1, 1].map((side) => {
+    const b = new T.Sprite(
+      new T.SpriteMaterial({
+        map: halo,
+        color: side < 0 ? 0xff1f17 : 0x2fff99,
+        blending: T.AdditiveBlending,
+        depthWrite: false,
+      }),
+    )
+    b.position.set(side * 6.45, 2.19, 3.14)
+    jet.add(b)
+    return b
+  })
+  const contact = touchdownVapor(scene, halo, c)
+  let panel, fx
+  function draw(
+    f,
+    view = 0,
+    orbit = 0,
+    lift = 0,
+    w = engine.domElement.width,
+    h = engine.domElement.height,
+  ) {
+    const aspect = w / h,
+      narrow = aspect < 1,
+      x = f.x,
+      z = -f.z,
+      y = f.h - (f.hullDrop || 0)
+    const yaw = -f.heading * rad,
+      pitch = f.attitude * rad
+    const seat = view === 1 && !f.impact
+    jet.position.set(x, y, z)
+    jet.rotation.set(pitch, yaw, -f.roll * rad, 'YXZ')
+    jet.visible = !seat
+    hook.rotation.x = f.hook ? 0.55 - pitch : -0.08
+    for (const glow of glows) {
+      const { power, reheat: heat } = engineEnvelope(f.power, f.t)
+      glow.scale.setScalar(0.9 + power * 0.48 + heat * 1.59)
+      glow.material.opacity =
+        (0.055 + 0.32 * power * power + 0.33 * heat) * (storm ? 1.22 : 1)
+    }
+    for (const b of beacon) {
+      b.scale.setScalar(storm ? 1.31 : 0.66)
+      b.material.opacity = storm ? 0.73 : 0.41
+    }
+    exhaust(f)
+    contact(f)
+    carrier.update(f, engine.domElement.height)
+    camera.near = 0.42
+    camera.aspect = aspect
+    const sight = carrierSight(f, narrow, seat)
+    const azimuth = orbit + sight
+    if (seat) {
+      camera.position
+        .set(0, 3.08, -5.23)
+        .applyQuaternion(jet.quaternion)
+        .add(jet.position)
+      camera.rotation.set(
+        pitch - 8.6 * rad + lift,
+        sight - orbit,
+        -f.roll * rad,
+        'YXZ',
+      )
+      camera.fov = narrow ? 48 : 34
+    } else if (view === 2 && !f.impact) {
+      camera.position.set(16 + orbit * 14, 23 + lift * 49, -116)
+      const range = Math.max(1, camera.position.distanceTo(jet.position))
+      camera.fov =
+        (2 * Math.atan(Math.max(narrow ? 23 : 14, 0.025 * range) / range)) / rad
+      camera.lookAt(x, y + 2, z - 1)
+    } else {
+      const bankRoom=T.MathUtils.smoothstep(Math.abs(f.roll),16,52)
+      const distance = narrow ? Math.max(34, 18.5 / aspect) : 26+6.4*bankRoom
+      camera.fov = narrow ? 48 : 37
+      camera.position.set(
+        x + Math.sin(azimuth) * distance,
+        Math.max(
+          y + 3.33,
+          y + 2.77 + distance * ((narrow ? 0.217 : 0.209) + lift),
+        ),
+        z + Math.cos(azimuth) * distance,
+      )
+      camera.lookAt(x, y + 1.9 + distance * (narrow ? 0.15 : 0.112) - bankRoom*(narrow?.65:1.35), z)
+      camera.rotation.z -= f.roll * 0.12 * rad
+    }
+    camera.updateProjectionMatrix()
+    occlusion.refresh(f.t, seat)
+    ocean.advance(camera, f, occlusion)
+    finish.update(f)
+    if (f.impact && !fx) fx = impactFX(scene, halo, jet)
+    if (fx) fx(f, x, y, z)
+    const clear = engine.autoClear
+    try {
+      engine.setRenderTarget(null)
+      engine.autoClear = true
+      engine.render(scene, camera)
+      if (rain && !f.impact)
+        rain.draw(engine, f, aspect, seat, ocean.flash.value)
+      if (seat && Math.abs(orbit) < 0.09 && Math.abs(lift) < 0.13) {
+        panel ??= dashboard(c)
+        panel.paint(f, w, h, camera.fov, -sight)
+        engine.autoClear = false
+        engine.render(panel.layer, panel.cam)
+      }
+    } finally {
+      engine.autoClear = clear
+    }
+  }
+  function dispose() {
+    ocean.dispose()
+    occlusion.dispose()
+    finish.dispose()
+    const used = new Set([halo])
+    for (const root of [scene, panel?.layer, rain?.layer])
+      root?.traverse((o) => {
+        if (o.geometry && !o.isSprite) used.add(o.geometry)
+        if (o.material) {
+          used.add(o.material)
+          if (o.material.map) used.add(o.material.map)
+        }
+      })
+    for (const obj of used) obj.dispose()
+  }
+  return { draw, dispose }
+}

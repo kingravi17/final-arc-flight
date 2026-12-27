@@ -1,0 +1,316 @@
+#game.liveHud #brake:is(:active, [aria-pressed='true']) {
+  background: linear-gradient(
+    to top,
+    #64e6ce var(--pressure, 100%),
+    #bef8ea var(--pressure, 100%)
+  ) !important;
+  color: #032b31 !important;
+  box-shadow:
+    0 0 0 2px #031929,
+    0 0 0 4px #75e6cf,
+    inset 0 4px 5px #16423955;
+  border-color: #c1ffee !important;
+}
+.trace {
+  width: min(94vw, 600px);
+  max-width: none;
+  max-height: 94vh;
+  max-height: 94dvh;
+  background: linear-gradient(140deg, #173149, #0c192a 70%);
+  border: 1px solid #4c6576;
+  border-radius: 18px;
+  padding: clamp(12px, 3vw, 22px);
+  color: #f4fdff;
+  overscroll-behavior: contain;
+  font-variant-numeric: tabular-nums;
+}
+.trace::backdrop {
+  background: #030b17cc;
+}
+.trace header,
+.traceLabel,
+.traceScale {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.trace header {
+  margin: 0 0 9px;
+}
+.trace small {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: #bbd0df;
+  font: 600 12px/1.45 system-ui;
+}
+.trace strong {
+  display: block;
+  font-size: clamp(19px, 4vw, 25px);
+  line-height: 1.25;
+}
+.traceLabel,
+.traceScale {
+  font-size: 13px;
+  color: #bdd0df;
+  margin: 5px 0;
+}
+.traceLabel b {
+  color: #69e5d5;
+}
+.traceLabel span {
+  color: #ffc37f;
+}
+.traceLabel span:not(:empty)::before {
+  content: '┄ ';
+  font-weight: bold;
+}
+.plot {
+  height: clamp(85px, 21dvh, 196px);
+  position: relative;
+  margin: 0 4px;
+}
+.plot canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 6px;
+}
+.plot input {
+  position: absolute;
+  left: -8px;
+  top: 0;
+  width: calc(100% + 16px);
+  height: 100%;
+  margin: 0;
+  opacity: 0;
+  cursor: ew-resize;
+  padding: 0;
+  touch-action: none;
+}
+.plot:focus-within {
+  outline: 2px solid #fdcf8a;
+  outline-offset: 3px;
+}
+.plot i {
+  pointer-events: none;
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  transform: translateX(-50%);
+  width: 1px;
+  background: white;
+}
+.plot i:after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: var(--dot);
+  width: 8px;
+  height: 8px;
+  background: #123333;
+  border: 3px solid white;
+  border-radius: 50%;
+  transform: translate(-50%, -50%);
+}
+.measurements {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 5px;
+  margin: 11px 0;
+}
+.trace button {
+  min-height: 44px;
+  padding: 6px 10px;
+  line-height: 1.35;
+}
+.measurements button {
+  padding: 7px 0;
+  font-size: clamp(13px, 2.8vw, 17px);
+  border-radius: 9px;
+}
+.measurements small {
+  font-size: clamp(10px, 1.85vw, 12px);
+  letter-spacing: 0;
+}
+.trace [aria-pressed='true'] {
+  background: #143f46;
+  border-color: #6be5cf;
+  color: #80ffe3;
+}
+.highlights {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.highlights button {
+  font-size: 14px;
+}
+.trace .watch {
+  width: 100%;
+  margin-top: 10px;
+}
+@media (max-width: 440px) {
+  .measurements {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .trace .measurements button {
+    font-size: 14px;
+  }
+  .trace small {
+    font-size: 11px;
+  }
+  .trace .highlights button {
+    font-size: 13px;
+    padding: 6px 9px;
+  }
+}
+@media (max-width: 340px) {
+  .trace .measurements button {
+    font-size: 12px;
+  }
+}
+@media (max-height: 460px) and (orientation: landscape) {
+  .trace {
+    width: 96vw;
+    display: grid;
+    grid-template-columns: 1.05fr 1fr;
+    column-gap: 16px;
+    padding: 10px;
+  }
+  .trace header {
+    grid-column: 1/-1;
+    margin: 0;
+  }
+  .measurements {
+    grid-column: 2;
+    grid-row: 2/5;
+    align-self: center;
+    margin: 0;
+  }
+  .measurements button {
+    font-size: 13px;
+  }
+  .highlights {
+    grid-column: 1/-1;
+  }
+  .trace .watch {
+    grid-column: 1/-1;
+  }
+  .plot {
+    height: 84px;
+  }
+  .trace .watch {
+    margin-top: 5px;
+  }
+  .trace:not([open]) {
+    display: none;
+  }
+}
+@media (max-height: 610px) and (orientation: portrait) {
+  .trace .highlights button {
+    padding: 4px 6px;
+    font-size: 12px;
+  }
+  .trace .measurements {
+    margin: 6px 0;
+  }
+  .trace .plot {
+    height: 85px;
+  }
+  .trace .watch {
+    margin-top: 6px;
+  }
+  .trace .measurements button {
+    padding: 5px 0;
+  }
+}
+@media (max-height: 338px) and (orientation: landscape) {
+  .trace {
+    padding-block: 6px;
+  }
+}
+#game #airPhase.gateRisk {
+  color: #ffbd70;
+  letter-spacing: 0.02em;
+}
+.scoringGuide {
+  margin-top: 14px;
+  border-block: 1px solid var(--line);
+}
+.scoringGuide summary {
+  padding: 13px 0;
+  min-height: 48px;
+  cursor: pointer;
+  font-weight: 700;
+  color: var(--mint);
+}
+.scoringGuide p {
+  margin: 0 0 13px;
+}
+/* Keep the centre brake reachable under the radio in exterior views. */
+@media (orientation: landscape) {
+  body
+    #game.liveHud:not(.review, .impact, .keyFlying):has(#brake:not([hidden]))
+    #airRadio {
+    bottom: calc(var(--bottom) + 65px);
+    top: auto;
+  }
+}
+@media (orientation: portrait) and (max-height: 660px) {
+  body
+    #game.liveHud:not(.cockpit, .review, .impact):has(#brake:not([hidden]))
+    #airRadio {
+    bottom: calc(var(--bottom) + 61px);
+    top: auto;
+  }
+}
+.goldBadge {
+  border-left: 3px solid #efb858;
+  color: #dce5ee;
+  padding: 9px 13px;
+  font-size: 15px;
+  line-height: 1.4;
+  background: #142635;
+  margin: 12px 0;
+  border-radius: 0 9px 9px 0;
+}
+.goldBadge b {
+  color: #ffd087;
+  padding-right: 6px;
+}
+
+/* Let event pins and replay share one row on short landscape screens. */
+.trace header button { min-width:44px }
+@media (max-height:338px) and (orientation:landscape) {
+  .trace { grid-template-columns:minmax(0,1fr) minmax(0,1.07fr); column-gap:10px }
+  .trace .highlights {
+    grid-column:1;
+    grid-row:5;
+    flex-wrap:nowrap;
+    overflow-x:auto;
+    align-items:center;
+    scrollbar-width:thin;
+  }
+  .trace .highlights button {
+    flex:none;
+    min-width:44px;
+    padding:4px 7px;
+    font-size:13px;
+    white-space:nowrap;
+  }
+  .trace .watch {
+    grid-column:2;
+    grid-row:5;
+    align-self:center;
+    margin:0;
+    padding:4px;
+    font-size:14px;
+  }
+  .trace .plot {height:76px}
+  .trace .traceLabel,.trace .traceScale {margin:3px 0}
+  .trace .measurements {grid-template-columns:repeat(4,minmax(0,1fr));gap:3px}
+  .trace .measurements button {font-size:12px;padding:5px 0;line-height:1.2}
+  .trace .measurements small {font-size:10px}
+}

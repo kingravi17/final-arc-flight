@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width,initial-scale=1,viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#091523" />
+    <link rel="modulepreload" href="app.js" />
+    <link rel="modulepreload" href="flight.js" />
+    <link rel="modulepreload" href="ports.js" />
+    <link
+      rel="preload"
+      href="display.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link
+      rel="preload"
+      href="inter.woff2"
+      as="font"
+      type="font/woff2"
+      crossorigin
+    />
+    <link rel="preload" href="space-grotesk.woff2" as="font" type="font/woff2" crossorigin />
+    <title>Final Arc · Daily landing challenge</title>
+    <script src="portable25.js"></script>
+    <link rel="icon" href="icon192.png" />
+    <link rel="apple-touch-icon" href="icon192.png" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="lobby.css" />
+    <link rel="stylesheet" href="pilot.css" />
+    <link rel="stylesheet" href="hud11.css" />
+    <link rel="stylesheet" href="coach.css" />
+    <link rel="stylesheet" href="review.css" />
+    <link rel="stylesheet" href="trace14.css" />
+    <link rel="stylesheet" href="assist.css" />
+    <link rel="stylesheet" href="deck12.css" />
+    <link rel="stylesheet" href="comms.css" />
+    <link rel="stylesheet" href="logbook.css" />
+    <link rel="stylesheet" href="scope.css" />
+    <link rel="stylesheet" href="launch20.css" />
+    <link rel="stylesheet" href="training25.css" />
+    <link rel="stylesheet" href="sorties26.css" />
+    <link rel="stylesheet" href="stick28.css" />
+  </head>
+  <body>
+    <main id="main"></main>
+    <div id="loading" hidden role="status">
+      <div><small></small><b>Preparing your flight</b><span></span></div>
+    </div>
+    <section id="game" hidden>
+      <canvas id="world"></canvas>
+      <canvas id="instruments"></canvas>
+      <div id="playback">
+        <output></output>
+        <div class="timeline">
+          <input type="range" min="0" step="1" aria-label="Replay time" /><i
+            hidden
+          ></i>
+        </div>
+        <button id="cueJump" hidden></button>
+        <div>
+          <button id="hold">Pause</button><button id="angle">Tower</button
+          ><button id="closeReview">Results</button>
+        </div>
+      </div>
+      <canvas
+        id="zoomGlass"
+        hidden
+        width="448"
+        height="448"
+        aria-label="Enlarged instrument, tap to close"
+      ></canvas>
+      <div id="hud"></div>
+      <canvas
+        hidden
+        id="movingMap"
+        width="400"
+        height="400"
+        aria-label="Route map, tap to close"
+      ></canvas>
+      <div id="flightInfo" hidden></div>
+      <div id="avionics" hidden>
+        <button id="ap">AP</button><button id="navMap">NAV</button
+        ><button id="rate">1×</button>
+      </div>
+      <button id="hook23" aria-label="Tailhook" aria-pressed="true" aria-keyshortcuts="J" hidden>HOOK ↓</button>
+      <div id="deckControls24" role="group" aria-label="Fighter controls" hidden>
+        <button id="port24" aria-label="Left rudder" aria-keyshortcuts="Q">◀ RUD</button>
+        <button id="speedBrake24" aria-label="Hold air brake" aria-keyshortcuts="Space">AIR BRK</button>
+        <button id="starboard24" aria-label="Right rudder" aria-keyshortcuts="E">RUD ▶</button>
+      </div>
+      <button id="crew" hidden></button>
+      <div id="tools">
+        <button id="camera">Chase</button
+        ><button id="audio" aria-label="Mute sound" aria-pressed="true"></button
+        ><button id="pause" aria-label="Pause">Ⅱ</button>
+      </div>
+      <div id="stick"><i></i></div>
+      <div id="power"><i></i><b></b><span id="engineLevel"></span></div>
+      <div id="advanced" hidden>
+        <button id="rudL" aria-label="Left rudder">◀ RUD</button
+        ><button id="rudR" aria-label="Right rudder">RUD ▶</button
+        ><button id="gear">GEAR</button><button id="flaps">FLAPS</button
+        ><button id="system" hidden>PARK</button
+        ><button id="rev" hidden>REV</button>
+      </div>
+      <button id="brake">BRAKE</button>
+      <div id="pauseMenu" hidden>
+        <article>
+          <h2>Flight paused</h2>
+          <section id="pauseCoach"></section>
+          <div id="renderStats">
+            <label for="renderMode">Graphics <small id="frameReport"></small></label>
+            <select id="renderMode" aria-describedby="frameReport">
+              <option value="auto">Auto</option>
+              <option value="eco">Eco</option>
+              <option value="high">High</option>
+              <option value="cinema">Cinema</option>
+            </select>
+          </div>
+          <button id="pausedTraining">Controls &amp; stick test</button>
+          <button class="primary" id="resume">Resume</button
+          ><button id="restart">Restart</button
+          ><button id="quit">Exit flight</button>
+        </article>
+      </div>
+    </section>
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

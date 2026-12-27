@@ -1,0 +1,281 @@
+/* Short-final training, stick calibration and compact debriefs */
+#training20 .trim25,#game .gauges25{
+  margin:10px 0 4px; border-block:1px solid #355367
+}
+#training20 .trim25 summary,#game .gauges25 summary{
+  min-height:44px;line-height:44px;cursor:pointer;font-size:14px;font-weight:680;color:#7af2de
+}
+#training20 .trim25>label{display:block;margin:10px 0 0}
+#training20 .trim25 output{float:right;font-variant-numeric:tabular-nums;color:#7af2de}
+#training20 .trim25 input{width:100%;padding:0;margin:0;min-height:44px;display:block;accent-color:#70e5cc}
+#training20 .trim25 button{min-height:44px;margin:0 0 10px}
+main .navalBrief .startDock20{display:grid!important;grid-template-columns:1fr 1.52fr;align-items:center;gap:7px}
+main .navalBrief .startDock20 button{width:100%;min-height:50px;height:100%;margin:0;padding:7px;font-size:clamp(14px,2.2vw,17px);line-height:1.1}
+main .startDock20 #practice25,main .reportDeck25 .actions #practice25{color:#80f6db;border:1px solid #3d918c;background:#10313c}
+#school25{
+ background:#0e1d30;color:#ecf6fe;border:1px solid #42637b;border-radius:18px;width:min(465px,94vw);
+ max-width:94vw;max-height:93vh;max-height:93dvh;overflow:auto;overscroll-behavior:contain;
+ font:500 15px/1.38 var(--menu);padding:clamp(12px,4vw,20px);margin:auto
+}
+#school25::backdrop{background:#000b15d6}
+body:has(#school25[open]){overflow:hidden}
+#school25 header{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:0 0 10px;position:static;background:none;padding:0}
+#school25 h2{font:720 clamp(24px,5vw,28px)/1.12 var(--title);margin:0;text-transform:none;color:white;letter-spacing:-.5px}
+#school25 header button{min-width:44px;min-height:44px;font-size:24px;margin:0;padding:0}
+#school25 .lessonMeta25{color:#7af2de;font-weight:680;font-size:14px}
+#school25 p{font-size:15px;line-height:1.4;margin:10px 0 14px}
+#school25 p b{color:#ffba79}
+#school25 small{display:block;font:550 13px/1.32 var(--menu);text-transform:none;letter-spacing:0;color:#b1c7dd}
+#school25 .tasks25{display:grid;gap:10px;margin-bottom:12px}
+#school25 .tasks25 button{display:block;margin:0;padding:12px 15px;border:1px solid #41667c;border-radius:12px;background:#172e45;text-align:left;color:white}
+#school25 .tasks25 button:focus-visible,#school25 .tasks25 button:hover{background:#1b3a4f;border-color:#8beed5}
+#school25 .tasks25 span{font:690 18px/1.2 var(--title);display:flex;justify-content:space-between;align-items:center}
+#school25 .tasks25 em{display:block;font:500 14px/1.35 var(--menu);color:#c9dced;margin:5px 0 8px}
+#school25 .tasks25 b{color:#78f3d5;font:680 14px/1.3 var(--menu)}
+#game #airPrompt.coachPulse25{
+  display:block;color:#ffdcaf;background:linear-gradient(to right,#ffb976 var(--progress),#ffffff3d var(--progress)) bottom/100% 3px no-repeat;
+  padding:1px 1px 5px;font-size:clamp(13px,3vw,16px)
+}
+#game.naval23 #airGs{font-size:clamp(9px,2.4vw,12px);font-variant-numeric:tabular-nums}
+main .sortie.report20 .actions{position:static;box-shadow:none}
+main .sortie.report20 .missionPoints{margin:0;min-height:44px}
+main .sortie.reportDeck25 .missionLine .level{margin-left:auto}
+@media(max-width:674px) and (min-height:521px),(max-width:549px){
+ main .sortie.reportDeck25{display:flex;flex-direction:column;gap:6px}
+ main .sortie.reportDeck25 .reportStory20{display:contents}
+ main .sortie.reportDeck25 .reportStory20 .coach{order:4}
+ main .sortie.reportDeck25 .actions{order:2;grid-template-columns:repeat(2,minmax(0,1fr));padding:7px 0;margin:0}
+ main .sortie.reportDeck25 .missionPoints{order:3}
+ main .sortie.reportDeck25 .reportMetrics20{order:5}
+ main .sortie.reportDeck25 .actions:has(#next):has(#review):has(#flightData){grid-template-columns:repeat(3,minmax(0,1fr))}
+ main .sortie.reportDeck25 .actions:has(#next):has(#review):has(#flightData) button,
+ main .sortie.reportDeck25 .actions:has(#next):has(#review):has(#flightData) :is(#again,#next){grid-column:auto;order:0}
+ main .sortie.reportDeck25 .actions:has(#next):has(#review):has(#flightData) #next{order:-1}
+ main .sortie.reportDeck25 #itinerary{margin:1px 0;padding:7px 10px;font-size:13px}
+ main .sortie.reportDeck25 #itinerary b{font-size:15px}
+ main .sortie.reportDeck25 .reportStory20 :is(.scoreTop22,.missionLine){margin:0}
+ main .sortie.reportDeck25 .reportStory20 .nextTry22{margin-top:4px}
+ main .sortie.reportDeck25 .coach{margin-top:8px;padding:9px 11px;font-size:14px}
+ main .sortie.reportDeck25 h2{margin:3px 0;font-size:24px}
+}
+@media(min-width:550px) and (max-height:520px){
+ #school25{width:min(720px,94vw);padding:10px 15px}
+ #school25 header,#school25 p{margin:0 0 4px}
+ #school25 p{font-size:14px}
+ #school25 .tasks25{grid-template-columns:1fr 1fr;margin:6px 0;gap:8px}
+ #school25 .tasks25 button{padding:8px 13px}
+ #school25 .tasks25 em{font-size:13px}
+ main .sortie.reportDeck25{gap:6px 14px}
+ main .sortie.reportDeck25 .actions{position:static;padding:3px 0;gap:5px}
+ main .sortie.reportDeck25 .actions button{font-size:13px;padding:4px 2px;min-height:44px;min-width:0}
+ main .sortie.reportDeck25 .reportStory20 h2{margin:3px 0;font-size:22px}
+ main .sortie.reportDeck25 .reportStory20 #itinerary{font-size:12px;padding:4px 7px;margin:3px 0 0;line-height:1.3}
+ main .sortie.reportDeck25 .reportStory20 #itinerary b{font-size:14px}
+ main .sortie.reportDeck25 .reportStory20 .coach{padding:4px 7px;font-size:13px;line-height:1.3;margin:4px 0 0}
+ main .sortie.reportDeck25 .reportStory20 .coach small{display:none}
+ main .sortie.reportDeck25 .scoreTop22{font-size:14px;margin:4px 0}
+ main .sortie.reportDeck25 .nextTry22{font-size:12px;padding:4px 8px;margin-top:5px}
+ main .sortie.reportDeck25 .earned{margin:0;font-size:13px}
+ main .sortie.reportDeck25 .earned h3{font-size:16px;margin-bottom:2px}
+ main .sortie.reportDeck25 .earned>div{padding:3px 0;font-size:13px;line-height:1.12}
+ main .sortie.reportDeck25 .earned>div small{font-size:12px;margin-top:2px}
+ main .sortie.reportDeck25 .goldBadge{font-size:12px;padding:7px 9px;line-height:1.23;margin:5px 0 0}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25){grid-template-rows:auto auto auto;row-gap:3px}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .reportMetrics20{grid-area:1/2/3/3}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .missionPoints{grid-area:2/1;width:100%;padding:4px 8px;font-size:13px}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .actions{grid-area:3/1/4/3}
+ main .sortie.reportDeck25 .reportStory20 .nextTry22 b{margin-bottom:1px}
+ main .sortie.reportDeck25 .reportStory20 .nextTry22{margin-top:3px}
+}
+
+
+/* At the shallowest heights the category rows already give the deductions. */
+@media(min-width:550px) and (max-height:365px){
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .reportStory20{display:contents}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25){grid-template-rows:repeat(7,auto)}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .reportStory20 .missionLine{grid-area:1/1}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .reportStory20 h2{grid-area:2/1;margin:0}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .reportStory20 .scoreTop22{grid-area:3/1}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .reportStory20 #itinerary{grid-area:4/1;margin:0}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .missionPoints{grid-area:5/1}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .actions{grid-area:6/1/7/-1}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .reportMetrics20{display:contents}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .reportMetrics20 :is(.earned,.miss20){grid-area:1/2/6/3;margin:0}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .reportMetrics20 .goldBadge{grid-area:7/2}
+ main .sortie.reportDeck25:is(:has(.missionPoints),.drillReview25) .reportStory20 .coach{grid-area:7/1}
+ main .sortie.reportDeck25 .earned>div{padding:2px 0}
+ main .sortie.reportDeck25 .nextTry22{display:none}
+ main .sortie.reportDeck25 .actions{padding:1px 0}
+}
+
+/* The practice coach eases time near RELEASE. Flight time and response
+   time are shown separately so the pilot can compare real hand movement. */
+#game #airPrompt.coachPulse25.release26{
+ color:#8effd7;background-image:linear-gradient(90deg,#5dffcd,#eafff7);
+ text-shadow:0 2px 4px #001e25;letter-spacing:.04em
+}
+#game .bookmarks.timing26{width:min(510px,calc(100vw - 12px));gap:2px;padding:3px}
+#game .bookmarks.timing26 button{min-width:0;flex:1 0 auto;padding:4px 2px}
+@media(max-width:400px){#game .bookmarks.timing26 button{font-size:11px}}
+main .releaseReport26{
+ display:flex;align-items:baseline;gap:6px 12px;flex-wrap:wrap;
+ font-size:13px;color:#bed1df;margin:10px 0 0;font-variant-numeric:tabular-nums
+}
+main .releaseReport26 b{color:#84eccd}
+main .releaseReport26 small{font-size:11px;text-transform:uppercase;letter-spacing:.06em}
+@media(max-height:450px) and (orientation:landscape){
+ main .sortie.reportDeck25 .releaseReport26{grid-area:8/1/9/3;justify-content:center;margin:0}
+}
+
+@media(min-width:550px) and (max-height:365px) and (orientation:landscape){
+ main .sortie.reportDeck25.drillReview25 .releaseReport26{grid-area:5/1;align-self:start;justify-content:start;gap:2px 10px}
+ main .releaseReport26 small{flex:0 0 100%}
+}
+
+#school25 .pace26{display:flex;justify-content:space-between;align-items:center;gap:6px}
+#school25 .pace26 select{min-height:44px;max-width:124px;flex-shrink:0;font:650 14px var(--menu);color:#94ffe4;padding:0 5px;margin:0;border:1px solid #467a86;border-radius:9px;background:#132e41}
+@media(max-height:360px) and (orientation:landscape){#school25 .pace26{margin-top:-5px}#school25 .pace26 select{min-height:40px}}
+
+/* Qualification selector and local flight report. */
+main .fleet24 #qualify28,main .navalBrief #openQual28{
+  display:flex;align-items:center;justify-content:space-between;gap:6px;width:100%;min-height:44px;
+  font:670 15px/1.2 var(--menu);margin:9px 0 0;padding:8px 12px;color:#def9ff;background:#112e41;
+  border:1px solid #376071;border-radius:11px;text-align:left
+}
+main .fleet24 #qualify28 b{color:#7df2ce;white-space:nowrap}
+main .q28{display:grid;gap:12px;font:550 16px/1.35 var(--menu);text-wrap:pretty}
+main .q28 :is(button,select){margin:0;min-height:46px;min-width:0;padding:7px 9px;line-height:1.1;font-size:15px}
+main .q28 small{color:#b5ccdf;font:570 13px/1.25 var(--menu)}
+main .q28-top{display:flex;align-items:center;justify-content:space-between;gap:6px}
+main .q28-top h2{font:730 clamp(22px,4vw,32px)/1.05 var(--title);margin:0;letter-spacing:-.55px}
+main .q28-top b{font:700 14px var(--title);color:#85f2d6;white-space:nowrap}
+main .q28-tabs,main .q28-stages{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
+main .q28 nav button{border:1px solid #38536d;background:#122439;color:#c4daee;font-weight:680}
+main .q28 button[aria-pressed=true]{border-color:#78eed2;background:#123e47;color:#99ffe4}
+main .q28-photo{display:flex;flex-direction:column;justify-content:flex-end;align-items:flex-start;
+  padding:15px;border-radius:14px;min-height:170px;background-size:cover;background-position:center 56%;border:1px solid #53697e;
+  text-shadow:0 2px 4px #000}
+main .q28-photo b{font-size:12px;letter-spacing:.08em;color:#9ff9df}
+main .q28-photo strong{font:730 30px/1.15 var(--title);margin:2px 0}
+main .q28-photo span{font-size:15px;color:#d6ebff}
+main .q28-choice{display:grid;gap:10px}
+main .q28-stages button{display:flex;flex-direction:column;align-items:stretch;justify-content:space-between;gap:5px;overflow-wrap:normal}
+main .q28-stages button small{font-size:12px;color:#84e8ca}
+main .q28 p{margin:0;line-height:1.37;font-size:16px;color:#d3e3f1}
+main .q28-goal strong{display:block;font-size:14px;color:#8af7d9;margin-bottom:4px}
+main .q28-fly,main .q28-actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.65fr);gap:6px}
+main .q28-fly :is(button,select){height:50px;font-size:16px;width:100%}
+main .q28-choice>small{text-align:center}
+main .q28 #ranked28{background:none;color:#aacadb}
+main .q28-actions{grid-template-columns:repeat(2,minmax(0,1fr))}
+main .q28-points{padding:12px 16px;border-radius:14px;background:linear-gradient(125deg,#164654,#142739);border:1px solid #467288}
+main .q28-points h3{margin:4px 0 0;font:700 21px/1.1 var(--title)}
+main .q28-points b{font:730 32px/1.2 var(--title);letter-spacing:-.6px;color:#a0f9db;margin-right:14px}
+main .q28-rows>div{padding:7px 2px;border-bottom:1px solid #344961;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 5px}
+main .q28-rows small{grid-row:2;grid-column:1}
+main .q28-rows strong{grid-row:1/3;grid-column:2;color:#88edd2;font-variant-numeric:tabular-nums}
+@media(max-width:560px),(max-height:430px){
+  main .pad.narrow:has(.q28){padding:10px 12px}
+  main .q28,main .q28-choice{gap:8px}
+  main .q28 p{font-size:15px}
+  main .q28-photo{min-height:108px;padding:10px}
+  main .q28-photo strong{font-size:23px}
+  main .q28 nav button{font-size:14px;padding:5px 3px}
+  main .q28-rows>div{font-size:14px;padding:4px 2px}
+  main .q28-points{padding:8px 11px}
+}
+@media(max-width:365px){
+  main .q28 nav button{font-size:13px;word-break:normal}
+  main .q28-top h2{font-size:20px}
+}
+@media(orientation:landscape) and (max-height:435px) and (min-width:460px){
+  main .q28{grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-content:start;gap:7px 12px}
+  main .q28-top{grid-area:1/1}
+  main .q28-top h2{font-size:19px}
+  main .q28-tabs{grid-area:2/1}
+  main .q28-photo{grid-area:3/1/4/2}
+  main .q28-choice{grid-area:1/2/5/3}
+  main .q28-result .q28-points{grid-area:2/1}
+  main .q28-result .q28-rows{grid-area:1/2/4/3}
+  main .q28-result p{grid-area:3/1}
+  main .q28-result .q28-actions{grid-area:4/1/5/-1;grid-template-columns:repeat(4,minmax(0,1fr))}
+  main .q28 p{font-size:14px}
+  main .q28 nav button{font-size:13px}
+}
+
+main .q28 nav{margin:0;padding:0}
+main .q28 small{letter-spacing:0;text-transform:none}
+@media(orientation:landscape) and (max-height:435px) and (min-width:460px){
+  main .q28-result{grid-template-columns:minmax(0,.97fr) minmax(0,1.07fr);row-gap:4px}
+  main .q28-result .q28-rows{grid-area:1/2/3/3}
+  main .q28-result .q28-actions{grid-area:3/1/4/-1}
+  main .q28-result p{grid-area:4/1/5/-1}
+  main .q28-result .q28-rows>div{font-size:13px;padding:2px 0}
+  main .q28-result .q28-rows small{font-size:12px}
+  main .q28-result .q28-points h3{font-size:18px}
+  main .q28-result .q28-points b{font-size:24px;margin-right:6px}
+  main .q28-result .q28-points{padding:6px 9px}
+  main .q28-result .q28-points small{font-size:12px}
+  main .q28 .q28-actions button{font-size:14px;padding:3px;min-height:44px}
+  main .q28-choice{gap:5px}
+}
+@media(orientation:landscape) and (max-height:315px) and (min-width:460px){
+  main .pad.narrow:has(.q28){padding:5px 7px}
+  main .q28{column-gap:7px;grid-template-columns:minmax(0,.94fr) minmax(0,1.13fr)}
+  main .q28 .q28-top h2{font-size:17px}
+  main .q28 .q28-photo{min-height:90px}
+  main .q28 .q28-photo strong{font-size:20px}
+  main .q28 .q28-photo span{font-size:13px}
+  main .q28 .q28-choice p{font-size:14px;line-height:1.2}
+  main .q28 .q28-goal strong{font-size:13px}
+  main .q28 .q28-fly :is(button,select){height:44px;min-height:44px;font-size:14px;padding:2px}
+  main .q28 .q28-stages button{font-size:13px;gap:2px}
+  main .q28-result .q28-rows>div{padding:1px 0}
+}
+
+main .q28 nav.q28-stages{align-items:stretch}
+main .q28 .q28-stages button{height:100%;align-self:stretch;justify-content:center}
+
+.navalBrief .bankSelect28{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:10px 0 0;font-weight:650;font-size:15px}
+.navalBrief .bankSelect28 select{max-width:67%;width:auto;min-height:44px;font-size:15px}
+.navalBrief .bankHint28{font-size:14px;line-height:1.35;color:#c5dce6;margin:5px 0 12px}
+
+/* Keep the deck in sight. Use the strip between hook and camera,
+   leaving both side gauges in their existing second row. */
+@media(orientation:landscape) and (min-width:398px) and (max-width:559px) and (max-height:425px){
+  body #game.liveHud.naval23:not(.cockpit,.impact,.review) #hud .air-band{
+    position:relative;top:-50px;left:75px;margin:0;min-height:0;
+    width:calc(100% - 222px);max-width:none;padding:2px 3px 3px;line-height:1.16;
+  }
+  body #game.liveHud.naval23:not(.cockpit,.impact,.review) #hud .air-track{
+    display:flex;flex-wrap:wrap;column-gap:6px;font-size:11px;line-height:1.18
+  }
+  body #game.liveHud.naval23:not(.cockpit,.impact,.review) #hud .cue{margin-top:2px}
+  body #game.liveHud.naval23:not(.cockpit,.impact,.review) #hud :is(#airPrompt,#airPhase){font-size:12px;white-space:normal;margin-top:1px}
+}
+@media(orientation:landscape) and (min-width:405px) and (max-width:549px) and (max-height:425px){
+  main .pad.narrow:has(.reportDeck25){padding:6px 8px}
+  main .sortie.reportDeck25{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
+  main .sortie.reportDeck25 .missionLine{font-size:12px}
+  main .sortie.reportDeck25 h2{margin:0;font-size:19px}
+  main .sortie.reportDeck25 .scoreTop22{font-size:14px}
+  main .sortie.reportDeck25 .nextTry22{display:none}
+  main .sortie.reportDeck25 .actions{order:1;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;padding:2px 0;position:static}
+  main .sortie.reportDeck25 .actions button{grid-column:auto;min-height:44px;padding:2px;font-size:14px}
+  main .sortie.reportDeck25 #itinerary{order:2}
+  main .sortie.reportDeck25 .releaseReport26{order:3}
+}
+
+/* Keep the successful check, actions and next flight tip together. */
+@media(max-width:375px) and (max-height:600px) {
+  main .q28-result{row-gap:5px}
+  main .q28-result .q28-points{padding:5px 9px}
+  main .q28-result .q28-rows>div{padding:3px 2px;line-height:1.15}
+  main .q28-result p{font-size:14px;line-height:1.2}
+}
+@media(orientation:landscape) and (min-width:460px) and (max-height:315px){
+  main .q28-result .q28-rows>div{line-height:1.09;padding:0}
+  main .q28-result{row-gap:3px}
+  main .q28-result .q28-points{padding:5px 8px}
+  main .q28-result p{font-size:13px;line-height:1.15;margin:0}
+}

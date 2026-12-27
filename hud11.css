@@ -1,0 +1,488 @@
+/* Shared cockpit and chase instruments keep the primary scan in the same
+   positions regardless of camera. Reserve the centre of the runway. */
+#game.liveHud:not(.review, .impact) {
+  --dark: rgba(5, 20, 33, 0.88);
+  --wing: 92px;
+  --side: 184px;
+  --read-y: 78px;
+}
+#game.liveHud:not(.review, .impact) #hud {
+  inset: var(--top) var(--right) var(--bottom) var(--left);
+  font:
+    700 14px/1.25 Barlow,
+    sans-serif;
+  top: var(--top) !important;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+#hud .gauge,
+#hud .air-band,
+#hud #airPerf {
+  background: var(--dark);
+  box-shadow: 0 1px 5px #05131c40;
+  border: 1px solid #a7c7dc4d;
+  border-radius: 9px;
+}
+#hud .air-band {
+  margin: 0 auto;
+  max-width: calc(100% - var(--side) * 2);
+  display: flex;
+  width: max-content;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 0;
+}
+.air-band .air-track,
+.air-band .cue {
+  padding: 0 18px;
+  flex: none;
+  align-self: center;
+}
+.air-band .air-track {
+  border-right: 1px solid #8bb3c94f;
+}
+.air-band #airWind,
+#airPrompt {
+  display: block;
+  margin-top: 3px;
+}
+.air-band #airWind {
+  color: #c4d9ea;
+}
+#hud #airPrompt {
+  font-size: 1.08em;
+}
+#hud.warning .air-band {
+  border-color: #ff8860;
+  background: #401813ed;
+}
+#hud.warning #airPrompt {
+  color: #ffbda3;
+}
+#hud .gauge {
+  position: absolute;
+  top: var(--read-y);
+  width: var(--wing);
+  padding: 6px 2px;
+  color: #cddfee;
+  font-size: 13px;
+  border-left: 3px solid var(--mint);
+}
+#hud .altitude {
+  right: 0;
+  border-left: 1px solid #a7c7dc4d;
+  border-right: 3px solid var(--mint);
+}
+.gauge b {
+  display: block;
+  font:
+    bold 23px/1.15 Consolas,
+    monospace;
+  color: #fff;
+  margin: 2px 0;
+}
+#hud #airPerf {
+  position: absolute;
+  top: calc(var(--read-y) + 87px);
+  left: 0;
+  padding: 4px 8px;
+}
+#game.liveHud:not(.review, .impact) #flightInfo {
+  top: calc(var(--top) + 62px);
+  font:
+    600 12px/1.2 Barlow,
+    sans-serif;
+  width: max-content;
+  max-width: 50vw;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+body #game.liveHud:not(.review, .impact) #tools {
+  top: var(--top);
+  right: var(--right);
+  left: auto;
+  bottom: auto;
+  display: flex;
+  gap: 4px;
+  transform: none;
+}
+body #game.liveHud:not(.review, .impact) #tools button,
+body #game.liveHud:not(.review, .impact) #avionics button {
+  padding: 4px 6px;
+  min-width: 44px;
+  min-height: 44px;
+  font:
+    700 13px/1.1 Barlow,
+    sans-serif;
+  background-color: #061827eb;
+  border-radius: 10px;
+}
+body #game.liveHud:not(.review, .impact) #avionics button.lit {
+  background-color: #08443fee;
+}
+body #game.liveHud:not(.review, .impact) #crew {
+  top: calc(var(--top) + var(--read-y) + 86px);
+  bottom: auto;
+  left: var(--left);
+  transform: none;
+  width: max-content;
+}
+#keyDeck {
+  display: none;
+  color: #a9cadb;
+}
+#game.keyFlying #stick,
+#game.keyFlying #power,
+#game.keyFlying #brake,
+#game.keyFlying #rudL,
+#game.keyFlying #rudR,
+#leverPct {
+  display: none;
+}
+#game.keyFlying #leverPct {
+  display: block;
+  font-size: 12px;
+  color: var(--mint);
+  margin-top: 2px;
+}
+#game #brake.now {
+  background: #ff792f;
+  border-color: white;
+  box-shadow: 0 0 15px #ffab527f;
+}
+body #game.liveHud:not(.review, .impact) #advanced {
+  top: auto;
+  bottom: var(--bottom);
+  left: calc(var(--left) + 186px);
+  right: auto;
+  transform: none;
+  grid-template-columns: repeat(3, 65px);
+  gap: 4px;
+}
+body #game.liveHud:not(.review, .impact) #advanced button {
+  min-height: 44px;
+  font:
+    bold 12px Barlow,
+    sans-serif;
+}
+body #game.liveHud:not(.review, .impact) #brake {
+  bottom: var(--bottom);
+  left: 50%;
+  min-height: 54px;
+}
+@media (min-width: 1070px) and (hover: hover) and (pointer: fine) {
+  #game #keyDeck {
+    display: block;
+  }
+  #game.liveHud:not(.review, .impact) {
+    --side: 250px;
+  }
+}
+@media (max-width: 1069px) {
+  #game.liveHud:not(.review, .impact) {
+    --wing: 83px;
+    --read-y: 60px;
+  }
+  #game.liveHud:not(.review, .impact) #hud {
+    font-size: 13px;
+  }
+  .air-band .air-track,
+  .air-band .cue {
+    padding: 0 10px;
+  }
+  body #game.liveHud:not(.review, .impact) #advanced {
+    left: calc(var(--left) + 143px);
+    grid-template-columns: repeat(3, 55px);
+  }
+  body #game.liveHud:not(.review, .impact) #stick {
+    max-width: 131px;
+  }
+  body #game.liveHud:not(.review, .impact) #crew {
+    max-width: 190px;
+  }
+}
+@media (max-width: 919px), (max-height: 510px) {
+  #game.liveHud:not(.review, .impact) {
+    --wing: 76px;
+    --read-y: 50px;
+    --side: 158px;
+  }
+  #game.liveHud:not(.review, .impact) #hud {
+    font-size: 12px;
+  }
+  #hud .air-band {
+    flex-direction: column;
+    padding: 3px 4px 4px;
+    width: max-content;
+  }
+  .air-band .air-track,
+  .air-band .cue {
+    padding: 0;
+    border: none;
+  }
+  .air-band .air-track {
+    display: flex;
+    justify-content: center;
+    font-size: 11px;
+    column-gap: 9px;
+    flex-wrap: wrap;
+  }
+  .air-band #airWind {
+    margin-top: 0;
+  }
+  #hud .cue {
+    margin-top: 2px;
+  }
+  #hud i {
+    width: 9px;
+    height: 9px;
+  }
+  #hud #airPrompt {
+    margin-top: 1px;
+  }
+  #hud .gauge {
+    font-size: 11px;
+    padding: 3px 1px;
+  }
+  .gauge b {
+    font-size: 19px;
+  }
+  #hud #airPerf {
+    top: calc(var(--read-y) + 67px);
+    font-size: 11px;
+    padding: 3px 6px;
+  }
+  #game.liveHud:not(.review, .impact) #flightInfo {
+    top: calc(var(--top) + 62px);
+  }
+  body #game.liveHud:not(.review, .impact) #crew {
+    top: calc(var(--top) + 123px);
+    max-width: 155px;
+  }
+}
+@media (max-width: 740px), (max-height: 510px) {
+  #game.liveHud:not(.review, .impact) {
+    --left: max(8px, env(safe-area-inset-left));
+    --right: max(8px, env(safe-area-inset-right));
+  }
+  body #game.liveHud:not(.review, .impact) #advanced {
+    left: calc(var(--left) + 118px);
+    grid-template-columns: repeat(3, 52px);
+  }
+  body #game.liveHud:not(.review, .impact) #stick {
+    max-width: 106px;
+  }
+  body #game.liveHud:not(.review, .impact) #advanced:not([hidden]) ~ #brake {
+    left: 65%;
+  }
+  body #game.liveHud:not(.review, .impact) #tools button,
+  body #game.liveHud:not(.review, .impact) #avionics button {
+    font-size: 12px;
+    padding: 4px;
+  }
+  #hud #airPrompt {
+    font-size: 12px;
+  }
+}
+@media (max-height: 510px) {
+  #game.liveHud:not(.review, .impact) #flightInfo {
+    font-size: 11px;
+    top: calc(var(--top) + 118px);
+    left: var(--left);
+    transform: none;
+    max-width: min(26vw, 180px);
+    padding: 4px 5px;
+  }
+  body #game.liveHud:not(.review, .impact) #crew {
+    bottom: var(--bottom);
+    left: calc(var(--left) + 118px);
+    top: auto;
+    width: auto;
+    max-width: 105px;
+  }
+  body #game.liveHud:not(.review, .impact) #advanced button {
+    font-size: 11px;
+  }
+  body #game.liveHud:not(.review, .impact) #brake {
+    min-width: 80px;
+    min-height: 46px;
+    left: 55%;
+  }
+  body #game.liveHud:not(.review, .impact) #power {
+    height: clamp(104px, 32vh, 132px);
+  }
+}
+@media (max-height: 510px) and (max-width: 620px) {
+  #game.liveHud:not(.review, .impact) {
+    --side: 151px;
+  }
+  .air-band .air-track {
+    font-size: 10px;
+  }
+  body #game.liveHud:not(.review, .impact) #advanced {
+    left: calc(var(--left) + 105px);
+    grid-template-columns: repeat(3, 47px);
+  }
+  body #game.liveHud:not(.review, .impact) #stick {
+    width: 90px;
+  }
+  body #game.liveHud:not(.review, .impact) #crew {
+    left: calc(var(--left) + 102px);
+  }
+  body #game.liveHud:not(.review, .impact) #advanced:not([hidden]) ~ #brake {
+    left: 62%;
+  }
+}
+@media (max-width: 559px), (max-width: 690px) and (min-height: 511px) {
+  #game.liveHud:not(.review, .impact) {
+    --wing: clamp(61px, 17vw, 79px);
+    --side: calc(var(--wing) + 4px);
+    --read-y: 0px;
+  }
+  body #game.liveHud:not(.review, .impact) #hud {
+    top: calc(var(--top) + 50px) !important;
+  }
+  #hud .air-band {
+    width: 100%;
+    min-height: 65px;
+    padding: 5px 2px;
+  }
+  .air-band .air-track {
+    display: block;
+    font-size: 11px;
+  }
+  #hud .gauge {
+    min-height: 65px;
+  }
+  .gauge b {
+    font-size: clamp(16px, 4.5vw, 21px);
+  }
+  #hud #airPrompt {
+    font-size: 12px;
+  }
+  #hud #airPerf {
+    top: 86px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: max-content;
+  }
+  body #game.liveHud:not(.review, .impact) #flightInfo {
+    left: 50%;
+    transform: translateX(-50%);
+    top: calc(var(--top) + 130px);
+    max-width: 90vw;
+  }
+  body #game.liveHud:not(.review, .impact) #crew {
+    top: auto;
+    bottom: calc(var(--bottom) + 70px);
+    left: 53%;
+    transform: translateX(-50%);
+    gap: 4px;
+    padding: 4px;
+    max-width: 40vw;
+  }
+  #crew span span {
+    display: none;
+  }
+  #crew strong {
+    font-size: 11px;
+  }
+  body #game.liveHud:not(.review, .impact) #advanced {
+    left: var(--left);
+    bottom: calc(var(--bottom) + 134px);
+    grid-template-columns: repeat(3, clamp(48px, 14vw, 63px));
+  }
+  body #game.liveHud:not(.review, .impact) #advanced button {
+    font-size: 11px;
+  }
+  body #game.liveHud:not(.review, .impact) #stick {
+    width: clamp(92px, 27vw, 110px);
+  }
+  body #game.liveHud:not(.review, .impact) #brake,
+  body #game.liveHud:not(.review, .impact) #advanced:not([hidden]) ~ #brake {
+    bottom: var(--bottom);
+    left: 55%;
+    min-width: 80px;
+  }
+  body #game.liveHud:not(.review, .impact) #power {
+    width: 48px;
+    height: clamp(125px, 20vh, 174px);
+  }
+  #engineLevel {
+    right: -3px;
+    top: -49px;
+  }
+}
+@media (max-width: 355px) {
+  .gauge b {
+    font-size: 16px;
+  }
+  body #game.liveHud:not(.review, .impact) #tools button,
+  body #game.liveHud:not(.review, .impact) #avionics button {
+    font-size: 11px;
+    padding: 2px;
+  }
+  body #game.liveHud:not(.review, .impact) #tools,
+  #avionics {
+    gap: 2px;
+  }
+}
+/* In a wide, shallow viewport keep configuration keys above the instruments
+   and the rudder pads next to the pilot's left thumb. */
+@media (min-width: 560px) and (max-height: 510px) {
+  body #game.liveHud:not(.review, .impact) #advanced {
+    left: var(--left);
+    top: var(--top);
+    bottom: auto;
+    grid-template-columns: repeat(3, 47px);
+    gap: 3px;
+  }
+  #game.liveHud #advanced #rudL,
+  #game.liveHud #advanced #rudR {
+    position: fixed;
+    bottom: var(--bottom);
+    left: calc(var(--left) + 116px);
+    min-width: 49px;
+  }
+  #game.liveHud #advanced #rudR {
+    left: calc(var(--left) + 169px);
+  }
+  body #game.liveHud:not(.review, .impact) #advanced:not([hidden]) ~ #brake {
+    left: 55%;
+  }
+}
+@media (max-width: 1069px), (hover: none), (pointer: coarse) {
+  #game.keyFlying #keyDeck {
+    display: block;
+    position: fixed;
+    bottom: var(--bottom);
+    right: var(--right);
+  }
+}
+#game.keyFlying #airPerf {
+  margin-top: 19px;
+}
+#game.keyFlying #crew {
+  margin-top: 20px;
+}
+@media (max-height: 510px) and (min-width: 560px) {
+  #game.keyFlying #flightInfo {
+    margin-top: 18px;
+  }
+}
+/* Short landscape phones still use the stacked HUD below 560px.
+   Leave the two thrust labels below the height gauge and the carrier
+   buttons between the guidance strip and the left thumb. */
+@media (orientation: landscape) and (max-width: 559px) and (max-height: 320px) {
+  body #game.liveHud:not(.review, .impact) #power {
+    max-height: max(84px, calc(100dvh - var(--top) - var(--bottom) - 169px));
+  }
+  body #game.liveHud:not(.review, .impact) #stick {
+    max-width: 90px;
+  }
+  #game.liveHud.naval23:not(.review, .impact) #deckControls24 {
+    top: calc(var(--top) + 127px);
+    bottom: auto;
+  }
+}
