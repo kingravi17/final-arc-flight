@@ -974,15 +974,7 @@ function result(c, m, tape, f) {
  <div id="post">${
    c.practice
      ? ''
-     : `<form><label>Pilot name · private to this device<input id="name" maxlength="18" value="${esc(profile?.name || '')}" placeholder="Optional nickname"></label><label>Country<select id="country">${codes
-         .sort((a, b) => nation(a).localeCompare(nation(b)))
-         .map(
-           (x) =>
-             `<option value="${x}" ${x === (profile?.country || 'IN') ? 'selected' : ''}>${flag(x)} ${nation(x)}</option>`,
-         )
-         .join(
-           '',
-         )}</select></label><p>This edition saves scores on this device. Online rankings are available in the web edition.</p><button class="primary">Save locally</button><p id="status"></p></form>`
+     : `<form><p>This edition saves scores on this device. Online rankings are available in the web edition.</p><button class="primary">Save locally</button><p id="status"></p></form>`
  }</div>
  <div class="actions"><button id="share">Share score</button><button id="card">Save card</button></div>`)
   $('#review').onclick = () => replay(c, tape, draw)
@@ -1036,15 +1028,15 @@ function result(c, m, tape, f) {
     status = $('#status')
   form.onsubmit = async (e) => {
     e.preventDefault()
-    const name = $('#name').value.trim() || callsign25(pilot),
-      country = $('#country').value
+    const name = callsign25(pilot),
+      country = ''
     if (!/^[\p{L}\d][\p{L}\p{M}\d ._'-]{0,17}$/u.test(name)) {
       status.textContent =
         'Start with a letter or number. Use up to 18 letters, spaces or digits.'
       return
     }
     form.querySelector('button').disabled = true
-    save('profile', { name, country })
+    save('profile', { local: true })
     const d = await board(c.date, {
       date: c.date,
       m,
