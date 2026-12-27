@@ -1,0 +1,33 @@
+{
+  "version": 19,
+  "hardware": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "torch": "2.11.0+cu130",
+  "files": {
+    "fields19.webp": {
+      "gpu": 0,
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "bytes": 1052904,
+      "sha256": "3156a3b8ca61b1257d8146b06a259c46458f04cc3fdaef8ec32269202af358ad"
+    },
+    "moraine19.webp": {
+      "gpu": 1,
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "bytes": 1428014,
+      "sha256": "a94b9b0845f84da76c6ace7846246760cdf13b2784e32e16e676057cabd7dcaf"
+    }
+  },
+  "peak_mib": [
+    884,
+    320
+  ],
+  "elapsed_s": 6.34
+}

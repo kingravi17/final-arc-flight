@@ -1,0 +1,60 @@
+{
+  "version": 17,
+  "hardware": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "torch": "2.11.0+cu130",
+  "files": {
+    "swell17.webp": {
+      "gpu": 1,
+      "dimensions": [
+        1536,
+        1536
+      ],
+      "bytes": 1170782,
+      "sha256": "cee630054c996b08b047b422ace2342dc90b74f6b264f0977dbb848649b7ed77"
+    },
+    "grain17.webp": {
+      "gpu": 1,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "bytes": 651190,
+      "sha256": "4cb87aa1c98c8b2cf707baf76adb4534f0f836996161abf11b0b958ac04bed17"
+    },
+    "clear17.webp": {
+      "gpu": 0,
+      "dimensions": [
+        4096,
+        1024
+      ],
+      "bytes": 109474,
+      "sha256": "aabc3e1292668fbbf1f7e71cc0d807484f241450e6ff4815f9f03e13aef93028"
+    },
+    "amber17.webp": {
+      "gpu": 0,
+      "dimensions": [
+        4096,
+        1024
+      ],
+      "bytes": 145444,
+      "sha256": "6755a4e9ce62b4b80b923208e3434e163f304e33d2f12f7d47fbf7dd782c0226"
+    },
+    "overcast17.webp": {
+      "gpu": 1,
+      "dimensions": [
+        4096,
+        1024
+      ],
+      "bytes": 53902,
+      "sha256": "81fe0e79b52791663c93d45ff35f0369952dc8e67e40d17d271086f02f3f5987"
+    }
+  },
+  "peak_mib": [
+    1187,
+    1187
+  ],
+  "elapsed_s": 6.01
+}

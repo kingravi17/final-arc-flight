@@ -1,0 +1,595 @@
+@font-face {
+  font-family: Barlow;
+  src: url(barlow.woff2);
+  font-weight: 400 550;
+  font-display: swap;
+}
+@font-face {
+  font-family: Barlow;
+  src: url(bold.woff2);
+  font-weight: 551 950;
+  font-display: swap;
+}
+@font-face {
+  font-family: Condensed;
+  src: url(display.woff2);
+  font-weight: 500 950;
+  font-display: swap;
+}
+:root {
+  --panel: #111f30;
+  --line: #293e53;
+  --hot: #ff803e;
+  --mint: #6cebd5;
+  background: #070f1b;
+}
+body {
+  background: radial-gradient(ellipse at 73% 0, #1a3045, transparent 59%);
+}
+main {
+  font:
+    500 16px/1.36 Barlow,
+    sans-serif;
+  max-width: 1180px;
+}
+main button,
+main article,
+main select,
+main input {
+  border-radius: 10px;
+}
+main button {
+  transition:
+    background-color 0.18s,
+    filter 0.2s;
+}
+main button:focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: -3px;
+}
+main header {
+  margin-bottom: 14px;
+}
+main .brand,
+main h1,
+main h2,
+.flightTitle,
+.mission b,
+main .primary {
+  font-family: Condensed, sans-serif;
+  text-transform: uppercase;
+  letter-spacing: 0.012em;
+  line-height: 1;
+}
+main .brand {
+  font-size: 32px;
+  gap: 4px;
+  transform: skew(-8deg);
+  font-style: normal;
+}
+main small,
+.missions small,
+.missionLine,
+.level,
+main .tag {
+  font-family: Barlow, sans-serif;
+  font-weight: 700;
+}
+.brand .v3 {
+  margin-left: 8px;
+  transform: skew(8deg);
+}
+main .primary {
+  font-size: 22px;
+  letter-spacing: 0.035em;
+  background: linear-gradient(115deg, #ffa34b, #ff6f31);
+  box-shadow: 0 4px 18px #ff7b241c;
+}
+.lobby {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 290px;
+  grid-template-areas: 'hero modes' 'links modes' 'missions missions';
+  gap: 12px 18px;
+}
+.feature {
+  grid-area: hero;
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+}
+.feature .hero {
+  flex: 1;
+  min-height: 282px;
+  background: #101e31;
+}
+.hero .cover,
+.hero canvas {
+  left: 17%;
+  height: 100%;
+  top: 0;
+}
+.hero:before {
+  background:
+    linear-gradient(90deg, #0b1729 17%, #0b17299c 39%, transparent 70%),
+    linear-gradient(0deg, #081523da, transparent 53%, #09203b77);
+}
+.heroText {
+  bottom: 9%;
+  left: 4%;
+  max-width: 80%;
+}
+.ribbon,
+#resetClock {
+  position: absolute;
+  top: 20px;
+  color: white;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+}
+.ribbon {
+  left: 4%;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  font-weight: 700;
+  color: #ffbd74;
+  gap: 9px;
+}
+#resetClock {
+  right: 3%;
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+  background: #081426ba;
+  border-radius: 6px;
+  padding: 5px 10px;
+}
+.station,
+.launchRow small {
+  color: var(--mint);
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  font-weight: 700;
+}
+.hero h1 {
+  font-size: min(6vw, calc(58vw / var(--chars)), 76px);
+  margin: 5px 0 12px;
+  letter-spacing: -0.015em;
+}
+.weatherLine {
+  color: #ecf5ff;
+}
+.launchRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 18px 4%;
+  border-top: 1px solid var(--line);
+}
+.launchRow b {
+  display: block;
+  font-size: 18px;
+  margin-top: 3px;
+}
+.launchRow .primary {
+  width: auto;
+  flex: none;
+  padding-inline: 24px;
+}
+.operations {
+  grid-area: modes;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 20px;
+  background: #101f31;
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.flightTitle,
+.missionHead h2 {
+  font-size: 32px;
+  margin-bottom: 6px;
+}
+.operations button,
+.dailyNav button {
+  background: #192c40;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 16px;
+  flex: 1;
+}
+.operations > button {
+  justify-content: space-between;
+  text-align: left;
+}
+.operations #full,
+.operations #realistic {
+  justify-content: flex-start;
+  gap: 13px;
+  font-size: 19px;
+  padding: 16px 14px;
+  background: linear-gradient(120deg, #233f58, #15283e);
+}
+.operations svg {
+  height: 27px;
+  width: 27px;
+  color: var(--mint);
+}
+.operations #realistic svg {
+  color: #ffb265;
+}
+.operations small,
+.dailyNav small {
+  display: block;
+  letter-spacing: 0;
+  font-size: 13px;
+  text-transform: none;
+  font-weight: 500;
+}
+.split {
+  display: flex;
+  gap: 8px;
+}
+.split button {
+  padding-inline: 3px;
+}
+.dailyNav {
+  grid-area: links;
+  margin: 0;
+  gap: 10px;
+}
+.dailyNav button {
+  padding: 8px;
+  background: #101f31;
+}
+.dailyNav svg {
+  color: #a8cadf;
+}
+.missions {
+  grid-area: missions;
+  min-width: 0;
+  position: relative;
+  margin: 10px 0 0;
+  padding: 0;
+  border: 0;
+}
+.missionHead small {
+  margin-right: auto;
+  letter-spacing: 0.03em;
+  font-size: 13px;
+}
+.missionHead button {
+  font: 500 31px/1 Barlow;
+  min-height: 44px;
+  width: 46px;
+  padding: 0 0 6px;
+  background: #142538;
+}
+.missions .filters {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0;
+}
+.filters button {
+  flex: none;
+  min-height: 42px;
+  padding: 6px 18px;
+  font-size: 14px;
+  border-radius: 24px;
+}
+.filters [aria-pressed='true'] {
+  background: var(--mint);
+}
+.missionGrid {
+  display: flex;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #48647d transparent;
+  padding-bottom: 10px;
+}
+.missionGrid .mission {
+  scroll-snap-align: start;
+  flex: 0 0 calc((100% - 24px) / 3);
+  overflow: hidden;
+  position: relative;
+  padding: 0 18px 15px;
+  gap: 6px;
+  background: #122338;
+  border-radius: 14px;
+}
+.mission img {
+  width: calc(100% + 36px);
+  margin: 0 -18px 6px;
+  height: auto;
+  object-fit: cover;
+  aspect-ratio: 2.45;
+}
+.mission .missionLine {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 10px;
+  color: white;
+  text-shadow: 0 1px 3px #000;
+  background: #061122ce;
+  padding: 5px 8px;
+  border-radius: 6px;
+  width: fit-content;
+  gap: 7px;
+}
+.missionLine svg {
+  width: 21px;
+  height: 18px;
+  margin: 0;
+}
+.mission .level {
+  border: none;
+  padding: 0 0 0 7px;
+  border-left: 1px solid #ffffff55;
+  border-radius: 0;
+  font-size: 11px;
+}
+.Easy {
+  color: var(--mint);
+}
+.mission b {
+  font-size: 26px;
+}
+.mission > span:not(.missionLine) {
+  font-size: 16px;
+  margin-bottom: 9px;
+}
+.mission small {
+  font-size: 12px;
+}
+#install {
+  margin-bottom: 18px;
+  padding: 10px 26px;
+  color: #deeeff;
+}
+@media (min-width: 900px) {
+  .missions .filters {
+    position: absolute;
+    right: 118px;
+    top: 0;
+    margin: 0;
+  }
+}
+@media (max-width: 900px) {
+  .lobby {
+    grid-template-columns: 100%;
+    grid-template-areas: 'hero' 'links' 'missions' 'modes';
+  }
+  .operations {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    padding: 15px;
+  }
+  .flightTitle,
+  .split {
+    grid-column: span 2;
+  }
+  .missionGrid .mission {
+    flex-basis: 46%;
+  }
+  .hero h1 {
+    font-size: min(70px, calc(83vw / var(--chars)));
+  }
+}
+@media (max-width: 600px) {
+  main {
+    padding-inline: max(12px, env(safe-area-inset-left))
+      max(12px, env(safe-area-inset-right));
+  }
+  main header {
+    margin-bottom: 8px;
+  }
+  main .brand {
+    font-size: 26px;
+  }
+  .feature .hero {
+    min-height: 285px;
+  }
+  .hero .cover,
+  .hero canvas {
+    left: 0;
+    height: 81%;
+  }
+  .hero:before {
+    background: linear-gradient(
+      #03152bcc,
+      transparent 34%,
+      #06132811 45%,
+      #091828 81%
+    );
+  }
+  .heroText {
+    bottom: 5%;
+    max-width: 94%;
+  }
+  .hero h1 {
+    font-size: min(49px, calc(121vw / var(--chars)));
+    margin: 4px 0;
+  }
+  .station,
+  .weatherLine {
+    font-size: 13px;
+  }
+  .ribbon,
+  #resetClock {
+    font-size: 11px;
+    top: 12px;
+    letter-spacing: 0.02em;
+  }
+  .ribbon {
+    gap: 6px;
+  }
+  .launchRow {
+    display: grid;
+    grid-template-columns: 100%;
+    gap: 12px;
+    padding: 12px 4% 15px;
+  }
+  .launchRow small {
+    font-size: 11px;
+  }
+  .launchRow b {
+    font-size: 16px;
+  }
+  .launchRow .primary {
+    min-height: 49px;
+  }
+  .dailyNav {
+    gap: 5px;
+    grid-template-columns: 1.25fr 1fr 0.9fr;
+  }
+  .dailyNav button {
+    padding: 4px 1px;
+    font-size: 14px;
+  }
+  .dailyNav svg {
+    display: none;
+  }
+  .dailyNav small {
+    font-size: 11px;
+  }
+  .missionGrid .mission {
+    flex-basis: 86%;
+  }
+  .missions .filters button {
+    padding: 5px;
+    flex: auto;
+    font-size: 13px;
+  }
+  .missionHead h2,
+  .flightTitle {
+    font-size: 28px;
+  }
+  .operations {
+    padding: 12px;
+    gap: 6px;
+  }
+  .operations > button,
+  .operations #full,
+  .operations #realistic {
+    font-size: 15px;
+    gap: 2px;
+    padding: 10px;
+  }
+  .operations svg {
+    display: none;
+  }
+  .operations small {
+    font-size: 12px;
+  }
+}
+@media (min-width: 901px) {
+  .missionGrid {
+    margin-top: 14px;
+  }
+}
+#ramp {
+  position: absolute;
+  right: 3%;
+  bottom: 6%;
+  min-height: 40px;
+  background: #071527d9;
+  border: 1px solid #ffffff60;
+  font-size: 14px;
+  padding: 6px 12px;
+  z-index: 1;
+}
+.feature:has(canvas[data-ramp='0']) #ramp,
+.basic #ramp,
+.tour .heroText,
+.tour .ribbon,
+.tour #resetClock {
+  display: none;
+}
+.tour .hero:before {
+  background: none;
+}
+.tour canvas {
+  left: 0;
+  top: 0;
+  height: 100%;
+}
+@media (max-width: 600px) {
+  #ramp {
+    bottom: 15%;
+    padding: 6px 9px;
+    font-size: 12px;
+    min-height: 38px;
+  }
+  .tour #ramp {
+    bottom: 5%;
+  }
+  .heroText {
+    pointer-events: none;
+  }
+  .hero h1 {
+    max-width: 70vw;
+    font-size: min(42px, calc(108vw / var(--chars)));
+  }
+}
+
+#cams {
+  display: none;
+}
+.tour #cams {
+  display: flex;
+  gap: 3px;
+  position: absolute;
+  top: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 3px;
+  border-radius: 12px;
+  background: #071527cf;
+}
+#cams button {
+  padding: 6px 14px;
+  font-size: 14px;
+  min-height: 40px;
+  white-space: nowrap;
+  background: transparent;
+  border: 0;
+}
+#cams [aria-pressed='true'] {
+  background: #65ebd9;
+  color: #051528;
+}
+@media (max-width: 540px) {
+  #cams button {
+    padding: 6px 8px;
+    font-size: 13px;
+  }
+}
+@media (min-width: 800px) {
+  .tour .hero {
+    min-height: 400px;
+  }
+}
+
+@media (max-width: 390px) {
+  #cams button {
+    padding: 5px;
+    font-size: 12px;
+  }
+}
+.level.Expert{color:#ffbd96;background:#462321;border:1px solid #c16c52}
+#precision19 {display:flex;justify-content:space-between;align-items:center;min-height:46px;width:100%;margin-top:12px;padding:8px 13px;font-weight:700;background:#102a35;color:#f7faff;border:1px solid #416478;border-radius:9px}
+#precision19 span{font-size:clamp(12px,3.45vw,15px);color:#68f6d7}
+.aim19{background:#081b2a;border:1px solid #324c5f;border-radius:12px;margin:12px 0;padding:10px 12px;text-align:left}
+.aim19>div{display:flex;align-items:center;gap:5px;justify-content:space-between;min-height:24px;font:600 clamp(12px,3.45vw,15px)/1.12 Barlow,sans-serif;font-variant-numeric:tabular-nums;color:#ebf4fc}
+.aim19 strong{color:#ffbf66}
+.aim19 small{color:#bdd3e3;font:inherit}
+.aim19 .strip19{height:28px;position:relative;margin:7px 0;border-block:2px solid #94adba;background:repeating-linear-gradient(90deg,#ddd 0 12px,transparent 12px 20px) center/100% 1px no-repeat,#334351}
+.strip19 span{position:absolute;inset:2px 24%;border:2px solid #45f4dd;background:linear-gradient(90deg,transparent 48%,#ffb535 48% 52%,transparent 52%),#3edcc53b}
+.strip19 i{position:absolute;top:50%;width:10px;height:10px;border-radius:50%;background:white;box-shadow:0 0 0 2px #172331;transform:translate(-50%,-50%)}
+.aim19 .good19{color:#69ffcf}.aim19 .miss19{color:#ff9f81}

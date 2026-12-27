@@ -1,0 +1,275 @@
+.lobby {
+  grid-template-areas: 'hero modes' 'links modes' 'crew modes' 'missions missions';
+}
+.portrait {
+  display: block;
+  background: url(captains.webp) no-repeat left center/200% 100%;
+  aspect-ratio: 1;
+  flex: none;
+}
+.portrait.pilot1 {
+  background-position: right center;
+}
+#pilots,
+.captainResult {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-align: left;
+}
+#pilots {
+  grid-area: crew;
+  padding: 10px 18px;
+  background: linear-gradient(105deg, #17344a, #113144 64%, #184052);
+  border: 1px solid #356574;
+}
+#pilots .portrait,
+.captainResult .portrait,
+#crew .portrait {
+  width: 48px;
+  border-radius: 50%;
+  border: 2px solid #70e1da;
+}
+#pilots .pilot1 {
+  margin-left: -24px;
+  border-color: #ffad6f;
+}
+#pilots strong {
+  font:
+    700 22px/1 Condensed,
+    sans-serif;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+#pilots small {
+  display: block;
+  font-size: 14px;
+  letter-spacing: 0;
+  color: #c1d8e6;
+  text-transform: none;
+  font-weight: 500;
+  margin-top: 3px;
+}
+#pilots b {
+  margin-left: auto;
+  color: #70e1da;
+  font-size: 24px;
+}
+.captains,
+.pair,
+.presets {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.captains,
+.presets {
+  margin-top: 15px;
+}
+.choice {
+  padding: 0;
+  overflow: hidden;
+  position: relative;
+  border: 2px solid transparent;
+  background: #1a3249;
+}
+.choice .portrait {
+  width: 100%;
+}
+.choice span + span {
+  display: block;
+  position: absolute;
+  inset: auto 0 0;
+  background: linear-gradient(transparent, #031021ed 67%);
+  padding: 30px 4px 10px;
+  font:
+    700 24px/1 Condensed,
+    sans-serif;
+  text-transform: uppercase;
+}
+.choice small {
+  display: block;
+  color: white;
+  line-height: 1.65;
+  font-size: 10px;
+}
+.choice[aria-pressed='true'],
+.presets [aria-pressed='true'] {
+  border-color: var(--mint);
+  color: var(--mint);
+}
+.choice[aria-pressed='true']:after {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  content: '✓';
+  background: var(--mint);
+  border-radius: 50%;
+  width: 26px;
+  line-height: 26px;
+  color: #0c2834;
+}
+.presets {
+  grid-template-columns: repeat(3, 1fr);
+}
+.presets button {
+  padding: 4px;
+  font-size: 14px;
+}
+.pair select {
+  width: 100%;
+  padding: 7px;
+}
+#crewBrief {
+  background: #0b1b2b;
+  border-left: 3px solid var(--hot);
+  padding: 12px 15px;
+  border-radius: 5px;
+}
+#crewBrief b {
+  display: block;
+  color: var(--mint);
+  margin: 4px 0;
+}
+#crew {
+  position: absolute;
+  top: calc(var(--top) + 61px);
+  left: var(--left);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  background: #091b30e8;
+  border-color: #459890;
+  padding: 6px 10px 6px 6px;
+  color: #f9fcff;
+  font:
+    500 13px/1.3 Barlow,
+    sans-serif;
+  text-align: left;
+  max-width: 245px;
+}
+#crew .portrait {
+  width: 40px;
+}
+#crew strong {
+  display: block;
+  color: var(--mint);
+  font-size: 14px;
+}
+#crew.hand strong {
+  color: #ffb485;
+}
+#crew.hand .portrait {
+  border-color: #ffb485;
+}
+.impact #crew,
+.review #crew {
+  display: none;
+}
+#tools #audio[aria-pressed='true'] {
+  color: #92f4d7;
+}
+#tools #audio svg {
+  margin: 0;
+  width: 19px;
+  height: 19px;
+}
+#tools #audio {
+  padding: 6px;
+  min-width: 42px;
+}
+@media (max-width: 1060px) {
+  #crew {
+    top: auto;
+    left: 50%;
+    transform: translateX(-50%);
+    bottom: calc(var(--bottom) + 81px);
+    max-width: min(50vw, 240px);
+    width: max-content;
+  }
+  #crew .portrait {
+    width: 33px;
+  }
+  #crew strong {
+    font-size: 12px;
+  }
+  #crew span span {
+    font-size: 11px;
+  }
+}
+@media (max-width: 900px) {
+  .lobby {
+    grid-template-areas: 'hero' 'links' 'crew' 'missions' 'modes';
+  }
+}
+@media (max-width: 600px) {
+  #pilots {
+    padding: 10px;
+    gap: 8px;
+  }
+  #pilots .portrait {
+    width: 41px;
+  }
+  #pilots small {
+    font-size: 12px;
+  }
+  #pilots strong {
+    font-size: 19px;
+  }
+  #pilots b {
+    font-size: 19px;
+  }
+  #cams {
+    max-width: 97%;
+    flex-wrap: wrap;
+    justify-content: center;
+    width: max-content;
+  }
+  #cams button {
+    padding: 3px 6px;
+    font-size: 12px;
+    min-height: 38px;
+  }
+  #crew {
+    max-width: 53vw;
+    bottom: calc(var(--bottom) + 138px);
+    gap: 5px;
+  }
+  #game.cockpit #crew {
+    bottom: calc(var(--bottom) + 100px);
+  }
+  #crew .portrait {
+    width: 30px;
+  }
+  #crew span span {
+    display: none;
+  }
+}
+@media (max-height: 510px) {
+  #crew,
+  #game.cockpit #crew {
+    bottom: var(--bottom);
+    left: calc(var(--left) + 108px);
+    transform: none;
+    max-width: 115px;
+    gap: 5px;
+    padding: 4px;
+  }
+  #crew strong {
+    font-size: 10px;
+  }
+  #crew span span {
+    display: none;
+  }
+}
+@media (max-width: 355px) {
+  #cams {
+    width: 70%;
+  }
+  #cams button {
+    flex: 1 1 29%;
+  }
+  .presets button {
+    font-size: 12px;
+  }
+}

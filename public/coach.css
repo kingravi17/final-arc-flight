@@ -1,0 +1,446 @@
+.sortie .coach {
+  color: #e6eff8;
+  background: linear-gradient(110deg, #112f40, #102133);
+  border-left: 3px solid var(--mint);
+  border-radius: 3px 10px 10px 3px;
+  padding: 12px 14px;
+  line-height: 1.38;
+  margin: 12px 0;
+}
+.sortie .coach small {
+  display: block;
+  color: var(--mint);
+  font:
+    700 11px/1.3 Barlow,
+    sans-serif;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin-bottom: 4px;
+}
+.sortie .coach strong {
+  color: #ffc190;
+}
+.mission:focus-visible {
+  outline: 2px solid var(--mint);
+  outline-offset: -3px;
+}
+@media (min-height: 521px) {
+  .sortie .objective {
+    margin: 12px 0;
+    padding-top: 10px;
+  }
+  .sortie .missionLine {
+    margin-bottom: 6px;
+  }
+  .sortie form {
+    margin-top: 12px;
+  }
+  .sortie .muted {
+    margin-top: 10px;
+  }
+}
+
+main .flightCoach {
+  background: linear-gradient(120deg, #0b2130, #102b3b);
+  border: 1px solid #335564;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 15px 0;
+  font:
+    500 15px/1.4 Barlow,
+    sans-serif;
+}
+main .flightCoach p {
+  margin: 0;
+  color: #e5f0f8;
+  font: inherit;
+}
+.fcStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 9px;
+  border-bottom: 1px solid #2e4d60;
+  padding-bottom: 10px;
+}
+main .fcStats b {
+  display: block;
+  line-height: 1.16;
+  font:
+    700 20px/1.1 Barlow,
+    sans-serif;
+  color: var(--mint);
+  font-variant-numeric: tabular-nums;
+}
+main .fcStats .attention b {
+  color: #ffbe82;
+}
+main .fcStats small {
+  color: #aec6d9;
+  font-size: 11px;
+  letter-spacing: 0.065em;
+}
+
+#game .bookmarks {
+  display: flex;
+  align-items: stretch;
+  position: absolute;
+  z-index: 2;
+  top: var(--top);
+  left: 50%;
+  transform: translateX(-50%);
+  gap: 5px;
+  max-width: calc(100vw - 24px);
+  overflow-x: auto;
+  overscroll-behavior: contain;
+  padding: 4px;
+  border-radius: 14px;
+  background: #071727df;
+}
+#game .bookmarks button {
+  color: #f0f7ff;
+  border: 1px solid #405674;
+  min-height: 45px;
+  border-radius: 10px;
+  min-width: 80px;
+  flex: 1 0 auto;
+  padding: 5px 10px;
+  white-space: nowrap;
+  font:
+    600 14px/1.25 Barlow,
+    sans-serif;
+}
+#game .bookmarks small {
+  display: block;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.04em;
+  color: #c2d6e8;
+}
+#game .bookmarks button[aria-pressed='true'] {
+  background: #13544f;
+  color: #adfff2;
+  border-color: #61ead3;
+}
+#game .bookmarks button[aria-pressed='true'] small {
+  color: #d2fff9;
+}
+#game #playback .timeline i:not(.selected) {
+  background: #dfedf7;
+  top: 7px;
+  bottom: 7px;
+}
+#game #playback .timeline i.selected {
+  background: #67ffdf;
+  outline: 1px solid #123;
+  z-index: 1;
+}
+#game .bookmarks button:focus-visible {
+  outline: 2px solid white;
+  outline-offset: -3px;
+}
+
+main .outcome #itinerary.gatePanel {
+  font:
+    600 14px/1.3 Barlow,
+    sans-serif;
+}
+#itinerary .passes {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+  margin: 10px 0;
+}
+#itinerary .crossing {
+  display: grid;
+  align-items: center;
+  text-align: center;
+  min-width: 0;
+  justify-items: center;
+  border: 1px solid #497182;
+  line-height: 1.28;
+  font-weight: 600;
+  text-transform: none;
+  background: #142c40;
+  color: #6fe6d4;
+  border-radius: 8px;
+  padding: 7px 1px;
+}
+#itinerary .crossing svg {
+  height: 40px;
+  width: 40px;
+  display: block;
+  margin: 0 auto;
+}
+#itinerary .crossing small {
+  font-size: 11px;
+  color: #c7d7e5;
+  letter-spacing: 0.07em;
+}
+#itinerary .crossing strong {
+  font-variant-numeric: tabular-nums;
+  font-size: 16px;
+}
+#itinerary .crossing span {
+  font-size: 13px;
+  color: #dae8f3;
+}
+#itinerary .focusGate {
+  color: #ffbd7b;
+  background: #342d2b;
+}
+#itinerary .gateBest {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 4px;
+}
+#itinerary .gateBest strong {
+  color: var(--mint);
+}
+@media (max-width: 480px) {
+  #game .bookmarks {
+    gap: 3px;
+    max-width: calc(100vw - 12px);
+  }
+  #game .bookmarks button {
+    padding: 4px 6px;
+    min-width: 62px;
+    font-size: 12px;
+  }
+  #game .bookmarks small {
+    font-size: 10px;
+  }
+  main .flightCoach {
+    padding: 10px;
+    font-size: 14px;
+  }
+  main .fcStats small {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+  main .fcStats b {
+    font-size: 16px;
+  }
+  main .outcome #itinerary.gatePanel {
+    padding: 10px 7px;
+    font-size: 13px;
+  }
+  #itinerary .passes {
+    gap: 4px;
+  }
+  #itinerary .crossing strong {
+    font-size: 15px;
+  }
+  #itinerary .crossing span {
+    font-size: 12px;
+  }
+}
+@media (max-height: 520px) and (min-width: 550px) {
+  main .outcome #itinerary.gatePanel {
+    margin-top: 0;
+    line-height: 1.2;
+    font-size: 12px;
+    padding: 6px;
+    grid-row: 3/6;
+  }
+  main .outcome #itinerary.gatePanel b {
+    font-size: 14px;
+  }
+  #itinerary .passes {
+    gap: 4px;
+    margin: 4px 0;
+  }
+  #itinerary .crossing {
+    padding: 3px 1px;
+    line-height: 1.1;
+  }
+  #itinerary .crossing strong {
+    font-size: 14px;
+  }
+  #itinerary .crossing span {
+    font-size: 11px;
+  }
+  #itinerary .crossing svg {
+    width: 28px;
+    height: 28px;
+  }
+  main .outcome:has(.gatePanel) > p {
+    display: none;
+  }
+  main .outcome:has(.gatePanel) h2 {
+    font-size: 23px;
+  }
+  main .outcome:has(.gatePanel) .actions {
+    align-self: center;
+  }
+  main .outcome:has(.gatePanel) {
+    grid-template-rows: 20px 27px auto auto auto;
+  }
+}
+.mission .gateBest {
+  position: absolute;
+  left: 10px;
+  top: 46px;
+  padding: 5px 8px;
+  background: #06211eef;
+  color: #91f8d5;
+  border: 1px solid #74d5b38c;
+  border-radius: 6px;
+  font: 700 12px/1.2 Barlow, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keep the measured correction and all three actions together. */
+main .landing27 {
+  margin-bottom:14px;
+  font-family:var(--menu,Barlow,sans-serif);
+}
+main .landing27 .finish27 {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:8px;
+  margin:2px 0 10px;
+}
+main .finish27 h2 {
+  font:700 clamp(21px,4vw,29px)/1.1 var(--title,Barlow,sans-serif);
+  margin:0;
+}
+main .landing27 .score {
+  font-size:clamp(26px,5vw,42px);
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.05em;
+  line-height:1.1;
+  white-space:nowrap;
+}
+main .landing27 .score em {
+  font-size:clamp(13px,2vw,17px);
+}
+main .tip27 {
+  padding:11px 13px;
+  border-left:3px solid var(--mint);
+  background:linear-gradient(105deg,#113747,#112836);
+  border-radius:4px 11px 11px 4px;
+}
+main .tip27 small {
+  display:block;
+  color:var(--mint);
+  font-weight:660;
+  font-size:12px;
+  letter-spacing:.065em;
+  line-height:1.3;
+  text-transform:uppercase;
+  font-variant-numeric:tabular-nums;
+  margin-bottom:3px;
+}
+main .tip27 strong {
+  display:block;
+  font-size:clamp(15px,2.6vw,19px);
+  line-height:1.25;
+  font-weight:635;
+}
+main .landing27 .actions {
+  display:grid;
+  grid-auto-flow:column;
+  grid-auto-columns:minmax(0,1fr);
+  gap:7px;
+  margin-top:10px;
+  align-items:stretch;
+}
+main .landing27 .actions button {
+  min-width:0;
+  min-height:46px;
+  margin:0;
+  padding:6px 2px;
+  font-size:clamp(14px,2.5vw,17px);
+  line-height:1.2;
+  font-weight:650;
+  white-space:normal;
+  border-radius:10px;
+}
+@media (max-width:390px) {
+  main .landing27 .actions {gap:5px}
+  main .tip27 {padding:9px 10px}
+  main .tip27 small {font-size:11px;letter-spacing:.035em}
+  main .tip27 strong {font-size:17px}
+}
+@media (orientation:landscape) and (max-height:355px) {
+  main .pad.narrow:has(.landing27) {padding:10px 13px}
+  main .landing27 .finish27 {margin:1px 0 5px}
+  main .landing27 .finish27 h2 {font-size:21px}
+  main .landing27 .score {font-size:25px}
+  main .landing27 .score em {font-size:13px}
+  main .tip27 {padding:6px 11px}
+  main .tip27 small {font-size:11px;margin-bottom:1px}
+  main .tip27 strong {font-size:15px}
+  main .landing27 .actions {margin-top:6px}
+  main .landing27 .actions button {min-height:44px}
+}
+#game #playback.landingReplay27 output {
+  font:650 14px/1.2 var(--menu,Barlow,sans-serif);
+  font-variant-numeric:tabular-nums;
+}
+#game #playback.landingReplay27 button {min-height:44px}
+#game #playback.landingReplay27 > div:last-child {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:4px;
+}
+#game #playback.landingReplay27 > div:last-child button {padding:4px;min-width:0}
+@media (min-width:430px) and (max-height:355px) {
+  /* Put the transport beside the seek bar to leave the jet unobstructed. */
+  #game #playback.landingReplay27 {
+    grid-template-columns:minmax(0,1fr) min(41vw,220px);
+    column-gap:9px;
+    padding:6px 8px;
+    width:min(95vw,630px);
+    align-items:center;
+  }
+  #game #playback.landingReplay27 output {font-size:13px}
+  #game #playback.landingReplay27 > div:last-child {grid-area:1/2/3/3}
+  #game #playback.landingReplay27 > div:last-child button {font-size:13px}
+}
+
+/* Keep the entire chase frame clear of the transport in short landscape.
+   Let Three measure the smaller viewport so there is no image distortion. */
+@media (orientation:landscape) and (min-width:430px) and (max-height:395px) {
+  #game.review #world, #game.review #world + canvas {
+    height:calc(100% - 57px - var(--bottom)) !important;
+    bottom:auto;
+  }
+  #game.review #playback {
+    grid-template-columns:minmax(0,1fr) min(41vw,220px);
+    column-gap:8px;
+    align-items:center;
+    width:min(calc(100vw - var(--left) - var(--right)),730px);
+    padding:5px 6px;
+    bottom:var(--bottom);
+    border-radius:11px;
+  }
+  #game.review #playback > div:last-child {
+    grid-area:1/2/3/3;
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    gap:4px;
+  }
+  #game.review #playback > div:last-child button {
+    min-width:0;
+    padding:4px 1px;
+    font-size:13px;
+    min-height:44px;
+  }
+  #game.review #playback output {
+    font:650 12px/1.15 var(--menu,Barlow,sans-serif);
+    font-variant-numeric:tabular-nums;
+    white-space:normal;
+    text-wrap:balance;
+  }
+  #game.review #playback .timeline input {min-height:26px}
+  #game.review #playback #cueJump {
+    top:auto;
+    bottom:calc(100dvh - var(--bottom) - var(--top) - 44px);
+    right:0;
+    min-width:100px;
+  }
+}

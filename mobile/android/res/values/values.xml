@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Final Arc</string>
+    <style name="Game" parent="@android:style/Theme.Material.NoActionBar">
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:windowBackground">#091523</item>
+        <item name="android:statusBarColor">#091523</item>
+        <item name="android:navigationBarColor">#091523</item>
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#71EDD8</item>
+    </style>
+</resources>

@@ -1,0 +1,284 @@
+/* A small targeting pad shows the preferred reach before it is applied. */
+#training20 #joystick28 {
+  display:flex;
+  width:100%;
+  text-align:left;
+  align-items:center;
+  gap:12px;
+  font-size:16px;
+  padding:10px 13px;
+  margin:14px 0 2px;
+  background:linear-gradient(105deg,#114251,#183249);
+  border:1px solid #3b727e;
+  font-weight:680;
+  color:#fff;
+}
+#joystick28 svg {height:31px;width:31px;stroke:#80f5dc;stroke-width:1.5;fill:none;flex:none}
+#joystick28 svg circle:last-child {fill:#80f5dc}
+#joystick28 small {display:block;font-size:13px;font-weight:500;color:#baece9;margin-top:3px}
+#joystick28 b {font-size:25px;margin-left:auto;color:#80f5dc}
+#stickSettings28 {
+  border-radius:18px;
+  border:1px solid #34566b;
+  width:min(460px,95vw);
+  max-width:calc(100vw - max(12px,env(safe-area-inset-right)) - max(12px,env(safe-area-inset-left)));
+  max-height:calc(100dvh - max(10px,env(safe-area-inset-top)) - max(10px,env(safe-area-inset-bottom)));
+  padding:0;
+  font:530 15px/1.2 var(--menu);
+  font-variant-numeric:tabular-nums;
+  color:#f1f6fc;
+  background:#101f31;
+  box-shadow:0 18px 55px #01070dcc;
+  overscroll-behavior:contain;
+  --pad28:clamp(12px,3vw,20px);
+}
+#stickSettings28[open] {display:flex;flex-direction:column}
+#stickSettings28::backdrop {background:#020d19df}
+#stickSettings28 header,#stickSettings28 footer {
+  position:static;
+  display:flex;
+  justify-content:space-between;
+  flex:none;
+  align-items:center;
+  gap:12px;
+  color:inherit;
+  min-height:0;
+  height:auto;
+  max-width:none;
+  margin:0;
+  padding:8px var(--pad28);
+  background:#101f31;
+  border:0;
+}
+#stickSettings28 h2 {font:690 22px/1.1 var(--menu);letter-spacing:-.04em;margin:0}
+#stickSettings28 button {
+  margin:0;
+  padding:5px 10px;
+  min-height:44px;
+  font:660 15px/1.2 var(--menu);
+  border-radius:10px;
+  flex:1;
+}
+#stickSettings28 #cancelStick28 {font-size:25px;padding:0;flex:none;width:44px;color:#ccd9e6}
+#stickSettings28 :focus-visible,#training20 #joystick28:focus-visible {outline:2px solid #91ffee;outline-offset:1px}
+#stickSettings28 section {
+  padding:0 var(--pad28) 8px;
+  display:grid;
+  grid-template-columns:1fr;
+  gap:16px;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  scrollbar-color:#56748d #0d1e30;
+  scrollbar-width:thin;
+}
+#stickSettings28 footer {border-top:1px solid #33546e}
+#hands28 {display:flex;gap:5px;margin-top:9px}
+#hands28 button[aria-pressed=true] {background:#74ecd2;color:#09202f;border-color:#74ecd2}
+#stickSettings28 p {margin:7px 0 0;color:#bacbdd;font-size:14px;line-height:1.32}
+#stickSettings28 label {display:flex;align-items:center;justify-content:space-between;margin:0;font-weight:630;font-size:14px;color:#f1f6fc}
+#stickSettings28 output {color:#79f5df;font-weight:660}
+#stickSettings28 input[type=range] {
+  display:block;
+  accent-color:#75edd5;
+  width:100%;
+  margin:0;
+  height:44px;
+  min-height:44px;
+  background:transparent;
+  padding:0;
+  cursor:pointer;
+  touch-action:pan-y;
+}
+#stickSettings28 .placement28 {
+  background:
+    linear-gradient(0deg,#06172058,transparent),
+    linear-gradient(#152c42,#367389 39%,#91bcbd 39.5%,#254f52 40%,#142837 97%);
+  height:clamp(125px,20vh,171px);
+  border:1px solid #37556f;
+  position:relative;
+  overflow:hidden;
+  touch-action:none;
+  cursor:grab;
+  border-radius:12px;
+  user-select:none;
+}
+#stickSettings28 .placement28:active {cursor:grabbing}
+.placement28 .runway28 {
+  position:absolute;
+  inset:40% 29% 0;
+  clip-path:polygon(46% 0,54% 0,99% 100%,1% 100%);
+  background:#537378;
+}
+.placement28 .runway28 i {
+  position:absolute;
+  inset:0;
+  clip-path:polygon(47% 0,53% 0,96% 100%,4% 100%);
+  background:repeating-linear-gradient(#8faaa9 0 8px, transparent 8px 16px) center/2px 100% no-repeat,#203445;
+}
+.placement28 .level28 {
+  position:absolute;
+  top:33%;
+  left:50%;
+  height:13px;
+  width:13px;
+  transform:translateX(-50%);
+  border:2px solid #a0ffe2;
+  border-radius:50%;
+}
+.placement28 .level28::before,.placement28 .level28::after {content:'';position:absolute;top:3px;width:17px;height:2px;background:#a0ffe2}
+.placement28 .level28::before {right:12px}
+.placement28 .level28::after {left:12px}
+.placement28 .lever28 {
+  position:absolute;
+  right:10px;
+  bottom:8px;
+  width:21px;
+  height:66%;
+  max-height:97px;
+  border:1px solid #b8d7e7;
+  background:linear-gradient(#adbfce,#657583) center/2px 88% no-repeat,#0b182eac;
+  border-radius:7px;
+}
+.placement28.right28 .lever28 {right:auto;left:10px}
+.placement28 .lever28::before {content:'';position:absolute;inset:40% -3px auto;height:12px;border-radius:4px;border:1px solid #ffedce;background:#f18440}
+#thumb28 {
+  position:absolute;
+  bottom:calc(8px + var(--up28)*(100% - 16px - var(--dia28)));
+  left:calc(8px + var(--in28)*(47% - 8px - var(--dia28)));
+  width:var(--dia28);
+  height:var(--dia28);
+  border:1px solid #b6fff0;
+  background:
+    linear-gradient(#9dd9d6,#9dd9d6) center/1px 85% no-repeat,
+    linear-gradient(#9dd9d6,#9dd9d6) center/85% 1px no-repeat,#071829a8;
+  border-radius:50%;
+  box-shadow:0 0 0 5px #83fadd1c;
+}
+#thumb28::before {
+  content:'';
+  position:absolute;
+  inset:30%;
+  background:linear-gradient(145deg,#dbfff7,#77ded0);
+  border:1px solid #c6fff1;
+  border-radius:50%;
+  box-shadow:0 3px 10px #071829;
+}
+.right28 #thumb28 {left:auto;right:calc(8px + var(--in28)*(47% - 8px - var(--dia28)))}
+@media(min-width:625px), (min-width:430px) and (max-height:430px) {
+  #stickSettings28 {width:min(748px,96vw)}
+  #stickSettings28 section {grid-template-columns:1.06fr 1fr;align-items:start}
+  #stickSettings28 .layout28 {position:sticky;top:0}
+  #stickSettings28 .placement28 {height:165px}
+}
+@media(max-height:430px) and (min-width:430px) {
+  #stickSettings28 {border-radius:12px;--pad28:10px}
+  #stickSettings28 header,#stickSettings28 footer {padding-block:3px}
+  #stickSettings28 section {gap:12px}
+  #stickSettings28 h2 {font-size:19px}
+  #stickSettings28 .placement28 {height:clamp(90px,calc(100dvh - 184px),144px)}
+  #hands28 {margin-top:6px}
+  #stickSettings28 #hands28 button {font-size:14px;padding:4px}
+  #stickSettings28 .layout28 {position:static}
+  #stickSettings28 p {font-size:13px}
+}
+
+
+/* The PFD is on the left. In right-stick portrait views leave an instrument
+   shelf under the glazing so the thrust labels stay below its tapes. */
+@media (orientation:portrait) and (max-width:559px) {
+  #game.liveHud.cockpit.rightThumb28:not(.withDock,.highSeat,.naval23,.review,.impact) {
+    background:linear-gradient(#192838 78%,#081625);
+  }
+  #game.liveHud.cockpit.rightThumb28:not(.withDock,.highSeat,.naval23,.review,.impact) :is(#viewport,#world,#instruments) {
+    height:calc(100% - clamp(65px,10vh,97px)) !important;
+    mask-image:linear-gradient(#000 93%,transparent);
+  }
+}
+@media (max-height:735px) and (max-width:624px), (max-height:390px) {
+  #stickSettings28 .sliders28 {display:grid;grid-template-columns:1fr 1fr;gap:6px 14px}
+  #stickSettings28 .sliders28 >div {min-width:0}
+  #stickSettings28 .sliders28 p {margin:0;grid-column:1/-1}
+  #stickSettings28 .sliders28 label {font-size:13px}
+  #stickSettings28 section {gap:10px}
+}
+@media (min-width:430px) and (max-width:624px) and (max-height:430px){
+  #stickSettings28 section {grid-template-columns:.8fr 1fr}
+  #stickSettings28 .sliders28 {gap:2px 12px}
+  #stickSettings28 .sliders28 label {font-size:12px}
+  #stickSettings28 p {font-size:12px}
+  #stickSettings28 #hands28 button {font-size:13px}
+}
+
+/* Top-row configuration switches stay with the flight strip. Put each
+   rudder pad on the stick side without reversing the rudder directions. */
+@media (orientation:landscape) and (max-height:510px) and (min-width:560px) {
+  body #game.liveHud.rightThumb28 #advanced :is(#rudL,#rudR) {
+    left:auto;
+    right:calc(var(--right) + 116px);
+  }
+  body #game.liveHud.rightThumb28 #advanced #rudL {right:calc(var(--right) + 169px)}
+}
+@media (orientation:landscape) and (max-height:510px) and (max-width:559px) {
+  body #game.liveHud:not(.review,.impact,.keyFlying) #advanced {
+    display:flex;
+    align-items:center;
+    gap:2px;
+    top:var(--top);
+    left:calc(var(--left) + 48px);
+    bottom:auto;
+    right:auto;
+    transform:none;
+  }
+  body #game.liveHud:not(.review,.impact,.keyFlying) #advanced button {
+    padding:0;
+    width:44px;
+    min-width:44px;
+    min-height:44px;
+    font-size:11px;
+  }
+  body #game.liveHud:not(.review,.impact):has(#advanced:not([hidden])) #avionics.localOnly {
+    left:var(--left);
+    top:var(--top);
+  }
+}
+
+@media (orientation:landscape) and (min-width:560px) and (max-width:705px) and (max-height:510px) {
+  /* Keep the manual radio caption centred even when NAV occupies the
+     second row. Give the primary and engine displays a clear lower edge. */
+  body #game.liveHud:not(.review,.impact):has(#advanced:not([hidden])) #airRadio:not([hidden]) {
+    left:50% !important;
+    right:auto !important;
+    transform:translateX(-50%) !important;
+    max-width:calc(100% - 270px);
+    width:fit-content;
+  }
+  body #game.liveHud:not(.review,.impact) #advanced {
+    gap:2px;
+    grid-template-columns:repeat(3,44px);
+  }
+  body #game.liveHud:not(.review,.impact) #advanced button {
+    min-width:44px;
+    font-size:11px;
+    padding-inline:1px;
+  }
+  body #game.liveHud:not(.review,.impact):has(#advanced:not([hidden])) #avionics.localOnly {
+    left:calc(var(--left) + 139px);
+    right:auto;
+    top:var(--top);
+  }
+  body #game.liveHud:not(.review,.impact) #advanced :is(#rudL,#rudR) {
+    left:var(--left);
+    right:auto;
+    width:46px;
+    min-width:46px;
+    bottom:auto;
+    top:calc(var(--top) + 146px);
+  }
+  body #game.liveHud:not(.review,.impact) #advanced #rudR {left:calc(var(--left) + 49px)}
+  body #game.liveHud.rightThumb28:not(.review,.impact) #advanced :is(#rudL,#rudR) {
+    left:auto;
+    right:var(--right);
+    top:calc(var(--top) + 117px);
+  }
+  body #game.liveHud.rightThumb28:not(.review,.impact) #advanced #rudL {right:calc(var(--right) + 49px)}
+}

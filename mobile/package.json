@@ -1,0 +1,11 @@
+{
+  "name": "final-arc-mobile-verification",
+  "version": "29.0.1",
+  "type": "module",
+  "private": true,
+  "devDependencies": {
+    "playwright-core": "1.66.1",
+    "sharp": "0.35.5",
+    "xcode": "3.0.1"
+  }
+}

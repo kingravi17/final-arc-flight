@@ -1,0 +1,133 @@
+{
+  "version": 28,
+  "hardware": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "torch": "2.11.0+cu130",
+  "files": {
+    "district28.webp": {
+      "sha256": "fa4988c1463a801b0608ad9e6391dfcf1dac5478d52117e1139de6296c7fcfb2",
+      "bytes": 838848,
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "mean_edge_step_over_mean_interior_step_yx": [
+        [
+          1.069,
+          0.825
+        ],
+        [
+          1.252,
+          1.005
+        ],
+        [
+          1.33,
+          1.145
+        ],
+        [
+          1.405,
+          1.554
+        ]
+      ]
+    },
+    "district28-1.webp": {
+      "sha256": "76cb4ed80cc8d401231ab13b1b99d95fd04f347b8ab2a06f744920b1e25545c5",
+      "bytes": 300904,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "mean_edge_step_over_mean_interior_step_yx": [
+        [
+          0.989,
+          0.85
+        ],
+        [
+          1.087,
+          0.971
+        ],
+        [
+          1.243,
+          0.973
+        ],
+        [
+          1.081,
+          1.273
+        ]
+      ]
+    }
+  },
+  "cells": [
+    {
+      "index": 0,
+      "region": "India",
+      "gpu": 0,
+      "seed": 58333,
+      "buildings": 258,
+      "trees": 195,
+      "blocks": 12,
+      "road_segments": 36,
+      "mean_rgb": [
+        114.18,
+        113.93,
+        108.2
+      ]
+    },
+    {
+      "index": 1,
+      "region": "Gulf",
+      "gpu": 1,
+      "seed": 59712,
+      "buildings": 65,
+      "trees": 181,
+      "blocks": 9,
+      "road_segments": 27,
+      "mean_rgb": [
+        139.13,
+        132.27,
+        120.04
+      ]
+    },
+    {
+      "index": 2,
+      "region": "Alpine",
+      "gpu": 0,
+      "seed": 61091,
+      "buildings": 112,
+      "trees": 444,
+      "blocks": 12,
+      "road_segments": 36,
+      "mean_rgb": [
+        102.1,
+        95.2,
+        81.17
+      ]
+    },
+    {
+      "index": 3,
+      "region": "Night",
+      "gpu": 1,
+      "seed": 62470,
+      "buildings": 149,
+      "trees": 260,
+      "blocks": 12,
+      "road_segments": 36,
+      "mean_rgb": [
+        48.45,
+        53.72,
+        54.16
+      ]
+    }
+  ],
+  "side_m": 200,
+  "recipe": "Periodic Voronoi streets, inset frontage strips, compound roof volumes, torch CUDA 2x relief, directional height shadows, horizon occlusion, street emission, wrap-filtered mip.",
+  "color_space": "sRGB",
+  "layout": "2x2 row major, independent periodic quadrants without gutters",
+  "elapsed_s": 9.25,
+  "peak_mib": [
+    476,
+    560
+  ]
+}

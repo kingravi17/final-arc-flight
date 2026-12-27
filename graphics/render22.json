@@ -1,0 +1,33 @@
+{
+  "version": 22,
+  "hardware": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "torch": "2.11.0+cu130",
+  "files": {
+    "airfields22.webp": {
+      "gpu": 0,
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "bytes": 394102,
+      "sha256": "18722888a616635038fc0715e7e29d5ad12dfeaac0dab69ce879015c80dfcf28"
+    },
+    "meadow22.webp": {
+      "gpu": 1,
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "bytes": 1184970,
+      "sha256": "7975d2dbe1b32151a0e5e1ef09491324b3be5218ae8167b1c1eeedaf8a99c2f0"
+    }
+  },
+  "peak_mib": [
+    202,
+    1584
+  ],
+  "elapsed_s": 4.86
+}

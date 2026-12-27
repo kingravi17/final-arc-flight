@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#081321">
+<link rel="icon" href="icon192.png">
+<title>Final Arc · Device test</title>
+<style>
+@font-face{font-family:Inter;src:url(inter.woff2)}
+@font-face{font-family:Space;src:url(space-grotesk.woff2)}
+*{box-sizing:border-box}body{margin:0;color:#f1f7ff;background:#081321;font:500 16px/1.45 Inter,system-ui}
+canvas,main{position:fixed;inset:0;width:100%;height:100%}
+main{z-index:2;display:flex;overflow:auto;padding:max(14px,env(safe-area-inset-top)) max(14px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(14px,env(safe-area-inset-left));background:radial-gradient(ellipse at 60% 0,#213e58,#091422 72%)}
+[hidden]{display:none}article{width:min(100%,530px);margin:auto;padding:clamp(16px,4vw,28px);border-radius:18px;background:#102237;border:1px solid #334b63}
+header{font:700 15px Space,system-ui;display:flex;align-items:center;gap:8px;letter-spacing:.05em}header img{width:32px}header span{color:#78edda;margin-left:auto;font:620 12px Inter,system-ui}
+h1{font:700 clamp(26px,6vw,38px)/1.06 Space,system-ui;letter-spacing:-.04em;margin:25px 0 10px}
+p,dt{color:#c5d7ea}small{display:block;margin-top:16px;color:#b7cee3}dl{display:grid;grid-template-columns:auto auto;gap:6px 12px;font-size:15px}dd{font-weight:680;text-align:right;margin:0;color:#8ef2dc;font-variant-numeric:tabular-nums}
+button,a{border-radius:10px;display:flex;align-items:center;justify-content:center;cursor:pointer;width:100%;min-height:48px;font:700 17px Space,system-ui;text-decoration:none;border:0}
+button{background:linear-gradient(110deg,#ffa55c,#ff803b);color:#201105}a{margin-top:9px;background:#1e3851;color:white}button:disabled{opacity:.65}
+aside{position:fixed;z-index:3;top:max(12px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);background:#071321e6;color:#7bf2db;padding:9px 14px;border-radius:10px;font-size:14px;font-weight:700;white-space:nowrap}
+</style>
+<canvas id="world"></canvas>
+<main>
+<article>
+<header><img src="icon192.png" alt=""> FINAL ARC <span>DEVICE TEST</span></header>
+<h1 id="title">Can this phone run at 60 fps?</h1>
+<p id="note" aria-live="polite">Measure the browser’s frame rate, then watch 20 seconds of a night approach into Mumbai with Auto graphics. Keep this tab open and the device in one orientation.</p>
+<dl id="results" hidden></dl>
+<button id="start">Start test</button>
+<a href="/">Back to Final Arc</a>
+<small>Runs on this device. No results are uploaded. This tests the 3D cockpit renderer and flight physics without the gameplay HUD.</small>
+</article>
+</main>
+<aside hidden></aside>
+<script type="module">
+const $ = s => document.querySelector(s)
+const button=$('#start'), main=$('main'), hud=$('aside'), title=$('#title'), note=$('#note'), results=$('dl'), world=$('#world')
+let interrupted=false
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) interrupted=true })
+const tick=()=>new Promise(resolve=>requestAnimationFrame(resolve))
+function row(label,value){
+ const dt=document.createElement('dt'),dd=document.createElement('dd')
+ dt.textContent=label;dd.textContent=value;results.append(dt,dd)
+}
+button.onclick=async()=>{
+ interrupted=false
+ button.disabled=true
+ results.hidden=true
+ results.replaceChildren()
+ title.textContent='Preparing the cockpit'
+ const portrait=innerWidth<innerHeight
+ function check(){
+   if(interrupted||document.hidden||portrait!==(innerWidth<innerHeight))
+     throw new Error('The test was interrupted. Keep this tab visible and the device in one orientation, then try again.')
+ }
+ try{
+   note.textContent='Measuring browser timing…'
+   const {frameSummary,meter}=await import('./performance15.js')
+   let t=await tick(),first=t,intervals=[]
+   while(t-first<3000){
+     const n=await tick()
+     check()
+     intervals.push(n-t)
+     t=n
+   }
+   const idle=frameSummary(intervals)
+   note.textContent='Loading the aircraft, city and lights…'
+   const [{prepareFlight,draw},{start,step,daily,clamp},{loadSite}]=await Promise.all([import('./render.js'),import('./flight.js'),import('./geography.js')])
+   const c={...daily('2026-12-26'),pilotView:true,practice:true}
+   c.geo=await loadSite(c.a)
+   if(!c.geo)throw new Error('Mumbai scenery did not load. Connect to the internet and try again.')
+   const f=start(c),sampler=meter('auto')
+   await prepareFlight(c,f,'auto')
+   check()
+   main.hidden=true
+   hud.hidden=false
+   const viewport=$('#viewport')
+   draw(world,c,f,1,0,0,false,sampler.quality,'auto')
+   const verify=()=>{if(!viewport||viewport.hidden||document.body.classList.contains('basic'))throw new Error('3D rendering is unavailable. Try opening this page in Safari or Chrome with WebGL 2 enabled.')}
+   verify()
+   t=await tick()
+   const ready=t+2000
+   first=0; intervals=[]
+   let debt=0, seconds=-1
+   for(;;){
+     const n=await tick(),ms=n-t
+     check();verify()
+     t=n
+     if(n>=ready){
+       if(first) intervals.push(ms)
+       else first=n
+       if(n-first>=20000)break
+     }
+     const elapsed=first?n-first:0
+     const count=Math.ceil((20000-elapsed)/1000)
+     if(seconds!==count||(!elapsed&&first)){
+        seconds=count
+        hud.textContent=first?'Mumbai · Cockpit · '+count+' s':'Warming up…'
+     }
+     sampler.sample(t)
+     debt+=Math.min(ms,150)/1000
+     while(debt>=1/60){
+       step(f,c,{x:clamp(-f.x*.035-(f.yaw+c.cross*.075)*.19,-1,1),y:0,gear:1,flaps:1,throttle:48},1/60)
+       debt-=1/60
+     }
+     draw(world,c,f,1,0,0,false,sampler.quality,'auto')
+   }
+   const summary=frameSummary(intervals)
+   title.textContent=summary.fps+' fps in cockpit'
+   note.textContent=summary.fps>=59?'This run met the 60 fps target within one frame per second. Longer flights can run slower as the device warms up.':
+     idle.fps<50?'The browser also ran below 50 fps before the scene loaded. Try another browser on the same phone.':
+     'This approach ran below the target. Try Eco in the game’s graphics settings for a lighter workload.'
+   row('Browser before flight',idle.fps+' fps')
+   row('95th percentile',summary.p95+' ms')
+   row('Longest frame',summary.worst+' ms')
+   row('Frames over 50 ms',summary.stalls)
+   row('Scene at finish',viewport.worldWidth+' × '+viewport.worldHeight)
+   row('Cockpit at finish',viewport.width+' × '+viewport.height)
+   row('Frames sampled',summary.frames)
+   results.hidden=false
+ }catch(err){
+   title.textContent='Test paused'
+   note.textContent=err instanceof TypeError?'The test could not load. Check your internet connection and try again.':err.message
+ }finally{
+   hud.hidden=true
+   main.hidden=false
+   button.disabled=false
+   button.textContent='Test again'
+   main.scrollTop=0
+ }
+}
+</script>
+</html>

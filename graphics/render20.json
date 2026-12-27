@@ -1,0 +1,33 @@
+{
+  "version": 20,
+  "hardware": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "torch": "2.11.0+cu130",
+  "files": {
+    "woodland20.webp": {
+      "gpu": 0,
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "bytes": 979296,
+      "sha256": "7002e0ee8bbc13ce893120e9f2727c3ca37c858c3e9f60feee4b64e77293351f"
+    },
+    "rooftops20.webp": {
+      "gpu": 1,
+      "dimensions": [
+        1536,
+        1536
+      ],
+      "bytes": 528482,
+      "sha256": "2d7affd0c4dae269fd57bb27ae71afc469068aa5ff7bcf7eb9a85b6fa25df5d3"
+    }
+  },
+  "peak_mib": [
+    708,
+    293
+  ],
+  "elapsed_s": 3.15
+}

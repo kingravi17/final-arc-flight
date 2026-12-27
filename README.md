@@ -1,0 +1,42 @@
+# Final Arc
+
+[Play on GitHub Pages](https://kingravi17.github.io/final-arc-flight/) · [Online rankings and daily recap](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh) · [Night storm](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=storm)
+
+Land an airliner in a daily challenge or bring a fighter back to a moving deck. The browser game includes 36 airports, takeoffs, full flights, carrier qualifications, flight replays and training. It uses simplified flight mechanics and approximate scenery for entertainment.
+
+The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
+
+## Controls
+
+Pull the stick down to lift the nose. Push up to descend. Bank with the horizontal axis. Adjust the throttle on the right. On a keyboard use arrows, W and S for power, Space for brakes, C for the camera and J for the carrier hook. The Controls menu adjusts stick position, size, dead zone and sensitivity.
+
+On the carrier approach start with 57% thrust and aim for 145 kt. In Direct bank release the stick to level on your new heading. Approach assist uses gentle automatic corrections after short inputs. A sustained turn at landing power can stall the aircraft. In the night storm watch for the low-path cue and fly through contact without a flare.
+
+## Run and test
+
+Use Node.js 24 and Python 3.11 or later. The browser build already includes its JavaScript and artwork. In Windows PowerShell run the following from the repository root.
+
+```powershell
+npm.cmd run build
+npm.cmd start
+```
+
+Open [localhost](http://127.0.0.1:8080). This uses the offline leaderboard fallback. For a local Worker with an isolated SQLite-backed Durable Object, run the following instead.
+
+```powershell
+npx.cmd --yes wrangler@4.177.0 dev --config worker.toml --port 8788
+```
+
+The UTC date seeds the shared challenge. The Worker validates telemetry, deduplicates attempts, applies rate limits and records the best score for each pilot. This is an arcade leaderboard. Client-side flight telemetry cannot establish a tamper-proof competition result.
+
+## Distribution
+
+- `python portable25.py` creates `FinalArc-HTML5.zip` one level above the checkout. The gh-pages branch contains just its extracted files and a .nojekyll marker. No Worker access or GitHub Action secrets are needed.
+- For a different Cloudflare account, use a unique Worker name in worker.toml, then run `npx.cmd --yes wrangler@4.177.0 login` and `npx.cmd --yes wrangler@4.177.0 deploy --config worker.toml`. The binding and first migration are in the config. Review host and contact settings before distributing a fork.
+- [Android and iOS](mobile/README.md) use bundled game files. Each requires its own developer identity, signing, store checks and real device testing. Never commit credentials.
+
+## Data and credits
+
+[Credits and third-party licenses](public/credits.html) · [Privacy](public/privacy.html) · [Support](public/support.html) · [Reporting a security issue](SECURITY.md)
+
+Review third-party terms before redistribution or commercial use. Live weather uses the free non-commercial Open-Meteo API. No endorsement by a platform or competition is implied.

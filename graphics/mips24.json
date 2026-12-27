@@ -1,0 +1,37 @@
+{
+  "cityday24-1.webp": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 274768,
+    "sha256": "d33ce45e880e40fd792627c9550c4a861a0411abb2e5ba484aa5da1113746c05",
+    "source": "92b4b5d337333160e1166f43d413a13a0361a579bda94bf515b9e0e0dd48c479"
+  },
+  "citynight24-1.webp": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 144814,
+    "sha256": "681529fb24f8892b8aaf78771eee50634de9dd142019901c272c46972b6a6ad1",
+    "source": "c188ed5e6e0b55b5b0c8ab20e106ce7930fe95327f319acd86e520c9dcbf3611"
+  },
+  "clear24-1.webp": {
+    "width": 3072,
+    "height": 768,
+    "bytes": 130508,
+    "sha256": "f1da1cae6e967d6f11cb12e28e305201dcb8a08bf9c9ba8a579b424ec1deb551",
+    "source": "9cad307e4265f3c3a3a5195486cf3af703f0198fcec715ecfe5af8bcdb6d0420"
+  },
+  "amber24-1.webp": {
+    "width": 3072,
+    "height": 768,
+    "bytes": 165086,
+    "sha256": "c2ca7188fc5ae24e2d171f4e3b44f776c3176dbb207d22fd3b6358f7685d6325",
+    "source": "2fed72d357b3618493e2dd883ddf7890f75015c709e4d49e52d8992aa2eea244"
+  },
+  "overcast24-1.webp": {
+    "width": 3072,
+    "height": 768,
+    "bytes": 71254,
+    "sha256": "e6dae5d792411f2bfef8e42caa2056d32e159a1309bfce1830acfa1ec356272a",
+    "source": "a247bbf6bd032e54eccea791c7de55951626d777b81afba7dd58782bb92b5948"
+  }
+}

@@ -1,0 +1,11 @@
+
+@font-face{font-family:Barlow;src:url('barlow.woff2')}
+*{box-sizing:border-box}body{margin:0;font:17px/1.5 system-ui;background:#081527;color:#dee9f3;color-scheme:dark}
+main{max-width:46rem;margin:auto;padding:max(18px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) 60px max(20px,env(safe-area-inset-left))}
+nav,footer{display:flex;justify-content:space-between;gap:12px;align-items:center;flex-wrap:wrap}
+nav a,footer a,summary{display:flex;align-items:center;min-height:48px}a{color:#7cf1db;text-underline-offset:4px}h1,h2,summary{font-family:Barlow,system-ui;color:#fff}
+h1{font-size:clamp(34px,7vw,56px);line-height:1.03;margin:28px 0 18px}h2{margin-top:34px;line-height:1.13}summary{cursor:pointer;font-size:21px}
+summary:before{content:'+';margin-right:15px;color:#7cf1db}details[open] summary:before{content:'−'}details{border-bottom:1px solid #345067;padding:12px 0}
+aside{background:#11283e;border-left:3px solid #ffb370;border-radius:4px 12px 12px 4px;padding:18px}small{color:#a8bed3}footer{margin-top:36px;border-top:1px solid #345067;padding-top:12px}
+
+.contact27{border:1px solid #3a5673;border-radius:14px;margin:18px 0;padding:14px 17px;background:#11263f}.contact27 h2,.contact27 p{margin:0 0 6px}.contact27 a{display:inline-block;min-height:44px;line-height:1.4;padding:10px 0;overflow-wrap:anywhere;font-weight:650;color:#79f2d7}.contact27 p:last-child{color:#c7d9eb;font-size:15px}

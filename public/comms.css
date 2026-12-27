@@ -1,0 +1,155 @@
+#airRadio {
+  position: absolute;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(420px, 55vw);
+  padding: 7px 12px;
+  background: #05121eec;
+  box-shadow: 0 3px 12px #0003;
+  border-radius: 8px;
+  border: 1px solid #6b94a66b;
+  pointer-events: none;
+  z-index: 4;
+  color: #f6fbff;
+  text-align: center;
+  font:
+    600 15px/1.18 Barlow,
+    sans-serif;
+  text-wrap: balance;
+}
+#airRadio b,
+.radioLog li b {
+  display: block;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  font-size: 11px;
+  color: #64ebd7;
+  margin-bottom: 3px;
+}
+#airRadio b.onMic {
+  color: #ffb870;
+}
+#airRadio button {
+  display: block;
+  min-height: 44px;
+  pointer-events: auto;
+  margin: 5px auto 0;
+  background: #67ebd9;
+  color: #001822;
+  font:
+    700 14px Barlow,
+    sans-serif;
+}
+#airRadio[hidden],
+#airRadio button[hidden],
+#game:has(
+    #movingMap:not([hidden]),
+    #zoomGlass:not([hidden]),
+    #pauseMenu:not([hidden])
+  )
+  #airRadio {
+  display: none;
+}
+#pauseCoach .radioLog {
+  text-align: left;
+  border-top: 1px solid #57778a80;
+  margin-top: 9px;
+}
+.radioLog summary {
+  cursor: pointer;
+  min-height: 42px;
+  padding: 10px 2px 5px;
+  color: var(--mint);
+  font-size: 15px;
+  font-weight: 700;
+}
+.radioLog label {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  gap: 8px;
+  cursor: pointer;
+  font-size: 15px;
+}
+.radioLog select {
+  max-width: 100%;
+  min-width: 0;
+  padding: 6px;
+  height: 44px;
+  font-size: 15px;
+}
+.radioLog input {
+  width: 20px;
+  height: 20px;
+  accent-color: #64ebd7;
+}
+.radioLog ol {
+  max-height: 27dvh;
+  overflow: auto;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.radioLog li {
+  border-top: 1px solid #52728766;
+  margin: 6px 0;
+  padding: 6px 0;
+  font-size: 15px;
+}
+#pauseCoach .radioLog p {
+  font-size: 14px;
+  color: #aec3d4;
+}
+@media (orientation: portrait) {
+  #airRadio {
+    bottom: auto;
+    top: calc(env(safe-area-inset-top, 0px) + 145px);
+    width: min(90vw, 400px);
+    font-size: 14px;
+    padding: 6px 8px;
+  }
+  .routeView #airRadio {
+    top: calc(env(safe-area-inset-top, 0px) + 193px);
+  }
+}
+@media (orientation: landscape) and (max-height: 550px) {
+  #airRadio {
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 3px);
+    font-size: 13px;
+    padding: 3px 6px;
+    width: 55vw;
+  }
+  #airRadio b {
+    font-size: 10px;
+  }
+}
+@media (orientation: portrait) and (max-height: 660px) {
+  #airRadio,
+  .routeView #airRadio {
+    top: auto;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 8px);
+    width: calc(100vw - 205px);
+    padding: 4px;
+    font-size: 12px;
+  }
+  #airRadio b {
+    font-size: 10px;
+  }
+  #airRadio button {
+    padding: 2px;
+  }
+}
+
+@media (max-width: 365px) and (orientation: portrait) {
+  .preflight .pair {
+    display: block;
+  }
+  #airRadio:has(button:not([hidden])) span {
+    display: none;
+  }
+  #airRadio:has(button:not([hidden])) button {
+    margin: 0 auto;
+    font-size: 13px;
+  }
+}

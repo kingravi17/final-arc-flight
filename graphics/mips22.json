@@ -1,0 +1,16 @@
+{
+  "airfields22-1.webp": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 130592,
+    "sha256": "bcca84cfff32b1ec34cd3f20b7a66c164228a024066ab8beaf953492d02727a3",
+    "source": "18722888a616635038fc0715e7e29d5ad12dfeaac0dab69ce879015c80dfcf28"
+  },
+  "meadow22-1.webp": {
+    "width": 1024,
+    "height": 1024,
+    "bytes": 374994,
+    "sha256": "07149e27921e9e32a7b2dc5c889ae58548350564e4d1d66cf667f9344b8a6a90",
+    "source": "7975d2dbe1b32151a0e5e1ef09491324b3be5218ae8167b1c1eeedaf8a99c2f0"
+  }
+}

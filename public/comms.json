@@ -1,0 +1,128 @@
+{
+  "tLine": [
+    "tower19",
+    0.2,
+    2.6221,
+    "Arc Two Charlie Delta, line up and wait."
+  ],
+  "tGo": [
+    "tower19",
+    2.8621,
+    5.127,
+    "Arc Two Charlie Delta, cleared for takeoff."
+  ],
+  "tTrack": [
+    "tower19",
+    5.367,
+    7.7414,
+    "Arc Two Charlie Delta, radar contact."
+  ],
+  "tClimb": [
+    "tower19",
+    7.9814,
+    11.6746,
+    "Two Charlie Delta, climb and maintain flight level three five zero."
+  ],
+  "tHandoff": [
+    "tower19",
+    11.9146,
+    14.5357,
+    "Two Charlie Delta, contact departure. Good day."
+  ],
+  "tDescend": [
+    "tower19",
+    14.7757,
+    17.7522,
+    "Arc Two Charlie Delta, descend at pilot\u2019s discretion."
+  ],
+  "tFinal": [
+    "tower19",
+    17.9922,
+    20.9817,
+    "Arc Two Charlie Delta, report established on final."
+  ],
+  "tContinue": [
+    "tower19",
+    21.2217,
+    23.3866,
+    "Two Charlie Delta, continue approach."
+  ],
+  "tLand": [
+    "tower19",
+    23.6266,
+    25.9231,
+    "Arc Two Charlie Delta, cleared to land."
+  ],
+  "tGround": [
+    "tower19",
+    26.1631,
+    29.2052,
+    "Two Charlie Delta, contact ground when clear of the runway."
+  ],
+  "tAbort": [
+    "tower19",
+    29.4452,
+    31.8645,
+    "Two Charlie Delta, roger. Hold position."
+  ],
+  "pReady": [
+    "pilot19",
+    0.2,
+    3.2343,
+    "Tower, Arc Two Charlie Delta, ready for departure."
+  ],
+  "pLine": [
+    "pilot19",
+    3.4743,
+    5.7078,
+    "Line up and wait, Arc Two Charlie Delta."
+  ],
+  "pGo": [
+    "pilot19",
+    5.9478,
+    8.0143,
+    "Cleared for takeoff, Two Charlie Delta."
+  ],
+  "pClimb": [
+    "pilot19",
+    8.2543,
+    11.1221,
+    "Climb flight level three five zero, Two Charlie Delta."
+  ],
+  "pHandoff": [
+    "pilot19",
+    11.3621,
+    13.5695,
+    "Over to departure, Two Charlie Delta."
+  ],
+  "pDescend": [
+    "pilot19",
+    13.8095,
+    16.1176,
+    "Leaving cruise altitude, Two Charlie Delta."
+  ],
+  "pFinal": [
+    "pilot19",
+    16.3576,
+    19.4196,
+    "Tower, Arc Two Charlie Delta, established on final."
+  ],
+  "pLand": [
+    "pilot19",
+    19.6596,
+    21.6243,
+    "Cleared to land, Two Charlie Delta."
+  ],
+  "pGround": [
+    "pilot19",
+    21.8643,
+    23.9135,
+    "Ground when clear, Two Charlie Delta."
+  ],
+  "pAbort": [
+    "pilot19",
+    24.1535,
+    26.7178,
+    "Tower, Two Charlie Delta, rejecting takeoff."
+  ]
+}

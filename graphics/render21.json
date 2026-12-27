@@ -1,0 +1,33 @@
+{
+  "version": 21,
+  "hardware": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "torch": "2.11.0+cu130",
+  "files": {
+    "cityday21.webp": {
+      "gpu": 0,
+      "dimensions": [
+        1536,
+        1536
+      ],
+      "bytes": 485092,
+      "sha256": "339993bc510494945d02c912b11a6efc5556ee8ec8257f6dd979f84e58546644"
+    },
+    "citynight21.webp": {
+      "gpu": 1,
+      "dimensions": [
+        1536,
+        1536
+      ],
+      "bytes": 208034,
+      "sha256": "c3583ab569032a1754d95d12e48077b8b2a2dc3212f00a4b85a6a24b55de0ea5"
+    }
+  },
+  "peak_mib": [
+    176,
+    176
+  ],
+  "elapsed_s": 3.42
+}

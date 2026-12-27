@@ -1,0 +1,1334 @@
+/* A dedicated display bay keeps the live windshield, gauges and touch
+   zones separate from the chart. Only the active canvas consumes space. */
+:root {
+  --bay: min(30vw, 49vh, 480px);
+  --foot-bay: min(33vh, 335px);
+}
+body #game.withDock:not(.impact, .review) {
+  width: calc(100% - var(--bay));
+}
+#game.withDock #world {
+  position: absolute;
+}
+#game.withDock #navMap[aria-pressed='true'],
+#instrumentDock button[aria-pressed='true'] {
+  color: #7bfde0;
+  border-color: #51dbcf;
+  background: #143841;
+}
+#instrumentDock {
+  position: fixed;
+  inset: 0 0 0 auto;
+  width: var(--bay);
+  box-sizing: border-box;
+  overflow: hidden;
+  padding: var(--safe-top, max(9px, env(safe-area-inset-top)))
+    max(9px, env(safe-area-inset-right)) max(9px, env(safe-area-inset-bottom))
+    9px;
+  color: #f5fafc;
+  background: linear-gradient(145deg, #132839, #06111a 70%);
+  border-left: 1px solid #506877;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: clamp(4px, 1.4vh, 14px);
+  font:
+    600 15px/1.3 Barlow,
+    sans-serif;
+  user-select: none;
+  touch-action: manipulation;
+}
+#instrumentDock[hidden],
+#instrumentDock [hidden],
+body:has(#game.impact) #instrumentDock,
+body:has(#game.review) #instrumentDock,
+body:has(#game[hidden]) #instrumentDock,
+body:has(#pauseMenu:not([hidden])) #instrumentDock {
+  display: none !important;
+}
+#instrumentDock .displayBar {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 3px;
+  width: 100%;
+}
+#instrumentDock button {
+  border-radius: 7px;
+  min-height: 44px;
+  border: 1px solid #31495b;
+  background: #0b1b28;
+  padding: 4px;
+  white-space: nowrap;
+  flex: 1;
+  min-width: 0;
+  font:
+    700 14px Barlow,
+    sans-serif;
+  color: white;
+}
+#instrumentDock button:focus-visible {
+  outline: 2px solid #79f9d4;
+  outline-offset: 1px;
+}
+#instrumentDock button:last-child:not(#deckRange) {
+  font:
+    22px/1 system-ui,
+    sans-serif;
+  flex: 0 1 44px;
+}
+#deckCanvas {
+  min-height: 0;
+  min-width: 0;
+  align-self: center;
+  width: min(100%, 55vh);
+  aspect-ratio: 1;
+}
+#deckCanvas :is(#movingMap, #zoomGlass) {
+  display: block;
+  position: static;
+  transform: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 1;
+  cursor: zoom-out;
+  border: 2px solid #031521;
+  outline: 1px solid #3a5360;
+  box-shadow: 0 3px 14px #02071166;
+  border-radius: 8px;
+  clip-path: inset(0 round 8px);
+}
+#instrumentDock .deckFooter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 5px;
+}
+#instrumentDock .deckValues {
+  display: grid;
+  row-gap: 2px;
+  font-variant-numeric: tabular-nums;
+}
+#instrumentDock .deckFooter button {
+  flex: none;
+  background: #173845;
+  color: #72edda;
+  min-width: 49px;
+}
+#instrumentDock .deckValues strong {
+  font-size: 1.1em;
+  color: #65f3d3;
+}
+#instrumentDock .deckValues span {
+  color: #d0e3ee;
+}
+#instrumentDock .deckStats {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+#instrumentDock .deckStats > div {
+  background: #102431;
+  border: 1px solid #243846;
+  padding: 9px;
+  border-radius: 6px;
+}
+#instrumentDock small {
+  font:
+    600 12px Barlow,
+    sans-serif;
+  text-transform: uppercase;
+  color: #a0b9ca;
+  display: block;
+}
+#instrumentDock b {
+  font:
+    bold clamp(14px, 1.26vw, 22px)/1.3 Consolas,
+    monospace;
+  color: #edf6f9;
+}
+@media (max-width: 1400px) and (orientation: landscape) {
+  #game.withDock.liveHud #hud .air-band {
+    padding: 5px 4px;
+    font-size: 12px;
+  }
+  #game.withDock.liveHud #hud .air-band :is(.air-track, .cue) {
+    padding-inline: 7px;
+  }
+  #game.withDock.liveHud:not(.review, .impact) {
+    --side: 176px;
+  }
+}
+@media (max-width: 1180px), (max-height: 630px) {
+  #instrumentDock .deckStats {
+    display: none;
+  }
+}
+@media (max-width: 1180px) and (orientation: landscape),
+  (max-height: 540px) and (orientation: landscape) {
+  #game.withDock.liveHud:not(.review, .impact) {
+    --side: 155px;
+  }
+  body #game.withDock.liveHud #hud .air-band {
+    font-size: 11px;
+    padding: 3px 2px;
+    flex-direction: column;
+  }
+  #game.withDock.liveHud #hud .air-track {
+    border: none;
+  }
+  #game.withDock.liveHud #hud #airWind {
+    margin-top: 0;
+  }
+  body #game.withDock.liveHud:not(.review, .impact) #tools {
+    right: var(--right);
+  }
+  #instrumentDock {
+    font-size: 13px;
+  }
+  #instrumentDock button {
+    font-size: 12px;
+  }
+}
+@media (orientation: landscape) and (max-width: 1010px) {
+  :root {
+    --bay: min(29vw, 52vh);
+  }
+  body #game.withDock:not(.impact, .review) {
+    overflow: visible;
+    z-index: 1;
+  }
+  body #game.withDock.liveHud:not(.review, .impact) #tools {
+    right: calc(var(--right) - var(--bay)) !important;
+    position: absolute;
+    z-index: 1;
+  }
+  #game.withDock.liveHud #hud .air-band {
+    position: fixed;
+    top: var(--top);
+    left: 50vw;
+    transform: translateX(-50%);
+    max-width: calc(100vw - 309px);
+  }
+  #game.withDock.liveHud #hud .altitude {
+    top: max(56px, var(--read-y));
+  }
+  #instrumentDock {
+    padding-top: calc(53px + max(7px, env(safe-area-inset-top)));
+  }
+}
+@media (orientation: landscape) and (max-height: 510px) {
+  :root {
+    --bay: clamp(157px, 52vh, 29vw);
+  }
+  #instrumentDock {
+    padding-inline: 5px;
+    padding-right: max(5px, env(safe-area-inset-right));
+    gap: 5px;
+  }
+  #instrumentDock .deckValues {
+    font-size: 11px;
+  }
+  #instrumentDock .displayBar button {
+    font-size: 11px;
+    min-height: 37px;
+  }
+  #instrumentDock .displayBar button:last-child {
+    flex-basis: 34px;
+  }
+  #instrumentDock .deckFooter button {
+    min-height: 38px;
+    font-size: 11px;
+    min-width: 36px;
+  }
+  #deckCanvas {
+    width: min(100%, calc(100vh - 177px));
+  }
+  #game.withDock.liveHud #crew {
+    max-width: 90px;
+  }
+}
+@media (orientation: portrait), (max-width: 559px) {
+  body #game.withDock.liveHud:not(.review, .impact) {
+    width: 100%;
+    height: calc(100% - var(--foot-bay));
+  }
+  #instrumentDock {
+    inset: auto 0 0 0;
+    width: 100%;
+    height: var(--foot-bay);
+    display: grid;
+    grid-template-columns: auto 1fr;
+    grid-template-rows: min-content 1fr;
+    align-items: center;
+    padding: 7px 9px max(7px, env(safe-area-inset-bottom)) 7px;
+    gap: 5px;
+    border-top: 1px solid #425c71;
+    border-left: none;
+    font-size: 13px;
+  }
+  #deckCanvas {
+    grid-row: 1/3;
+    grid-column: 1;
+    width: min(
+      calc(var(--foot-bay) - 17px - env(safe-area-inset-bottom)),
+      56vw
+    );
+  }
+  #instrumentDock .displayBar {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  #instrumentDock .displayBar button {
+    font-size: 12px;
+  }
+  #instrumentDock .deckFooter {
+    flex-direction: column;
+    align-items: start;
+  }
+  #instrumentDock #deckRange {
+    width: 100%;
+    min-height: 38px;
+  }
+  #instrumentDock .deckStats {
+    display: none;
+  }
+  #game.withDock.liveHud #power {
+    height: min(120px, 19vh);
+  }
+}
+@media (orientation: portrait) and (max-height: 725px) {
+  :root {
+    --foot-bay: 31vh;
+  }
+  #instrumentDock {
+    gap: 3px;
+    font-size: 11px;
+  }
+  #instrumentDock .displayBar button,
+  #instrumentDock #deckRange {
+    min-height: 34px;
+  }
+  body #game.withDock.liveHud:not(.review, .impact) #flightInfo {
+    display: none;
+  }
+}
+@media (max-height: 440px) and (orientation: portrait) {
+  #instrumentDock .deckValues {
+    display: none;
+  }
+}
+
+@media (max-width: 760px) and (orientation: landscape) and (min-width: 560px) {
+  body #game.withDock.liveHud:not(.review, .impact) #crew {
+    width: 48px;
+    min-width: 44px;
+    overflow: hidden;
+    justify-content: center;
+    padding: 4px;
+  }
+  body #game.withDock.liveHud:not(.review, .impact) #crew span + span {
+    display: none;
+  }
+  body #game.withDock.liveHud:not(.review, .impact) #brake {
+    left: auto;
+    right: 62px;
+    transform: none;
+    min-width: 74px;
+    width: 74px;
+  }
+  body #game.withDock.liveHud:not(.review, .impact) #advanced #rudL {
+    left: 108px;
+  }
+  body #game.withDock.liveHud:not(.review, .impact) #advanced #rudR {
+    left: 161px;
+  }
+}
+@media (orientation: portrait), (max-width: 559px) {
+  #game.withDock.liveHud:not(.review, .impact) {
+    --side: calc(var(--wing) + 3px);
+  }
+}
+#game #avionics.localOnly :is(#ap, #rate) {
+  display: none;
+}
+@media (min-width: 560px) and (max-height: 510px) {
+  #game:has(#advanced:not([hidden])) #avionics.localOnly {
+    left: calc(var(--left) + 150px);
+  }
+}
+@media (max-width: 559px) and (orientation: landscape) {
+  body #game.withDock.liveHud:not(.review, .impact) #tools {
+    right: var(--right) !important;
+  }
+  body #game.withDock.liveHud #hud .air-band {
+    top: calc(var(--top) + 49px);
+    max-width: calc(100vw - 150px);
+  }
+  #instrumentDock .deckValues {
+    display: none;
+  }
+  #instrumentDock .displayBar {
+    display: flex;
+  }
+  #instrumentDock button {
+    min-height: 32px;
+  }
+}
+@media (min-width: 761px) and (max-height: 510px) {
+  body #game.liveHud:not(.review, .impact) #crew {
+    max-width: 170px;
+    text-wrap: balance;
+    min-height: 45px;
+  }
+}
+@media (min-width: 560px) and (max-width: 760px) and (max-height: 510px) {
+  body #game.liveHud:not(.review, .impact) #crew {
+    max-width: 137px;
+    text-wrap: balance;
+    min-height: 45px;
+  }
+}
+@media (min-width: 560px) and (max-width: 1010px) and (orientation: landscape) {
+  body
+    #game.withDock.liveHud:has(#avionics:not([hidden])):not(.review, .impact)
+    #tools {
+    right: calc(var(--right) - var(--bay)) !important;
+  }
+}
+@media (min-width: 560px) and (max-width: 705px) and (max-height: 510px) {
+  body #game.liveHud:has(#advanced:not([hidden])) #avionics.localOnly {
+    left: auto;
+    right: var(--right);
+    top: calc(var(--top) + 118px);
+  }
+}
+@media (orientation: portrait) and (max-height: 640px) {
+  body #game.withDock.liveHud:not(.review, .impact, .cockpit) #advanced {
+    bottom: calc(var(--bottom) + 102px);
+  }
+}
+@media (min-width: 1011px) and (max-width: 1180px) and (orientation: landscape) {
+  body #game.withDock.liveHud:not(.review, .impact) #flightInfo {
+    top: calc(var(--top) + 69px);
+  }
+}
+
+/* Make use of the spare space beside a portrait tablet's chart. */
+@media (orientation: portrait) and (min-width: 670px) and (min-height: 960px) {
+  #instrumentDock {
+    grid-template-rows: min-content 1fr auto;
+  }
+  #deckCanvas {
+    grid-row: 1/4;
+  }
+  #instrumentDock .deckStats {
+    display: grid;
+    grid-column: 2;
+    grid-row: 2;
+  }
+  #instrumentDock .deckStats > div {
+    padding: 5px 8px;
+  }
+  #instrumentDock .deckFooter {
+    flex-direction: row;
+    align-items: center;
+  }
+  #instrumentDock #deckRange {
+    width: auto;
+    min-height: 44px;
+    min-width: 68px;
+  }
+}
+#game #pilotEye {
+  display: none;
+}
+body:not(.basic) #game.cockpit #pauseMenu h2 {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: clamp(23px, 7vw, 30px);
+}
+body:not(.basic) #game.cockpit #pauseMenu #pilotEye {
+  display: block;
+  margin: 0;
+  padding: 0 10px;
+  border: 1px solid #386376;
+  font:
+    700 14px/1 Barlow,
+    sans-serif;
+  letter-spacing: 0;
+  min-height: 44px;
+  color: #b9e8fe;
+  background: #113347;
+  white-space: nowrap;
+}
+body:not(.basic) #game.cockpit #pauseMenu #pilotEye[aria-pressed='true'] {
+  border-color: #52d9bf;
+  color: #73ffe4;
+  background: #123f43;
+}
+
+#game #pathVector {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: clamp(31px, 6vmin, 44px);
+  aspect-ratio: 44/30;
+  pointer-events: none;
+  color: #adff80;
+  filter: drop-shadow(0 1px 1px #123418) drop-shadow(0 -1px 1px #123418);
+}
+body.basic #pathVector,
+#game:not(.highSeat.cockpit) #pathVector,
+#game:is(.review, .impact) #pathVector,
+#game:has(#pauseMenu:not([hidden])) #pathVector {
+  display: none;
+}
+/* Keep both thumbs anchored when the instrument tray opens. The chart
+   covers the duplicate 3D gauges instead of displacing the flight controls. */
+@media (orientation: portrait) and (max-width: 559px) and (min-height: 525px) {
+  :root {
+    --lever-height: clamp(125px, 20vh, 174px);
+    --thumb-base: max(18px, env(safe-area-inset-bottom));
+    --thumb-zone: calc(var(--thumb-base) + var(--lever-height) + 52px);
+  }
+  body
+    #game.liveHud.withDock:not(.review, .impact)
+    :is(#stick, #power, #crew, #advanced, #brake) {
+    position: fixed;
+  }
+  body #game.liveHud.withDock.cockpit:not(.review, .impact) #stick {
+    width: clamp(92px, 27vw, 110px);
+    height: auto;
+    aspect-ratio: 1;
+  }
+  body #game.liveHud.withDock.cockpit:not(.review, .impact) #power {
+    height: var(--lever-height);
+    width: 48px;
+  }
+  body #game.liveHud.withDock:not(.review, .impact) #advanced {
+    bottom: var(--bottom);
+    left: calc(var(--left) + clamp(97px, 28vw, 116px));
+    right: calc(var(--right) + 55px);
+    grid-template-columns: repeat(3, minmax(44px, 1fr));
+    gap: 3px;
+  }
+  body
+    #game.liveHud.withDock:not(.review, .impact):has(#brake:not([hidden]))
+    #advanced {
+    left: var(--left);
+    bottom: calc(var(--bottom) + clamp(99px, 28vw, 116px));
+    grid-template-columns: repeat(5, minmax(44px, 1fr));
+  }
+  body
+    #game.liveHud.withDock:not(.review, .impact)
+    :is(#world, #world + canvas, #world + canvas + canvas) {
+    clip-path: inset(0 0 calc(var(--thumb-zone) - 12px) 0);
+  }
+  #instrumentDock {
+    bottom: var(--thumb-zone);
+    height: min(var(--foot-bay), calc(100% - var(--thumb-zone) - 188px));
+    padding: 5px 6px;
+    border-bottom: 1px solid #33506a;
+  }
+  #deckCanvas {
+    width: min(
+      calc(var(--foot-bay) - 13px),
+      calc(100vh - var(--thumb-zone) - 201px),
+      55vw
+    );
+  }
+  #instrumentDock .displayBar button,
+  #instrumentDock #deckRange {
+    min-height: 39px;
+  }
+  body
+    #game.liveHud:is(.withDock, :has(#airRadio button:not([hidden]))):not(
+      .review,
+      .impact
+    )
+    #airRadio {
+    position: fixed;
+    top: auto;
+    bottom: var(--bottom);
+    width: auto;
+    left: calc(var(--left) + clamp(92px, 27vw, 110px) + 6px);
+    right: calc(var(--right) + 58px);
+    transform: none;
+    font-size: 12px;
+    padding: 4px;
+  }
+  body
+    #game.liveHud:is(.withDock, :has(#airRadio button:not([hidden]))):not(
+      .review,
+      .impact
+    )
+    #airRadio
+    b {
+    font-size: 10px;
+  }
+  body
+    #game.liveHud:is(.withDock, :has(#airRadio button:not([hidden]))):not(
+      .review,
+      .impact
+    )
+    #airRadio
+    button {
+    padding: 3px;
+    margin: 2px auto 0;
+  }
+  body
+    #game.liveHud:is(.withDock, :has(#airRadio button:not([hidden]))):not(
+      .review,
+      .impact
+    ):has(#crew:not([hidden]), #brake:not([hidden]))
+    #airRadio {
+    bottom: calc(var(--bottom) + 51px);
+  }
+  body
+    #game.liveHud:is(.withDock, :has(#airRadio button:not([hidden]))):not(
+      .review,
+      .impact
+    ):has(#advanced:not([hidden]))
+    #airRadio {
+    bottom: calc(var(--bottom) + clamp(98px, 27vw + 4px, 114px));
+  }
+  body
+    #game.liveHud:is(.withDock, :has(#airRadio button:not([hidden]))):not(
+      .review,
+      .impact
+    ):has(#advanced:not([hidden])):not(:has(#pauseMenu:not([hidden])))
+    #airRadio:not([hidden]):has(button:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    left: var(--left);
+    gap: 4px;
+  }
+  body
+    #game.liveHud:is(.withDock, :has(#airRadio button:not([hidden]))):not(
+      .review,
+      .impact
+    ):has(#advanced:not([hidden])):has(#brake:not([hidden]))
+    #airRadio:not([hidden]):has(button:not([hidden])) {
+    left: calc(var(--left) + clamp(92px, 27vw, 110px) + 6px);
+    grid-template-columns: 1fr;
+  }
+  body
+    #game.liveHud:is(.withDock, :has(#airRadio button:not([hidden]))):not(
+      .review,
+      .impact
+    ):has(#advanced:not([hidden])):has(#brake:not([hidden]))
+    #airRadio
+    button {
+    grid-row: 1;
+  }
+  body
+    #game.liveHud:is(.withDock, :has(#airRadio button:not([hidden]))):not(
+      .review,
+      .impact
+    ):has(#advanced:not([hidden]), #brake:not([hidden]))
+    #airRadio {
+    max-height: calc(var(--lever-height) - 48px);
+    overflow: auto;
+  }
+  body
+    #game.liveHud:is(.withDock, :has(#airRadio button:not([hidden]))):not(
+      .review,
+      .impact
+    ):has(#advanced:not([hidden])):has(#brake:not([hidden]))
+    #airRadio {
+    bottom: calc(var(--bottom) + 49px);
+    max-height: 49px;
+  }
+}
+@media (orientation: portrait) and (max-width: 559px) and (max-height: 555px) {
+  #instrumentDock .displayBar button,
+  #instrumentDock #deckRange {
+    min-height: 33px;
+  }
+}
+
+/* Keep the entire radio exchange off the raised glare shield and MCP digits. */
+@media (min-width: 960px) and (min-height: 620px) and (orientation: landscape) {
+  body #game.highSeat.cockpit.liveHud #airRadio {
+    top: calc(env(safe-area-inset-top, 0px) + 108px);
+    bottom: auto;
+  }
+}
+
+/* Phone instrument bay. Keep the windshield as wide as the device and
+   extend the chart down the left side of the throttle. The clipped corner
+   leaves the lever thumb target and both power readouts completely clear. */
+@media (orientation: portrait) and (max-width: 559px) and (min-height: 525px) {
+  body:has(#game.cockpit.liveHud.withDock) {
+    --chart: min(54vw, calc(100vw - 164px), max(148px, 27.4dvh));
+    --bay-height: calc(var(--chart) + 14px);
+    --controls-height: calc(
+      var(--thumb-base) +
+        max(104px, 29vw, var(--lever-height) + 109px - var(--bay-height))
+    );
+    --glass-height: calc(100dvh - var(--bay-height) - var(--controls-height));
+  }
+  body:has(#game.cockpit.liveHud.withDock.routeView),
+  body:has(#game.cockpit.liveHud.withDock #brake:not([hidden])) {
+    --controls-height: calc(var(--thumb-base) + max(141px, 29vw + 49px));
+  }
+  body:has(#game.cockpit.liveHud.withDock #advanced:not([hidden])) {
+    --controls-height: calc(
+      var(--thumb-base) + max(159px, min(27vw, 110px) + 66px)
+    );
+  }
+  body #game.liveHud.cockpit.withDock:not(.impact, .review) {
+    height: 100%;
+    background: linear-gradient(#132838, #051522);
+  }
+  body
+    #game.liveHud.cockpit.withDock:not(.review, .impact)
+    :is(#world, #viewport, #instruments) {
+    height: min(100%, calc(var(--glass-height) * 1.9)) !important;
+    clip-path: inset(0 0 max(0px, 100% - var(--glass-height)) 0);
+  }
+  body:has(#game.cockpit.liveHud.withDock) #instrumentDock {
+    height: var(--bay-height);
+    bottom: var(--controls-height);
+    padding: 6px;
+    grid-template-columns: var(--chart) repeat(2, minmax(0, 1fr)) max(
+        54px,
+        14vw
+      );
+    grid-template-rows: 44px 44px 1fr;
+    gap: 4px 3px;
+    align-items: stretch;
+    background: linear-gradient(165deg, #122b3d, #071824);
+    border-top-color: #69818f;
+    clip-path: polygon(
+      0 0,
+      100% 0,
+      100% 55px,
+      calc(100% - 62px) 55px,
+      calc(100% - 62px) 100%,
+      0 100%
+    );
+  }
+  body:has(#game.cockpit.liveHud.withDock) #deckCanvas {
+    grid-row: 1 / -1;
+    width: var(--chart);
+  }
+  body:has(#game.cockpit.liveHud.withDock)
+    #instrumentDock
+    :is(.displayBar, .deckFooter) {
+    display: contents;
+  }
+  body:has(#game.cockpit.liveHud.withDock) #instrumentDock .displayBar button {
+    min-height: 44px;
+    font-size: 14px;
+    padding: 1px;
+  }
+  body:has(#game.cockpit.liveHud.withDock)
+    #instrumentDock
+    .displayBar
+    button:last-child {
+    grid-area: 2 / 3 / 3 / 4;
+    font-size: 24px;
+  }
+  body:has(#game.cockpit.liveHud.withDock) #instrumentDock #deckRange {
+    grid-area: 2 / 2;
+    min-height: 44px;
+    min-width: 0;
+    padding: 0;
+    font-size: 13px;
+    white-space: normal;
+  }
+  body:has(#game.cockpit.liveHud.withDock) #instrumentDock .deckValues {
+    align-self: center;
+    grid-area: 3 / 2 / 4 / 5;
+    margin-right: 56px;
+    font-size: clamp(12.5px, 3.7vw, 17px);
+    line-height: 1.12;
+    text-wrap: balance;
+  }
+  body #game.cockpit.liveHud:not(.impact, .review) #hud .gauge {
+    padding: 4px 0;
+    font-size: clamp(11px, 3.25vw, 14px);
+    line-height: 1.1;
+  }
+  body #game.cockpit.liveHud:not(.impact, .review) #hud .gauge b {
+    font-size: clamp(19px, 5.15vw, 24px);
+  }
+  body #game.cockpit.liveHud:not(.impact, .review) #hud #airVs {
+    white-space: nowrap;
+    letter-spacing: -0.025em;
+  }
+  body #game.liveHud.cockpit:not(.review, .impact) #hud:has(#airKt) .air-band {
+    padding: 3px 2px;
+    min-height: 65px;
+    gap: 2px;
+  }
+  body
+    #game.liveHud.cockpit:not(.review, .impact)
+    #hud:has(#airKt)
+    :is(.air-track, .cue, #airPhase, #airWind) {
+    margin: 0;
+    padding: 0;
+    font-size: clamp(11.5px, 3.35vw, 14px);
+    line-height: 1.1;
+  }
+  body #game.liveHud.cockpit:not(.review, .impact) #hud:has(#airKt) #airPrompt {
+    font-size: clamp(12.5px, 3.55vw, 16px);
+    line-height: 1.12;
+  }
+  body #game.liveHud.cockpit:not(.review, .impact) #airRadio {
+    position: fixed;
+    top: auto;
+    bottom: var(--bottom);
+    width: auto;
+    left: calc(var(--left) + clamp(92px, 27vw, 110px) + 6px);
+    right: calc(var(--right) + 58px);
+    transform: none;
+    font-size: clamp(13px, 3.5vw, 15px);
+    padding: 3px;
+    line-height: 1.13;
+  }
+  body
+    #game.cockpit.liveHud:not(.review, .impact):not(:has(#brake:not([hidden])))
+    #airRadio:has(button:not([hidden]))
+    span {
+    display: block;
+  }
+  body #game.cockpit.liveHud:not(.review, .impact) #airRadio button {
+    margin-top: 2px;
+    width: 100%;
+    font-size: 14px;
+  }
+  body
+    #game.cockpit.liveHud:not(.review, .impact):has(#crew:not([hidden]))
+    #crew {
+    width: 46px;
+    max-width: 46px;
+    min-height: 46px;
+    height: 46px;
+    justify-content: center;
+    padding: 3px;
+    left: calc(var(--left) + clamp(104px, 29vw, 133px));
+    bottom: var(--bottom);
+    transform: none;
+  }
+  body #game.cockpit.liveHud:not(.review, .impact) #crew .portrait {
+    width: 34px;
+  }
+  body #game.cockpit.liveHud:not(.review, .impact) #crew > span:not(.portrait) {
+    display: none;
+  }
+  body
+    #game.cockpit.liveHud:not(.review, .impact):has(
+      #brake:not([hidden]),
+      #crew:not([hidden])
+    )
+    #airRadio {
+    bottom: calc(var(--bottom) + 51px);
+  }
+  body
+    #game.cockpit.liveHud:not(.review, .impact):has(#advanced:not([hidden]))
+    #airRadio {
+    bottom: calc(var(--bottom) + clamp(98px, 27vw + 4px, 114px));
+    left: var(--left);
+  }
+}
+
+/* Keep captions and readback between the two thumb pads in landscape.
+   Use the row above the rudder, crew or brake when those are present. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 550px) {
+  body #game.liveHud.cockpit:not(.impact, .review) #airRadio {
+    left: calc(var(--left) + 112px);
+    right: calc(var(--right) + 56px);
+    bottom: var(--bottom);
+    width: auto;
+    transform: none;
+    font-size: 13px;
+  }
+  body
+    #game.liveHud.cockpit:not(.impact, .review):has(
+      #crew:not([hidden]),
+      #advanced:not([hidden]),
+      #brake:not([hidden])
+    )
+    #airRadio {
+    bottom: calc(var(--bottom) + 56px);
+  }
+  body
+    #game.liveHud.cockpit:not(.impact, .review):not(
+      :has(#pauseMenu:not([hidden]))
+    )
+    #airRadio:not([hidden]):has(button:not([hidden])) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    column-gap: 5px;
+  }
+  body #game.liveHud.cockpit:not(.impact, .review) #airRadio button {
+    margin: 0;
+    padding: 4px;
+    font-size: 13px;
+  }
+}
+/* The landscape chart sits inboard of the right thumb. The pilot can
+   keep holding the throttle while a second touch opens or closes NAV. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1010px) and (max-height: 510px) {
+  body:has(#game.liveHud.cockpit.withDock) {
+    --throttle-rail: calc(56px + max(8px, env(safe-area-inset-right)));
+  }
+  body #game.liveHud.cockpit.withDock:not(.review, .impact) {
+    --bay: calc(clamp(154px, 49vh, 27vw) + var(--throttle-rail));
+  }
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock {
+    --bay: clamp(154px, 49vh, 27vw);
+    right: var(--throttle-rail);
+    padding-right: 5px;
+  }
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock button {
+    min-height: 44px;
+    font-size: 12px;
+    padding: 2px;
+  }
+  body #game.liveHud.cockpit.withDock:not(.review, .impact) #power {
+    position: fixed;
+  }
+  body #game.liveHud.cockpit.withDock:not(.review, .impact) #airRadio {
+    right: 6px;
+  }
+  body:has(#game.liveHud.cockpit.withDock)
+    #instrumentDock
+    .displayBar
+    button:last-child {
+    font-size: 20px;
+  }
+  body #game.liveHud.cockpit:not(.review, .impact) #engineLevel {
+    top: -46px;
+    right: 0;
+  }
+}
+
+/* Portrait tablets have room for a full chart and data table between
+   the windshield and a fixed row of controls. */
+@media (orientation: portrait) and (min-width: 560px) and (min-height: 800px) {
+  body:has(#game.liveHud.cockpit.withDock) {
+    --tablet-base: calc(max(18px, env(safe-area-inset-bottom)) + 232px);
+    --glass-height: calc(100dvh - var(--foot-bay) - var(--tablet-base));
+  }
+  body #game.liveHud.cockpit.withDock:not(.review, .impact) {
+    height: 100%;
+  }
+  body
+    #game.liveHud.cockpit.withDock:not(.review, .impact)
+    :is(#world, #viewport, #instruments) {
+    height: min(100%, calc(var(--glass-height) * 1.82)) !important;
+    clip-path: inset(0 0 max(0px, 100% - var(--glass-height)) 0);
+  }
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock {
+    bottom: var(--tablet-base);
+  }
+  body #game.liveHud.cockpit.withDock:not(.review, .impact) #power {
+    height: clamp(114px, 24vh, 174px);
+    width: 46px;
+  }
+  body #game.liveHud.cockpit:not(.review, .impact) #airRadio {
+    top: auto;
+    bottom: calc(var(--bottom) + 112px);
+    width: min(395px, 100% - 282px);
+  }
+}
+@media (orientation: landscape) and (min-height: 551px) and (max-width: 1180px) {
+  body #game.liveHud.cockpit.withDock:not(.review, .impact) #airRadio {
+    width: min(420px, 100% - 315px);
+  }
+  body
+    #game.liveHud.cockpit:not(.review, .impact):has(
+      #advanced:not([hidden]),
+      #brake:not([hidden])
+    )
+    #airRadio {
+    top: auto;
+    bottom: calc(var(--bottom) + 104px);
+    width: min(430px, 100% - 315px);
+  }
+}
+
+@media (orientation: landscape) and (pointer: coarse) and (min-height: 511px) and (min-width: 760px) and (max-width: 1180px) {
+  body:has(#game.liveHud.cockpit.withDock) {
+    --throttle-rail: calc(59px + max(13px, env(safe-area-inset-right)));
+  }
+  body #game.liveHud.cockpit.withDock:not(.review, .impact) {
+    width: calc(100% - var(--bay) - var(--throttle-rail));
+    overflow: visible;
+    z-index: 1;
+  }
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock {
+    right: var(--throttle-rail);
+  }
+  body #game.liveHud.cockpit.withDock:not(.review, .impact) #power {
+    position: fixed;
+  }
+}
+
+/* Keep the normal-seat displays visible beneath incoming transmissions.
+   In landscape the caption fits on the brow above the three screens. */
+@media (orientation: landscape) and (min-width: 560px) and (max-height: 480px) {
+  body
+    #game.liveHud.cockpit:not(.highSeat, .impact, .review)
+    #airRadio:not([hidden]) {
+    bottom: clamp(70px, 45vh - 64px, 30vh);
+  }
+  body
+    #game.liveHud.cockpit.withDock:not(.impact, .review)
+    ~ #instrumentDock
+    .deckValues {
+    font-size: clamp(13px, 1.8vw, 16px);
+    line-height: 1.16;
+  }
+}
+@media (orientation: portrait) and (max-width: 559px) and (min-height: 525px) {
+  body:has(#game.cockpit.liveHud.withDock)
+    #instrumentDock:has(#deckRange[aria-pressed])
+    .deckValues {
+    font-size: clamp(15px, 4.4vw, 20px);
+    line-height: 1.2;
+  }
+}
+/* A first-flight hint fits in the clear gap immediately after NAV.
+   Leave advanced instruments, raised views and the runway untouched. */
+#instrumentHint {
+  display: none;
+}
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 559px),
+  (pointer: coarse) and (orientation: landscape) and (min-width: 560px) and (max-height: 510px) {
+  body:not(.basic)
+    #game.liveHud.cockpit:not(.impact, .review, .withDock)
+    #avionics.localOnly
+    #instrumentHint {
+    display: block;
+    max-width: 103px;
+    padding: 4px;
+    align-self: center;
+    color: #caf7f3;
+    background: #081e2edb;
+    border-radius: 6px;
+    font:
+      600 13px/1.13 Barlow,
+      sans-serif;
+    text-align: center;
+    text-wrap: balance;
+    pointer-events: none;
+    animation: instrumentHintFade 8s linear forwards;
+  }
+}
+@keyframes instrumentHintFade {
+  0%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+
+/* Reserve the first 44 pixels of the free throttle rail for Close, so
+   each of the three tabs can use a full fingertip target at 568×320. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 1010px) and (max-height: 510px) {
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock {
+    overflow: visible;
+  }
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock .displayBar {
+    position: relative;
+  }
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock button {
+    min-width: 44px;
+    font-size: 14px;
+  }
+  body:has(#game.liveHud.cockpit.withDock)
+    #instrumentDock
+    .displayBar
+    button:last-child {
+    position: absolute;
+    top: 0;
+    right: -60px;
+    min-width: 44px;
+    width: 44px;
+    font-size: 24px;
+  }
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock #deckRange {
+    font-size: 13px;
+    white-space: normal;
+    max-width: 49px;
+  }
+  body
+    #game.liveHud.cockpit:not(.review, .impact)
+    #avionics
+    ~ #airRadio:not([hidden]) {
+    bottom: clamp(34%, 54% - 64px, 37%);
+  }
+  body
+    #game.liveHud.cockpit.highSeat:not(.review, .impact)
+    #avionics
+    ~ #airRadio:not([hidden]) {
+    bottom: 22%;
+  }
+}
+
+/* Leave the advanced NAV key free at the right edge of the windshield. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 705px) and (max-height: 510px) {
+  body
+    #game.liveHud.cockpit:not(.highSeat, .review, .impact):has(
+      #advanced:not([hidden])
+    )
+    #avionics
+    ~ #airRadio:not([hidden]) {
+    left: var(--left);
+    right: calc(var(--right) + 50px);
+    font-size: 12px;
+  }
+}
+
+/* Compact the metadata row to give the current instruction visual priority. */
+@media (max-width: 559px), (max-height: 510px) and (orientation: landscape) {
+  body #game.liveHud:not(.review,.impact) #hud.lesson17:has(#airKt) .air-band .air-track {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    column-gap: 8px;
+    line-height: 1.15;
+    font-size: clamp(11px, 3vw, 12px);
+    color: #c2d9e7;
+    white-space: nowrap;
+  }
+  body #game.liveHud:not(.review,.impact) #hud.lesson17:has(#airKt) .air-band #airWind {
+    font-size: inherit;
+    margin: 0;
+  }
+  body #game.liveHud:not(.review,.impact) #hud.lesson17:has(#airKt) .air-band .cue {
+    width: 100%;
+    min-width: 0;
+    padding: 0;
+    margin: 0;
+  }
+  body #game.liveHud:not(.review,.impact) #hud.lesson17:has(#airKt) .air-band #airPrompt {
+    font-size: clamp(14px,4.15vw,17px);
+    letter-spacing: -.012em;
+    line-height: 1.09;
+    padding: 2px 0 1px;
+    margin: 1px 0 0;
+    text-wrap: balance;
+    white-space: normal;
+    border-radius: 4px;
+    background: #54ead915;
+  }
+  body #game.liveHud:not(.review,.impact) #hud.lesson17:has(#airKt) .air-band #airPhase {
+    line-height: 1.14;
+    font-size: clamp(11.5px,3vw,13px);
+  }
+}
+.sortie.briefing #flareDrill {
+  display: grid;
+  gap: 5px;
+  padding: 10px 12px;
+  height: auto;
+  background: #0f2738;
+  border: 1px solid #416175;
+  color: var(--mint);
+}
+.sortie.briefing #flareDrill small {
+  font: 500 14px/1.25 Barlow, sans-serif;
+  color: #def1ff;
+  text-transform: none;
+  letter-spacing: normal;
+  text-wrap: balance;
+}
+
+#instrumentDock .deckValues .standbyStatus {
+  font-size: 0.94em;
+  color: #ffc784;
+  letter-spacing: .03em;
+}
+#instrumentDock .deckValues:has(.standbyStatus:not([hidden])) {
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.08;
+}
+@media (orientation:landscape) and (max-height:510px) {
+  #instrumentDock .deckValues:has(.standbyStatus:not([hidden])) {
+    font-size: 13px;
+    row-gap: 0;
+  }
+}
+
+/* Peripheral cues stay inside the flight viewport. HUD text identifies the
+   hazard for pilots who do not distinguish the two master-light colours. */
+#hazardEdges {
+  display: none;
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+}
+#game[data-master]:not(.review,.impact):not(:has(#pauseMenu:not([hidden]))) #hazardEdges {
+  display: block;
+  --alarm: 255 170 29;
+  --spread: clamp(24px, 8vmin, 96px);
+  box-shadow: inset 0 0 0 2px rgb(var(--alarm) / .94),
+    inset 0 0 calc(var(--spread) * .58) 2px rgb(var(--alarm) / .85),
+    inset 0 0 var(--spread) 1px rgb(var(--alarm) / .34);
+}
+body #game[data-master=warning]:not(.review,.impact):not(:has(#pauseMenu:not([hidden]))) #hazardEdges {
+  --alarm: 255 49 24;
+  animation: warning19 1s ease-in-out infinite alternate;
+}
+body #game[data-master=caution] #hud.warning .air-band {
+  border-color: #ffc24d;
+  background: #402500ed;
+}
+body #game[data-master=caution] #hud.warning #airPrompt { color:#ffe18d }
+#game.cockpit #hazardEdges { --glow: .6; opacity: var(--glow) }
+@keyframes warning19 { from { opacity: calc(var(--glow, 1) * .68) } to { opacity: var(--glow, 1) } }
+@media (prefers-reduced-motion:reduce) {
+  #game #hazardEdges { animation: none !important; }
+}
+
+/* During the short impact shot the flight controls are no longer live.
+   Also remove the fixed keyboard shortcut button in compact view. */
+body #game.liveHud.impact :is(#tools, #keyDeck, #avionics, #airRadio, #crew, #advanced, #brake, #stick, #power),
+body #game.liveHud.impact:has(#avionics) #tools {
+  display: none !important;
+  visibility: hidden;
+}
+
+/* On the smallest split-screen decks the runway can move behind the
+   right-hand altitude readout. Group both tapes above the left thumb. */
+@media (orientation: landscape) and (min-width: 560px) and (max-width: 705px) and (min-height: 320px) and (max-height: 410px) {
+  body #game.liveHud.cockpit.withDock:not(.review,.impact) #hud:has(#airPerf[hidden]) .altitude {
+    top: calc(var(--read-y) + 67px);
+    left: 0;
+    right: auto;
+    border-left: 3px solid var(--mint);
+    border-right: 1px solid #a7c7dc4d;
+  }
+  body #game.liveHud.cockpit.highSeat.withDock:not(.review,.impact):has(#advanced[hidden]) #avionics ~ #airRadio:not([hidden]):has(button[hidden]) {
+    bottom: 13%;
+  }
+}
+
+
+/* Speed and radar height double as large PFD targets, including from
+   the raised seat. Keep the rest of the windshield available for orbit. */
+body #game.liveHud:not(.review,.impact) #hud .gauge[role=button] {
+  background: linear-gradient(160deg,#122c3ff5,#041320f7);
+  color:#dcf3ff;
+  cursor:pointer;
+  pointer-events:auto;
+  touch-action:manipulation;
+  user-select:none;
+  font-variant-numeric:tabular-nums;
+}
+body #game.liveHud #hud .gauge[role=button]:is([aria-expanded=true],:focus-visible) {
+  outline:2px solid #8bfdec;
+  outline-offset:0;
+}
+@media (orientation:landscape) and (min-width:560px) and (max-height:510px) {
+  body #game.liveHud.cockpit.withDock #hud .gauge[role=button][aria-expanded=true]:not(:focus-visible) {
+    outline:0;
+  }
+}
+/* Leave the three physical gear lamps above the thrust readout and
+   keep a long drag surface even on short phones. */
+@media (orientation:portrait) and (max-width:559px) {
+  body #game.liveHud.cockpit:not(.withDock,.highSeat,.review,.impact) #power {
+    max-height:clamp(104px,calc(24vh - 51px - var(--bottom)),162px);
+    max-height:clamp(104px,calc(24dvh - 51px - var(--bottom)),162px);
+  }
+}
+body #game.cockpit.liveHud:not(.impact,.review) #hud .gauge[role=button] b {
+  font:700 clamp(24px,2.25vw,31px)/1 Arial,sans-serif;
+  letter-spacing:-.025em;
+  margin:2px 0;
+}
+body #game.cockpit.liveHud:not(.impact,.review) #hud .gauge[role=button] {
+  padding:4px 0;
+  font-size:14px;
+  line-height:1.12;
+}
+body #game.cockpit.liveHud:not(.impact,.review) #hud .gauge[role=button] span {
+  color:#ffffff;
+  font-variant-numeric:tabular-nums;
+}
+@media (max-width:919px), (max-height:510px) {
+  body #game.cockpit.liveHud:not(.impact,.review) #hud .gauge[role=button] {
+    font-size:clamp(12px,3.35vw,13px);
+    line-height:1.06;
+    padding:3px 0;
+  }
+  body #game.cockpit.liveHud:not(.impact,.review) #hud .gauge[role=button] b {
+    font-size:clamp(22px,5.9vw,24px);
+    letter-spacing:-.04em;
+    margin:1px 0;
+  }
+  body #game.cockpit.liveHud:not(.impact,.review) #hud .gauge[role=button] #airVs {
+    letter-spacing:-.03em;
+    white-space:nowrap;
+  }
+}
+/* Very high fields and steep descents need five digits plus a sign.
+   Preserve a single line in the smallest 60px-wide portrait readouts. */
+@media (max-width:374px) {
+  body #game.cockpit.liveHud:not(.impact,.review) #hud .gauge[role=button] b {
+    font-size:21px;
+  }
+}
+@media (orientation:landscape) and (min-width:560px) and (max-width:705px) and (max-height:410px) {
+  body #game.cockpit.liveHud.keyFlying.withDock:not(.impact,.review) #hud:has(#airPerf[hidden]) .altitude {
+    top:calc(var(--read-y) + 81px);
+  }
+}
+
+/* In landscape the chart uses part of the window. Centre the direction
+   strip on the windshield and keep it out of the right-hand height box.
+   A full route uses the extra left space for the autopilot keys. */
+@media (orientation:landscape) and (min-width:706px) and (max-width:1010px) {
+  body #game.liveHud.cockpit.withDock:not(.review,.impact,.routeView) #hud .air-band {
+    left:calc((100vw - var(--bay)) / 2);
+    max-width:calc(100vw - var(--bay) - 2 * var(--wing) - var(--left) - var(--right) - 16px);
+  }
+}
+@media (orientation:landscape) and (min-width:560px) and (max-width:1010px) {
+  body #game.liveHud.cockpit.withDock.routeView:not(.review,.impact) #hud .altitude,
+  body #game.liveHud.cockpit.withDock:not(.review,.impact) #hud:has(#airPerf:not([hidden])) .altitude {
+    top:max(75px, var(--read-y));
+  }
+}
+/* Let the throttle live beside the centre console instead of reserving a
+   separate strip of blank screen beyond the instruments on wide phones. */
+@media (orientation:landscape) and (min-width:740px) and (max-width:1010px) and (max-height:510px) {
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock,
+  body #game.liveHud.cockpit.withDock:not(.review,.impact) {
+    --bay:calc(192px + env(safe-area-inset-right));
+  }
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock {
+    right:0;
+    padding-right:calc(5px + env(safe-area-inset-right));
+  }
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock .displayBar {
+    gap:1px;
+  }
+  body:has(#game.liveHud.cockpit.withDock) #instrumentDock .displayBar button:last-child {
+    position:static;
+    flex:1;
+  }
+  body #game.liveHud.cockpit.withDock:not(.review,.impact) #power {
+    position:absolute;
+    right:8px;
+  }
+  body #game.liveHud.cockpit.withDock:not(.review,.impact) #airRadio:not([hidden]) {
+    right:68px;
+  }
+}

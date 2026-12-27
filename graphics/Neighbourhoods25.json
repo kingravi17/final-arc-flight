@@ -1,0 +1,94 @@
+{
+  "near25": "Number of buildings with a neighbour within 120 metres",
+  "twin25": "Count whose nearest such neighbour uses the same model index. Counts buildings, not pairs.",
+  "profiles": "Distinct model indices",
+  "newShapes": "Buildings using a V25 plan",
+  "before": {
+    "MLE": {
+      "near25": 377,
+      "twin25": 25,
+      "profiles": 20,
+      "newShapes": 0,
+      "total": 403
+    },
+    "BOM": {
+      "near25": 7329,
+      "twin25": 645,
+      "profiles": 40,
+      "newShapes": 0,
+      "total": 7686
+    },
+    "INN": {
+      "near25": 3201,
+      "twin25": 205,
+      "profiles": 17,
+      "newShapes": 0,
+      "total": 3289
+    },
+    "HND": {
+      "near25": 5009,
+      "twin25": 402,
+      "profiles": 40,
+      "newShapes": 0,
+      "total": 5220
+    },
+    "DXB": {
+      "near25": 9297,
+      "twin25": 800,
+      "profiles": 36,
+      "newShapes": 0,
+      "total": 9646
+    },
+    "DEL": {
+      "near25": 6107,
+      "twin25": 504,
+      "profiles": 39,
+      "newShapes": 0,
+      "total": 6453
+    }
+  },
+  "after": {
+    "MLE": {
+      "near25": 377,
+      "twin25": 0,
+      "profiles": 49,
+      "newShapes": 160,
+      "total": 403
+    },
+    "BOM": {
+      "near25": 7329,
+      "twin25": 46,
+      "profiles": 85,
+      "newShapes": 4074,
+      "total": 7686
+    },
+    "INN": {
+      "near25": 3201,
+      "twin25": 5,
+      "profiles": 49,
+      "newShapes": 1577,
+      "total": 3289
+    },
+    "HND": {
+      "near25": 5009,
+      "twin25": 46,
+      "profiles": 84,
+      "newShapes": 2405,
+      "total": 5220
+    },
+    "DXB": {
+      "near25": 9297,
+      "twin25": 98,
+      "profiles": 82,
+      "newShapes": 4409,
+      "total": 9646
+    },
+    "DEL": {
+      "near25": 6107,
+      "twin25": 17,
+      "profiles": 87,
+      "newShapes": 3394,
+      "total": 6453
+    }
+  }
+}

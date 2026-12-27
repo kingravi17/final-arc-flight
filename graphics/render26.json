@@ -1,0 +1,71 @@
+{
+  "version": 26,
+  "hardware": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "torch": "2.11.0+cu130",
+  "files": {
+    "ground26.webp": {
+      "sha256": "4db87c23c3d9df58d80da7fceac9aca63597aaf394eae151a0bb77e0f7de6ccc",
+      "bytes": 935424,
+      "gpu": 0,
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "average": [
+        115,
+        114,
+        78
+      ]
+    },
+    "ground26-1.webp": {
+      "sha256": "e98a913042b298b9cd612e0368ed8bd086718895b774d6ddda2eaf7e8e14dd0d",
+      "bytes": 211522,
+      "gpu": 0,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "average": [
+        115,
+        114,
+        78
+      ]
+    },
+    "walls26.webp": {
+      "sha256": "3de59df94dbfae9218b24c07df4b8d02f2691fc291e4ed9120850c479059b44a",
+      "bytes": 856068,
+      "gpu": 1,
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "average": [
+        103,
+        110,
+        109
+      ]
+    },
+    "walls26-1.webp": {
+      "sha256": "8b5289979e066c605b765521f1847e3850ad4cd8d65cf8355302725f3b06d258",
+      "bytes": 291602,
+      "gpu": 1,
+      "dimensions": [
+        1024,
+        1024
+      ],
+      "average": [
+        103,
+        110,
+        109
+      ]
+    }
+  },
+  "peak_mib": [
+    1232,
+    791
+  ],
+  "elapsed_s": 9.6
+}

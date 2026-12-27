@@ -1,0 +1,33 @@
+{
+  "version": 18,
+  "hardware": [
+    "Tesla T4",
+    "Tesla T4"
+  ],
+  "torch": "2.11.0+cu130",
+  "files": {
+    "fronts18.webp": {
+      "gpu": 0,
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "bytes": 755118,
+      "sha256": "42b11242a44188af9adee5f2e34144384030af789f9e2dfb8aed203faf18f827"
+    },
+    "infield18.webp": {
+      "gpu": 1,
+      "dimensions": [
+        2048,
+        2048
+      ],
+      "bytes": 1152134,
+      "sha256": "fb451827c8558b520a895d38e6fbb13008f0c39d98e72bf181ac303be9d06f18"
+    }
+  },
+  "peak_mib": [
+    588,
+    564
+  ],
+  "elapsed_s": 5.18
+}
