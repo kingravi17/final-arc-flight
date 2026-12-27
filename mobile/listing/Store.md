@@ -1,4 +1,4 @@
-# Final Arc · V29.0.1 · Store submission
+# Final Arc · V30.1.0 · Store submission
 
 The [English listing fields](en-US.json) are the source for both consoles. The package includes the full descriptions, keyword list, review notes, sample release notes and separate copyable text files. No account was used to reserve a name, publish an app or make a declaration.
 
@@ -11,7 +11,7 @@ The [English listing fields](en-US.json) are the source for both consoles. The p
 | Platforms | iPhone, iPad, Android phones and tablets |
 | Category | Games → Simulation |
 | Bundle ID and Android application ID | `games.finalarc.flight` pending availability and publisher confirmation |
-| Release | 29.0.1 · 290001 |
+| Release | 30.1.0 · 300100 |
 | Play short description | Fly a daily landing, catch a carrier wire and replay your final approach. |
 | Apple subtitle | Daily landings and carrier ops |
 | Privacy policy | [Privacy and flight data](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/privacy.html) |

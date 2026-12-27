@@ -153,6 +153,7 @@ export function fly(c, exit, finish, journal, held = {}) {
   // until it reaches the physics integrator. Ordinary brakes stay continuous.
   let pendingDrop = false
   const brake = $('#brake'), brakeHint = brake.querySelector('small')
+  $('#power').classList.toggle('powerLoss', !!c.sortie?.powerOut)
   const drop = !!c.sortie?.drop
   brake.querySelector('b').textContent = drop ? 'DROP' : 'BRAKE'
   brakeHint.hidden = drop
@@ -274,7 +275,7 @@ export function fly(c, exit, finish, journal, held = {}) {
   }
   function engage(on) {
     f.ap = !!on && !f.handFinal
-    if (f.ap) f.selectedGear = f.selectedFlaps = undefined
+    if (f.ap) f.selectedGear = f.selectedFlaps = f.configUntil = undefined
     on = f.ap
     $('#ap').textContent = f.handFinal ? 'HAND' : on ? 'AP ON' : 'AP OFF'
     $('#ap').classList.toggle('lit', on)
@@ -294,6 +295,94 @@ export function fly(c, exit, finish, journal, held = {}) {
   const releaseDrags = []
   const on = (target, name, fn) =>
     target.addEventListener(name, fn, { signal: controller.signal })
+  // Browsers generally synthesize a click only for the first finger.
+  // A pilot must be able to operate the levers with a second thumb
+  // while keeping continuous control of the yoke. Use a completed tap,
+  // never a touch-down, and discard any follow-up compatibility click.
+  const taps = new Map()
+  const touchButtons = '#gear,#flaps,#hook23,#camera,#audio,#pause,#ap,#navMap,#rate,#system,#rev'
+  const synthetic = new WeakMap()
+  // A long press exposes all three detents away from the thumb. Keep
+  // pointer capture on FLAPS, even with a second contact on the stick.
+  let flapPointer, detents, detentTimer
+  function closeDetents() {
+    clearTimeout(detentTimer)
+    detents?.remove()
+    detents = flapPointer = undefined
+  }
+  function showDetents() {
+    if (!active || paused || f.done || flaps.disabled || flaps.hidden) return
+    const rect = flaps.getBoundingClientRect()
+    detents = document.createElement('div')
+    detents.id = 'flapDetents'
+    detents.setAttribute('aria-hidden', 'true')
+    detents.style.left = clamp(rect.left + rect.width/2 - 90, 6, innerWidth - 186) + 'px'
+    detents.style.top = (rect.top >= 85 ? rect.top - 70 : rect.bottom + 10) + 'px'
+    for (const value of [0, .5, 1]) {
+      const tile = document.createElement('span')
+      tile.textContent = value * 100 + '%'
+      tile.classList.toggle('selected', u.flaps === value)
+      detents.append(tile)
+    }
+    game.append(detents)
+  }
+  function detentAt(e) {
+    const box = detents.getBoundingClientRect()
+    const i = Math.floor(3 * (e.clientX - box.left) / box.width)
+    return i >= 0 && i < 3 && e.clientY >= box.top && e.clientY <= box.bottom ? i : -1
+  }
+  on(game, 'pointermove', e => {
+    if (e.pointerId !== flapPointer || !detents) return
+    const index = detentAt(e)
+    Array.from(detents.children).forEach((el, i) => el.classList.toggle('aimed', i === index))
+  })
+  on(window, 'resize', () => {
+    taps.delete(flapPointer)
+    closeDetents()
+  })
+  on(game, 'pointerdown', e => {
+    const button = e.target.closest(touchButtons)
+    if (!button || button.disabled || paused || e.button !== 0) return
+    if ([...taps.values()].includes(button)) return
+    synthetic.delete(button)
+    if (button === flaps) {
+      flapPointer = e.pointerId
+      detentTimer = setTimeout(showDetents, 320)
+    } else if (e.pointerType !== 'touch') return
+    taps.set(e.pointerId, button)
+    button.setPointerCapture(e.pointerId)
+  })
+  for (const name of ['pointercancel','lostpointercapture']) {
+    on(game, name, e => {
+      taps.delete(e.pointerId)
+      if (flapPointer === e.pointerId) closeDetents()
+    })
+  }
+  on(game, 'pointerup', e => {
+    const button = taps.get(e.pointerId)
+    if (!button) return
+    taps.delete(e.pointerId)
+    synthetic.set(button, performance.now() + 650)
+    if (button === flaps) {
+      const index = detents && detentAt(e)
+      closeDetents()
+      if (index != null) {
+        if (index >= 0 && active && !button.disabled) selectFlaps(index / 2)
+        return
+      }
+    }
+    if (paused || !active || button.disabled) return
+    const rect = button.getBoundingClientRect()
+    if (rect.width && e.clientX >= rect.left && e.clientX <= rect.right &&
+        e.clientY >= rect.top && e.clientY <= rect.bottom) button.click()
+  })
+  game.addEventListener('click', e => {
+    const button = e.target.closest(touchButtons)
+    if (button && e.isTrusted && e.detail && performance.now() < synthetic.get(button)) {
+      e.preventDefault()
+      e.stopImmediatePropagation()
+    }
+  }, {capture:true, signal:controller.signal})
   if (c.carrier) on(hook,'click',()=>{
     if (paused || f.done || f.ground || f.contact || f.bolter) return
     f.hook = !f.hook
@@ -344,15 +433,20 @@ export function fly(c, exit, finish, journal, held = {}) {
     const down = f.gear >= 1 - 1e-8
     const moving = Math.abs(f.gear - u.gear) > 1e-8
     const flapTravel = Math.abs(f.flaps - u.flaps) > 1e-8
-    const gearState = moving ? (u.gear ? '↓' : '↑') + round(f.gear * 100) + '%' : down ? 'DOWN' : 'UP'
-    const flapState = (flapTravel ? (u.flaps > f.flaps ? '↓' : '↑') : '') + round(f.flaps * 100) + '%'
+    const travel = clamp(round(f.gear * 100), 1, 99)
+    const gearState = moving ? (u.gear ? '↓' : '↑') + travel + '%' : down ? 'DOWN' : 'UP'
+    // The lever reads the selected detent. The bar tracks physical travel.
+    const flapState = (flapTravel ? (u.flaps > f.flaps ? '↓' : '↑') : '') + round(u.flaps * 100) + '%'
     for (const [key, text, target, actual] of [
       [gear, gearState, u.gear ? 'down' : 'up', f.gear],
       [flaps, flapState, round(u.flaps * 100)+'%', f.flaps]
     ]) {
       const label = key === gear ? 'Landing gear' : 'Flaps'
-      const name = label + ' ' + text + ', selected ' + target
+      const overridden = trip && (key === gear ? f.selectedGear : f.selectedFlaps) != null
+      const name = label + ' ' + round(actual * 100) + '%, selected ' + target +
+        (overridden ? ', manual' : '') + (key === gear ? ', ' + text : '')
       if (key.getAttribute('aria-label') === name) continue
+      key.firstElementChild.textContent = (key === gear ? 'GEAR' : 'FLAPS') + (overridden ? ' M' : '')
       key.lastElementChild.textContent = text
       key.setAttribute('aria-label', name)
       key.style.setProperty('--throw',round(100 * actual)+'%')
@@ -364,6 +458,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     flaps.classList.toggle('inTransit', flapTravel)
   }
   function manualConfig() {
+    f.configUntil = f.t + 3.5
     if (trip && rate > 1) {
       rate = 1
       debt = 0
@@ -374,11 +469,16 @@ export function fly(c, exit, finish, journal, held = {}) {
   gear.onclick = () => {
     if (paused || f.done || f.ground || f.rolling || f.contact) return
     f.selectedGear = u.gear = 1 - u.gear
+    f.configNote = u.gear ? 'GEAR DOWN' : 'GEAR UP'
     manualConfig()
   }
-  flaps.onclick = () => {
+  flaps.title = 'Tap to cycle or hold and slide to select flaps'
+  flaps.setAttribute('aria-keyshortcuts', 'F 1 2 3')
+  flaps.onclick = () => selectFlaps(u.flaps >= 1 ? 0 : u.flaps + .5)
+  function selectFlaps(value) {
     if (paused || f.done || f.ground || f.contact) return
-    f.selectedFlaps = u.flaps = u.flaps >= 1 ? 0 : u.flaps + 0.5
+    f.selectedFlaps = u.flaps = value
+    f.configNote = 'FLAPS ' + round(u.flaps*100) + '%'
     manualConfig()
   }
   paintConfiguration()
@@ -430,6 +530,7 @@ export function fly(c, exit, finish, journal, held = {}) {
       'liveHud',
     )
     game.hidden = true
+    closeDetents()
     controller.abort()
     cancelAnimationFrame(frameId)
     silence()
@@ -441,6 +542,8 @@ export function fly(c, exit, finish, journal, held = {}) {
     fly(c, exit, finish, journal)
   }
   function pause() {
+    closeDetents()
+    taps.clear()
     paused = !paused
     $('#pauseMenu').hidden = !paused
     keys = {}
@@ -456,12 +559,31 @@ export function fly(c, exit, finish, journal, held = {}) {
       recording?.pause()
       if (c.carrier) {
         $('#pauseCoach').innerHTML = '<div class="pauseMeta">' + (c.deckDrill?.qualification?deckMissions28[c.deckDrill.stage].title:c.mission.name) + ' · KESTREL F7 · ' + round(f.v) + ' KT</div><h3>' +
-          (deckLesson(f,c)?.action || carrierCue(f)) + '</h3><p>' + (c.deckDrill?.qualification?deckMissions28[c.deckDrill.stage].goal:'Hold 145 kt to the wires. Keep the hook down and fly onto the deck without a flare. Missed the wires? Set full power and pull up.') + '</p><small>HOOK or J toggles the tailhook · C changes camera</small>' +
-            (advancedDeck ? '<p>Hold Q / E or a RUD button for small heading corrections. Hold Space or AIR BRK to slow down. Watch for gusts and deck movement.</p>' : '') +
+          (deckLesson(f,c)?.action || carrierCue(f)) + '</h3><p>' + (c.deckDrill?.qualification?deckMissions28[c.deckDrill.stage].goal:'Hold 145 kt to the wires. Keep the hook down and fly onto the deck without a flare. Missed the wires? Set full power and pull up.') + '</p><small>' + (keyTips ? 'HOOK or J toggles the tailhook · C changes camera' : 'Tap HOOK to move the tailhook. Tap the camera name to change view.') + '</small>' +
+            (advancedDeck ? (keyTips ? '<p>Hold Q / E or a RUD button for small heading corrections. Hold Space or AIR BRK to slow down. Watch for gusts and deck movement.</p>' : '<p>Hold a RUD button for small corrections and AIR BRK to slow down. Watch for gusts and deck movement.</p>') : '') +
             '<details class="gauges25"><summary>Read the gauges</summary><p>KT is speed through the air. Closing is speed toward the ship. FT DECK is height above the deck. A negative fpm means you are descending in feet per minute.</p><p>Bank tilts the wings. Pull down to lift the nose. Keep descending as you cross the rear edge of the deck.</p></details>'
-      } else if (c.sortie) $('#pauseCoach').innerHTML = c.sortie.pause(c,f)
+      } else if (c.sortie) $('#pauseCoach').innerHTML = c.sortie.pause(c,f,keyTips)
       else pauseFlight(c, f, keyTips)
-      comms?.pause($('#pauseCoach'))
+      const coach = $('#pauseCoach')
+      const alert = $('#hud').classList.contains('warning') && $('#airPrompt')?.textContent
+      if (alert) {
+        const headline = coach.querySelector('h3') || document.createElement('h3')
+        if (!headline.parentElement) coach.prepend(headline)
+        headline.textContent = alert
+        headline.classList.add('priority31')
+        const advice = /PULL UP|OBSTACLE|TERRAIN/.test(alert) ? 'Level the wings, add power and pull up smoothly. Clear the hazard before returning to the mission.'
+          : /GEAR/.test(alert) && c.sortie?.id === 'wave' ? (u.gear ? 'Wait for green DOWN. Fly through the ring and climb away.' : 'Tap GEAR to lower the wheels. Keep flying through the ring.')
+          : /GEAR/.test(alert) ? (u.gear ? 'Wait for green DOWN. Go around if the wheels cannot lock before touchdown.' : 'Tap GEAR to lower the wheels. Confirm green DOWN before touchdown.')
+          : /STALL/.test(alert) ? 'Ease the pull, lower the nose, level the wings and add power.'
+          : /SINK/.test(alert) ? 'Add thrust and ease the descent without a sharp pull.'
+          : ''
+        if (advice) {
+          const hint = document.createElement('p')
+          hint.textContent = advice
+          headline.after(hint)
+        }
+      }
+      comms?.pause(coach)
       reportFrames()
       sampler.reset()
       silence()
@@ -504,6 +626,7 @@ export function fly(c, exit, finish, journal, held = {}) {
   // Give a quick W/S tap one visible percentage point, even if keydown and
   // keyup land between physics steps. A sustained press still moves at 30%/s.
   function powerInput(code) {
+    if (c.sortie?.powerOut) return
     if (f.ap) {
       engage(false)
       debt = 0
@@ -543,6 +666,7 @@ export function fly(c, exit, finish, journal, held = {}) {
       if (c.real && e.code === 'KeyV') rev.click()
       if (e.code === 'KeyG') $('#gear').click()
       if (e.code === 'KeyF') $('#flaps').click()
+      if (/^Digit[123]$/.test(e.code)) selectFlaps((Number(e.code.at(-1)) - 1) / 2)
     }
     if (e.code === 'KeyR' && !e.repeat) return reset()
     if (e.code === 'KeyC' && !e.repeat) cycle()
@@ -603,6 +727,7 @@ export function fly(c, exit, finish, journal, held = {}) {
   drag(
     $('#power'),
     (e) => {
+      if (c.sortie?.powerOut) return
       const rail = $('#power'), b = rail.getBoundingClientRect()
       if (f.ap) engage(false)
       // Invert the drawn lever travel (6–94% of the inner track), including
@@ -778,6 +903,7 @@ export function fly(c, exit, finish, journal, held = {}) {
         (c.report || 'Manual weather') +
         (trip.partial ? ' · Partial map' : '') +
         (nowRate !== rate ? ' · 10× until cruise' : '')
+      if (f.configUntil > f.t) status.textContent = 'MANUAL · ' + f.configNote + ' · 1×'
       status.title = coord
       if (f.ap && f.rolling) cue = 'TAKEOFF POWER'
       if (!f.rolling && !f.ground)
@@ -892,7 +1018,7 @@ export function fly(c, exit, finish, journal, held = {}) {
       const reaction = Math.max(1, f.v * 0.514444 * 0.31)
       // The decision is latched, so pressure changes cannot flip a "hold"
       // instruction back to "release" once the braking point is reached.
-      if (distance - braking <= reaction) f.brakeCue = true
+      if (c.sortie?.powerOut || distance - braking <= reaction) f.brakeCue = true
       if (f.brakeCue)
         cue = input.brake
           ? keys.Space
@@ -1009,6 +1135,9 @@ export function fly(c, exit, finish, journal, held = {}) {
     set('airAgl', String(height))
     set('airVs', round(f.vs * 196.85) + ' fpm')
     if (c.sortie) c.sortie.hud(c,f,set,alert,keyTips)
+    else if (!c.real && !c.manual && !trip && !f.ground && !f.rolling && !alert &&
+             !f.stickX && !f.ap && Math.abs(f.roll) >= 3 && !c.flareDrill && !climb)
+      set('airWind', f.retainCourse === 1 ? 'AUTO LEVEL' : 'ALIGN ASSIST')
     if (c.real) {
       set('airPerf', extra)
       $('#airPerf').classList.toggle(
@@ -1037,8 +1166,11 @@ export function fly(c, exit, finish, journal, held = {}) {
     const due = f.brakeCue || f.abortNow ||
       (c.real && f.ground && f.lever <= 3 && f.armed && (f.revOn || f.v <= 52))
     brake.classList.toggle('now', !!due && !drop && !f.ap && !pressed)
+    const standby = f.rolling && !due && !f.parking && !pressed && !f.ap
+    brake.classList.toggle('standby', !!standby)
     if (drop) return
     const hint = f.ap ? 'AUTO' : f.parking ? 'PARKED'
+      : standby ? 'HOLD TO STOP'
       : wait ? (pressed ? 'RELEASE' : 'WAIT')
       : pressed ? 'HELD' : 'HOLD'
     if (brakeHint.textContent !== hint) brakeHint.textContent = hint
@@ -1056,8 +1188,8 @@ export function fly(c, exit, finish, journal, held = {}) {
     const idle = f.ground && !c.real && (!c.carrier || f.wire)
     const engine = $('#engineLevel')
     $('#power b').textContent = lever + '%'
-    engine.classList.toggle('synced', !idle && actual === lever)
-    engine.textContent = idle ? 'AUTO IDLE' : 'ENG ' + actual + '%'
+    engine.classList.toggle('synced', !c.sortie?.powerOut && !idle && actual === lever)
+    engine.textContent = c.sortie?.powerOut ? 'ENG OFF' : idle ? 'AUTO IDLE' : 'ENG ' + actual + '%'
     engine.style.setProperty('--engine', actual + '%')
   }
   function frame(t) {

@@ -1,4 +1,4 @@
-# Final Arc mobile game · V29.0.1
+# Final Arc mobile game · V30.1.0
 
 [Store listing and review notes](listing/Store.md) · [Privacy](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/privacy.html) · [Support](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/support.html) · [Online game](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/)
 
@@ -7,6 +7,10 @@
 The included source builds two native app targets with local, installation-time game assets. Android uses the system WebView. Apple uses WKWebView and a local URL scheme. Cloud rankings, opt-in flight sync and live weather require connectivity. The game, all bundled airports, conditions, local records and replay work from the app package. The host handles sharing a score card or text, exporting logs, haptic feedback and app backgrounding. A native build never downloads a replacement game from the Worker. Web updates require a new store build to reach installed apps.
 
 The source contains **no production signing key, Apple team or Google Play enrollment**. The bundled privacy and support pages include an email contact. Verify that the inbox works before publishing. `games.finalarc.flight` is proposed. Confirm availability with the publishing accounts before committing to an ID. Android and Apple IDs do not require the same value. Keep them stable after release. Each app has independent data storage and will create its own pilot ID. Shared standings use the existing Worker.
+
+## V30.1 touch controls
+
+Hold the stick with one thumb and operate GEAR, FLAPS or the throttle with the other. A red GEAR warning means the wheels are not locked. Check for green DOWN before touchdown. Tap FLAPS to cycle, or hold it and slide to a percentage. The bar shows actual travel. A manual configuration override in full flight is marked M until AP is re-engaged. Wheel brakes need continuous pressure. Wait for BRAKE NOW, then hold the pad. In Silent final, hold as soon as you land.
 
 ## V28 controls and carrier flights
 

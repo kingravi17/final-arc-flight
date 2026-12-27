@@ -4,7 +4,7 @@ The source includes a Swift app, an Xcode project, a WebKit simulator probe and 
 
 ## What passed on Windows
 
-- V29.0.1, build 290001. The app uses the proposed ID `games.finalarc.flight`. Both Xcode configurations carry the same versions. The project, Swift syntax, privacy manifest, icon, URL registration and local asset payload passed source checks.
+- V30.1.0, build 300100. The app uses the proposed ID `games.finalarc.flight`. Both Xcode configurations carry the same versions. The project, Swift syntax, privacy manifest, icon, URL registration and local asset payload passed source checks.
 - The [browser probe](apple-probe.mjs) runs the actual JavaScript embedded in the [Swift source](ios/FinalArc/Game.swift) with a mock WK message handler in Playwright WebKit. Ten fresh and ten warm route checks passed. The storage marker survived navigation. A storm flight started, paused, resumed, paused again and returned home. No external requests escaped the offline fixture.
 - The browser fixture uses a simulated HTTPS origin. Windows cannot verify Apple compilation, the custom scheme, native link dispatch, provisioning, a physical device, signed upgrades, or App Store acceptance. Those checks remain open.
 

@@ -136,7 +136,7 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V30.0.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V30.1.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   $('#trainingButton').onclick = training
   const seatChoice = main.querySelector('select#seat,select#command')
   if (seatChoice) {
@@ -378,7 +378,7 @@ function help() {
  <h3>Carrier qualifications</h3><p>Train in daylight, crosswind or a night storm. In Hook check, lower the hook before the gate and catch a wire. In Foul deck, add power and go around when the deck closes. In Bolter recovery, climb away after missing the wires. These are local training flights with separate personal bests.</p>
  <h3>Adjust the stick</h3><p>Open Controls to move or resize the joystick and tune how much it responds to small movements. You can change your layout while paused.</p>
  <h3>Takeoff</h3><p>Hold W or slide the throttle to full power. At ROTATE, hold ↓ or pull the stick down. Release gently after liftoff. Use S to reduce power. In Realistic mode, set half flaps (F) first, then full power. At 85% engine power release PARK (B). Hold the nose down until the rotation speed shown. Aim for 12° and raise the gear with G once climbing.</p><h3>1 &nbsp; Line up</h3><p>Drag the left stick sideways or tap ← → or A/D. Steer toward the centreline in short pulses. Release early as the turn takes time to settle. Follow the mint diamond until it centres. The amber tick predicts your position four seconds ahead. In manual practice you must counter-steer to align and correct the full crosswind. Wind arrows show drift. Daily mode helps point into wind and straightens in the flare. Advanced practice adds separate rudder control.</p>
- <h3>Gear and flaps</h3><p>Most approaches start with the wheels down and full flaps. Tap GEAR or press G to raise or lower the wheels. Wait for green DOWN before touchdown. Travel takes five seconds on transports and three on the fighter. The wheels lock on the ground. Tap FLAPS or press F to cycle through 0%, 50% and 100%. More flap adds lift and drag. Use 50% for departure and 100% for landing. During a full flight, changing either lever returns time to 1× and overrides that automatic setting until you re-engage AP.</p>
+ <h3>Gear and flaps</h3><p>Most approaches start with the wheels down and full flaps. Tap GEAR or press G to raise or lower the wheels. Wait for green DOWN before touchdown. Travel takes five seconds on transports and three on the fighter. The wheels lock on the ground. Tap FLAPS or press F to cycle through 0%, 50% and 100%. For a direct setting, hold FLAPS, slide to a percentage and release. Keys 1, 2 and 3 also select these settings. More flap adds lift and drag. Use 50% for departure and 100% for landing. During a full flight, changing either lever returns time to 1× and overrides that automatic setting until you re-engage AP.</p>
  <h3>2 &nbsp; Follow the lights</h3><p>Two white and two red means on slope. More white means high, push up (↑). More red means low, pull down (↓). Use small taps. Keep 135–145 kt with the right slider or W/S. Watch for a stall near 114 kt, sooner with less flap or high angle of attack. Gusts change airspeed, ground speed and drift independently.</p>
  <h3>3 &nbsp; Flare and stop</h3><p>At 25 ft, pull back gently for a second. Aim for the wide blocks 300 m in. Over 750 ft/min can bounce, over 1,050 crashes. In assisted flight spoilers deploy automatically. Coast until BRAKE NOW, then hold Brake or Space for wheel brakes and reverse. If the release cue appears, let go until BRAKE NOW returns. Stop on magenta.</p><p>In Realistic mode arm SPLR (B) on approach, idle the throttle at 30 ft and flare. On the runway hold Brake or Space and select reverse (V) above 52 kt.</p>
  <h3>Sustained turns and stalls</h3><p>In this simulator, tap left or right for fine alignment. A sustained input keeps turning. Release to level on the new heading. Gate and drop missions provide more alignment help on release. In Realistic mode centre the stick to hold bank and counter-steer to level. In a developed stall, push up on the stick (↑) to lower the nose, reduce bank and add thrust. Give the jet time to regain speed before easing out of the descent. At low altitude there may be too little room to recover.</p>
@@ -492,7 +492,7 @@ function practice(departure = false) {
         ? 'Set 100% thrust. Stay centred, then pull back at ROTATE and release after liftoff. Climb to 500 ft. Assisted mode retracts the gear.'
         : 'Join the 3° glide path at 140 kt, flare at 25 ft and brake for the magenta line.'
     $('#advancedHint').textContent = trip
-      ? 'AP or P toggles automatic flight. Move the stick to take over. Tap NAV for the route. Tap 1× for 4× or 10×. With AP on, 60×, 300× and 1200× run during cruise. Airport operations stay at 10× or below. The rightmost panel knob switches AP. SET KT cycles the cruise target. Gear and flaps are automatic until you override GEAR (G) or FLAPS (F). Set full power and pull at 136 kt, then follow the altitude and speed cues.'
+      ? 'AP or P toggles automatic flight. Move the stick to take over. Tap NAV for the route. Tap 1× for 4× or 10×. With AP on, 60×, 300× and 1200× run during cruise. Airport operations stay at 10× or below. The rightmost panel knob switches AP. SET KT cycles the cruise target. Gear and flaps are automatic until you override GEAR (G) or FLAPS (F). An M marks your selection. Set full power and pull at 136 kt, then follow the altitude and speed cues.'
       : take
         ? 'Start with half flaps. In Advanced, raise the gear with G after liftoff. Use Q/E for rudder or the cockpit controls.'
         : 'Advanced mode holds your turn heading. Use Q/E for rudder, G for gear and F for flaps. Extend the gear and select full flaps before landing.'
@@ -504,11 +504,23 @@ function practice(departure = false) {
       compute()
       $('#brief').textContent = take
         ? matchMedia('(pointer:coarse)').matches
-          ? 'Tap FLP once for 50%. Slide the throttle to full. At 85% engine power release PARK. At VR pull the stick down and ease toward 12°. Tap GEAR as you climb.'
+          ? 'Tap FLAPS once for 50%. Slide the throttle to full. At 85% engine power release PARK. At VR pull the stick down and ease toward 12°. Tap GEAR as you climb.'
           : 'Set 50% flaps (F). Hold W for full thrust. At 85% engine power release PARK (B). At VR hold ↓ to lift off. Ease toward 12° and raise gear (G) in the climb.'
         : 'Start trimmed on final at VREF. Arm SPLR (B), ease thrust to idle at 30 ft and flare with a short pull. After touchdown select reverse (V) and hold Brake or Space.'
       $('#advancedHint').textContent =
         'In the air the stick changes pitch and bank rates. Centre it to hold attitude. Counter-steer to level the wings. Use Q/E for rudder. Watch angle of attack (α) and load in g. Fictional aircraft for play only.'
+    }
+    if (matchMedia('(pointer:coarse)').matches) {
+      const directions = $('#advancedHint')
+      directions.textContent = trip
+        ? 'Tap AP for automatic flight, NAV for the map or 1× to speed up. Drag the stick to take over. Tap GEAR or FLAPS to take manual control of that lever. M means manual. Re-engage AP to restore both. For manual departure use full thrust and pull at 136 kt.'
+        : sim()
+          ? 'The stick controls how fast the nose and wings move. Centre to hold your attitude. Bank the other way to level. Use the RUD buttons to align. Watch angle of attack and g load.'
+          : take
+            ? 'Set FLAPS to 50%. In Advanced, tap GEAR to retract the wheels once climbing. Hold a RUD button to steer.'
+            : 'Drag left or right to bank. Start with a short nudge. Tap GEAR for green DOWN. Hold FLAPS and slide to 100%. In Advanced, use the RUD buttons to straighten before landing.'
+      if (sim() && !take && !trip)
+        $('#brief').textContent = 'Tap SPLR to arm the spoilers. At 30 ft slide thrust to idle and pull down briefly to flare. After touchdown tap REV and hold BRAKE until stopped.'
     }
     $('#manual').options[2].disabled = take
     if (take && $('#manual').selectedIndex === 2) $('#manual').selectedIndex = 1
@@ -1091,7 +1103,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v30.0.0'))
+        .then(() => caches.open('final-arc-v30.1.0'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [
