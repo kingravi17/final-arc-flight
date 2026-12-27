@@ -472,7 +472,8 @@ export function fly(c, exit, finish, journal, held = {}) {
       const label = key === gear ? 'Landing gear' : 'Flaps'
       const overridden = trip && (key === gear ? f.selectedGear : f.selectedFlaps) != null
       const name = label + ' ' + round(actual * 100) + '%, selected ' + target +
-        (overridden ? ', manual' : '') + (key === gear ? ', ' + text : '')
+        (overridden ? ', manual' : '') + (key === gear ? ', ' + text :
+          flapTravel ? (u.flaps > f.flaps ? ', extending' : ', retracting') : ', set')
       if (key.getAttribute('aria-label') === name) continue
       key.firstElementChild.textContent = (key === gear ? 'GEAR' : 'FLAPS') + (overridden ? ' M' : '')
       key.lastElementChild.textContent = text

@@ -143,6 +143,12 @@ body #game.liveHud:not(.review,.impact) #brake.standby:not(:active) {
 }
 #game.liveHud #brake.standby small {font:700 11px/1 Condensed,sans-serif;letter-spacing:0}
 @media (orientation:portrait) and (max-width:480px) {
+  /* The fallback cockpit uses a centred attitude indicator on either
+     hand. Only the 3D cockpit needs a raised left-side instrument shelf. */
+  body.basic #game.liveHud.cockpit.rightThumb28:not(.real,.review,.impact):has(#advanced:not(.compactConfig,[hidden])) :is(#world,#instruments) {
+    height:100%!important;
+    mask-image:none;
+  }
   /* The fallback panel draws the centreline at 61.5% and attitude
      display below 69.8%. Keep the four levers in a single row between. */
   body.basic #game.liveHud.cockpit:not(.real,.review,.impact) #advanced:not(.compactConfig,[hidden]) {
