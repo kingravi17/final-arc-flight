@@ -106,7 +106,7 @@ function batch(group, unlit = false) {
           }),
     )
   }
-  return { quad, box, oval, rod, push, finish }
+  return { quad, box, oval, rod, push, finish, count: () => p.length / 3 }
 }
 // All texture UVs are in airframe space. The small tiled grayscale map is
 // generated on mission entry, with millimetre-scale joints and wider access
@@ -186,7 +186,8 @@ function fighterOcclusion(engine, jet, body, canopy, light) {
   const local = new T.Vector3(),
     last = new T.Vector3(),
     centre = new T.Vector3(0, 2, -2.35)
-  let clock = -1,
+  let geometryVersion = -1,
+    clock = -1,
     ready = false
   const uniforms = {
     depthPass: { value: shadow.depthTexture },
@@ -199,7 +200,8 @@ function fighterOcclusion(engine, jet, body, canopy, light) {
     if (
       !ready ||
       (Math.abs(t - clock) > 0.045 &&
-        (last.dot(local) < 0.99996 ||
+        (geometryVersion !== body.geometry.attributes.position.version ||
+          last.dot(local) < 0.99996 ||
           (Math.abs(t - clock) > 1 && last.dot(local) < 0.999999)))
     ) {
       cam.position.copy(centre).addScaledVector(local, 22)
@@ -217,6 +219,7 @@ function fighterOcclusion(engine, jet, body, canopy, light) {
         engine.autoClear = clear
       }
       clock = t
+      geometryVersion = body.geometry.attributes.position.version
       ready = true
       last.copy(local)
     }
@@ -743,11 +746,57 @@ function squall(c) {
   }
 }
 
+// The deck carries five copies of the fully extended jet. Give only the
+// player's jet a movable skin. Hinge poses are absolute, so a replay seek
+// or cycling G/F repeatedly cannot accumulate drift. Reuse the same mesh
+// for the deck shadow and upload only the vertices whose actuator moved.
+function fighterRig(body, hinges) {
+  const rest = body.geometry.attributes
+  body.geometry = body.geometry.clone()
+  const { position, normal } = body.geometry.attributes
+  const v = new T.Vector3(), rotation = new T.Quaternion()
+  return (f) => {
+    let changed = false
+    for (const hinge of hinges) {
+      const { key, start, end, pivot, axis, angle } = hinge
+      const setting = T.MathUtils.clamp(f[key] ?? 1, 0, 1)
+      if (hinge.last === setting) continue
+      hinge.last = setting
+      changed = true
+      if (setting === 1) {
+        position.array.set(rest.position.array.subarray(start * 3, end * 3), start * 3)
+        normal.array.set(rest.normal.array.subarray(start * 3, end * 3), start * 3)
+      } else {
+        rotation.setFromAxisAngle(axis, angle * (1 - setting))
+        for (let i = start; i < end; i++) {
+          v.fromBufferAttribute(rest.position, i).sub(pivot).applyQuaternion(rotation).add(pivot)
+          position.setXYZ(i, v.x, v.y, v.z)
+          v.fromBufferAttribute(rest.normal, i).applyQuaternion(rotation)
+          normal.setXYZ(i, v.x, v.y, v.z)
+        }
+      }
+      // The cockpit can hide the exterior for several cycles. Keep a
+      // single pending upload per hinge until the next visible frame.
+      const pending = range => range.start === start * 3
+      if (!position.updateRanges.some(pending)) position.addUpdateRange(start * 3, (end - start) * 3)
+      if (!normal.updateRanges.some(pending)) normal.addUpdateRange(start * 3, (end - start) * 3)
+    }
+    if (changed) position.needsUpdate = normal.needsUpdate = true
+  }
+}
 function fighter(scene, halo, c) {
   const jet = new T.Group()
   scene.add(jet)
   const parts = batch(jet),
     { box, oval, quad, rod, push } = parts
+  const hinges = []
+  function hinge(key, start, pivot, axis, angle) {
+    hinges.push({
+      key, start, end: parts.count(), last: 1,
+      pivot: new T.Vector3(...pivot), axis: new T.Vector3(...axis).normalize(),
+      angle: angle * rad,
+    })
+  }
   const skin = 0x94a2a9,
     edge = 0x68757c,
     accent = 0xc48b4e,
@@ -930,6 +979,7 @@ function fighter(scene, halo, c) {
       [6.45, 2.16, 1.54],
       edge,
     )
+    const flap = parts.count()
     wing(
       [1.5, 2.34, 1.94],
       [4.61, 2.26, 2.45],
@@ -937,6 +987,7 @@ function fighter(scene, halo, c) {
       [1.54, 1.91, 2.78],
       edge,
     )
+    hinge('flaps', flap, [s * 1.5, 2.34, 1.94], [3.11, -s * 0.08, s * 0.51], -26.5)
     wing(
       [4.66, 2.26, 2.45],
       [6.45, 2.21, 2.72],
@@ -1063,7 +1114,7 @@ function fighter(scene, halo, c) {
     rod([x, 1.83, 4.49], [x, 1.83, 4.55], 0.667, metal, 0.663, 20)
     rod([x, 1.83, 4.55], [x, 1.83, 4.63], 0.666, 0x786752, 0.65, 20)
     // Landing gear: extended strut, retraction linkage, hubs, outer tyre.
-    const ax = s * 1.46
+    const ax = s * 1.46, leg = parts.count()
     rod([x, 1.65, -0.16], [ax, 0.378, 0], 0.098, metal)
     rod([x, 1.63, -1.2], [ax, 0.55, 0], 0.056, edge)
     rod([ax, 0.378, 0], [ax + s * 0.263, 0.378, 0], 0.378, 0x131921, 0.378, 14)
@@ -1095,10 +1146,12 @@ function fighter(scene, halo, c) {
       12,
     )
     rod([x, 1.63, 0.76], [ax, 0.68, 0], 0.047, dark)
+    hinge('gear', leg, [s * 1.55, 1.72, -0.16], [0, 0, 1], -s * 108)
     rod([0.71 * s, 2.22, -7.28], [0.77 * s, 2.26, -5.6], 0.04, edge)
     rod([0.72 * s, 2.26, -6.92], [0.79 * s, 2.3, -6.51], 0.072, accent)
     rod([0.767 * s, 2.25, -6.48], [0.82 * s, 2.3, -5.86], 0.09, dark)
   }
+  const nose = parts.count()
   rod([0, 1.59, -6.17], [0, 0.29, -5.67], 0.086, metal)
   for (const s of [-1, 1])
     rod(
@@ -1109,6 +1162,7 @@ function fighter(scene, halo, c) {
       0.29,
       14,
     )
+  hinge('gear', nose, [0, 1.59, -6.17], [1, 0, 0], -83)
   // The actual F7 number is readable in low orbit and tower view.
   const stencil = canvas(512, 96, (g, w, h) => {
     g.fillStyle = '#213342'
@@ -1159,7 +1213,7 @@ function fighter(scene, halo, c) {
     )
   bar.rod([0, 0, 2.5], [0, -0.09, 2.35], 0.073, dark)
   bar.finish()
-  return { jet, hook, glows, body, canopy }
+  return { jet, hook, glows, body, canopy, hinges }
 }
 
 // Drawn in metres so the painted boxes, lane and arrestor lanes retain exact
@@ -1992,7 +2046,7 @@ function dashboard(c) {
     g = cv.getContext('2d')
   let last = -1,
     shape = ''
-  function paint(f, w, h, fov, sight) {
+  function paint(f, w, h, fov, sight, tilt) {
     const id = w + 'x' + h
     if (shape === id && Math.abs(f.t - last) < 1 / 28) return
     last = f.t
@@ -2092,16 +2146,17 @@ function dashboard(c) {
     g.shadowBlur = 2
     g.shadowColor = '#10272c'
     g.save()
-    g.rotate(f.roll * rad)
-    const horizon = ((f.attitude - 8.6) * rad * focal) / s
+    // Match the world horizon seen through the canopy. The FPM is already
+    // projected in this camera basis, with screen Y pointing downwards.
+    g.rotate(-f.roll * rad)
     for (const i of [-5, 0, 5]) {
-      const y = horizon - (i * rad * focal) / s
+      const y = Math.tan((f.attitude - 8.6 - i) * rad - tilt) * focal / s
       for (const k of [-1, 1])
         line(k * 34, y, k * (i === 0 ? 72 : 56), y, '#adffcfe6', 1.25)
       if (i) label(i, 67, y + 3, 10)
     }
     g.restore()
-    const mark=flightMarker28(f,sight)
+    const mark=flightMarker28(f,sight,tilt)
     const u=T.MathUtils.clamp(mark.x*focal/s,-60,60)
     const v=T.MathUtils.clamp(mark.y*focal/s,top-aimY+14,-aimY-25)
     g.strokeStyle = green
@@ -2208,7 +2263,7 @@ function dashboard(c) {
     g.save()
     g.clip()
     g.translate(0, 43)
-    g.rotate(f.roll * rad)
+    g.rotate(-f.roll * rad)
     g.fillStyle = '#126f94'
     g.fillRect(-22, -22, 44, 44)
     g.fillStyle = '#755c44'
@@ -2303,10 +2358,10 @@ function touchdownVapor(scene, halo, c) {
 // Project deck-relative velocity through the camera basis. Using an
 // actual dot product avoids a discontinuity at ±180° and works when
 // flying away from the ship. Roll applies to the ladder and the vector.
-export function flightMarker28(f,sight){
+export function flightMarker28(f,sight,tilt=0){
   const vx=f.vx||0, vz=f.vz??(f.v-24)*.51444, vy=f.vs||0
   const sx=Math.sin(sight),cx=Math.cos(sight)
-  const pitch=(f.attitude-8.6)*rad, bank=f.roll*rad
+  const pitch=(f.attitude-8.6)*rad-tilt, bank=f.roll*rad
   const right=vx*cx-vz*sx, ahead=vx*sx+vz*cx
   const up=vy*Math.cos(pitch)-ahead*Math.sin(pitch)
   const depth=Math.max(.25,ahead*Math.cos(pitch)+vy*Math.sin(pitch))
@@ -2316,11 +2371,15 @@ export function flightMarker28(f,sight){
 export function carrierSight(f, narrow = false, seat = false) {
   const yaw = -f.heading * rad,
     aim = Math.atan2(f.x, Math.max(20, 70 - f.z))
-  const delta = T.MathUtils.clamp(aim - yaw, -0.169, 0.169)
+  if (f.directBank || f.impact) return yaw
+  // Offset only the wind crab. Re-aiming at the deck on every change
+  // of heading used to hide up to 91% of a turn and then snap back
+  // when the bank assist disengaged, even reversing the visible motion.
+  const delta = T.MathUtils.clamp(aim + (f.crab ?? 0) * rad, -0.169, 0.169)
   const glance =
     T.MathUtils.smoothstep(-f.z + 66, 0, 127) *
     (1 - T.MathUtils.smoothstep(Math.abs(yaw), 0.23, 0.59))
-  return yaw + delta * glance * (f.sightAssist??1) * (narrow ? 0.91 : seat ? 0.8 : 0.63)
+  return yaw + delta * glance * (narrow ? 0.91 : seat ? 0.8 : 0.63)
 }
 export function makeCarrierView(engine, c) {
   const scene = new T.Scene(),
@@ -2335,9 +2394,10 @@ export function makeCarrierView(engine, c) {
     g.fillStyle = gradient
     g.fillRect(0, 0, 64, 64)
   })
-  const { jet, hook, glows, body, canopy } = fighter(scene, halo, c)
-  const occlusion = fighterOcclusion(engine, jet, body, canopy, ocean.light)
+  const { jet, hook, glows, body, canopy, hinges } = fighter(scene, halo, c)
   const carrier = flightDeck(scene, jet, halo, c)
+  const animateRig = fighterRig(body, hinges)
+  const occlusion = fighterOcclusion(engine, jet, body, canopy, ocean.light)
   const finish = navalFinish(
     body,
     canopy,
@@ -2384,6 +2444,7 @@ export function makeCarrierView(engine, c) {
     jet.position.set(x, y, z)
     jet.rotation.set(pitch, yaw, -f.roll * rad, 'YXZ')
     jet.visible = !seat
+    animateRig(f)
     hook.rotation.x = f.hook ? 0.55 - pitch : -0.08
     for (const glow of glows) {
       const { power, reheat: heat } = engineEnvelope(f.power, f.t)
@@ -2408,7 +2469,7 @@ export function makeCarrierView(engine, c) {
         .applyQuaternion(jet.quaternion)
         .add(jet.position)
       camera.rotation.set(
-        pitch - 8.6 * rad + lift,
+        pitch - 8.6 * rad - lift,
         sight - orbit,
         -f.roll * rad,
         'YXZ',
@@ -2450,7 +2511,7 @@ export function makeCarrierView(engine, c) {
         rain.draw(engine, f, aspect, seat, ocean.flash.value)
       if (seat && Math.abs(orbit) < 0.09 && Math.abs(lift) < 0.13) {
         panel ??= dashboard(c)
-        panel.paint(f, w, h, camera.fov, -sight)
+        panel.paint(f, w, h, camera.fov, orbit - sight, lift)
         engine.autoClear = false
         engine.render(panel.layer, panel.cam)
       }

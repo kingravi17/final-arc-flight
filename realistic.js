@@ -260,7 +260,7 @@ export function advisory(f, c, cue) {
   if (f.nearStall) return 'LOW SPEED'
   if (c.takeoff)
     return f.gear > 0.01 ? 'POSITIVE CLIMB · GEAR UP' : 'CLIMB TO 500 FT'
-  if (f.gear < 0.99) return 'GEAR NOT DOWN'
+  if (f.gear < 1 - 1e-8) return 'GEAR NOT DOWN'
   if (f.h < 17 && f.h >= 9 && Math.abs(f.heading) > 7)
     return f.heading > 0 ? 'LEFT RUDDER' : 'RIGHT RUDDER'
   if (f.h < 9) return 'IDLE · FLARE'

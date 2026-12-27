@@ -146,8 +146,8 @@ export function routeStep(f, c, u, dt) {
         brake: false,
       })
   } else if (!f.ground) {
-    if (h > 8 || d < 7500) u.gear = d < 7500 ? 1 : 0
-    u.flaps = d < 7800 ? 1 : h > 90 ? 0 : 0.5
+    if (h > 8 || d < 7500) u.gear = f.selectedGear ?? (d < 7500 ? 1 : 0)
+    u.flaps = f.selectedFlaps ?? (d < 7800 ? 1 : h > 90 ? 0 : 0.5)
     // Feed forward required lift at indicated airspeed and close the loop on path deviation.
     const required = 1.35 * (140 / Math.max(105, v)) ** 2
     const alpha =

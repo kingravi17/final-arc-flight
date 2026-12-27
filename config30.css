@@ -1,0 +1,91 @@
+/* The two readouts are also the levers. A filled bar shows actual travel. */
+body #game.liveHud:not(.impact,.review) #advanced.compactConfig:not([hidden]) {
+  display:flex;
+  gap:4px;
+  grid-template-columns:none;
+}
+#game.liveHud #advanced :is(#rudL,#rudR,#gear,#flaps)[hidden] {display:none!important}
+body #game.liveHud:not(.review,.impact) #advanced :is(#gear,#flaps) {
+  --lamp:#a7e8ff;
+  min-width:44px;
+  min-height:44px;
+  padding:3px 1px 4px;
+  touch-action:manipulation;
+  color:var(--lamp);
+  border:1px solid #7394ac;
+  border-radius:9px;
+  background:linear-gradient(var(--lamp),var(--lamp)) left bottom/var(--throw,0%) 3px no-repeat,#071d30ed;
+}
+body #game.liveHud #advanced.compactConfig :is(#gear,#flaps) {width:54px}
+#game #advanced :is(#gear,#flaps) small {display:block;color:#d9e9ef;font:bold 11px/1.12 Condensed,sans-serif;letter-spacing:.55px}
+#game #advanced :is(#gear,#flaps) b {display:block;font:bold 15px/1.12 Condensed,sans-serif;white-space:nowrap;font-variant-numeric:tabular-nums}
+body #game.liveHud:not(.review,.impact) #advanced #gear.down {--lamp:#7bf6ca;border-color:#59ceac}
+body #game.liveHud:not(.review,.impact) #advanced :is(#gear,#flaps).inTransit {--lamp:#ffd083}
+body #game.liveHud:not(.review,.impact) #advanced #gear.unsafe {
+  --lamp:white;border-color:#ff9c78;background-color:#a52c18;box-shadow:0 0 0 2px #ff5128a6;
+}
+body #game.liveHud:not(.review,.impact) #advanced :is(#gear,#flaps):active {background-color:#216384}
+@media(max-width:640px) {
+  body #game.liveHud #advanced.compactConfig :is(#gear,#flaps) {width:44px}
+}
+@media(orientation:landscape), (orientation:portrait) and (max-width:640px) {
+  body #game.liveHud.naval23:not(.review,.impact) #advanced.compactConfig {
+    left:calc(var(--left) + 74px);
+    top:var(--top);
+    bottom:auto;
+    right:auto;
+    transform:none;
+    translate:none!important;
+  }
+}
+
+@media(orientation:landscape) and (max-width:559px) {
+  body #game.liveHud.naval23:not(.review,.impact) #advanced.compactConfig {
+    top:calc(var(--top) + 53px);
+    left:calc(var(--left) + 84px);
+  }
+}
+@media(orientation:portrait) and (max-width:640px) {
+  body #game.liveHud.cockpit:not(.naval23,.routeView,.review,.impact):has(#brake:not([hidden])) #advanced.compactConfig {
+    top:var(--top);
+    left:calc(var(--left) + 48px);
+    bottom:auto;
+    right:auto;
+    transform:none;
+    translate:none!important;
+  }
+}
+
+@media (min-width:960px) and (max-width:1100px) and (min-height:600px) {
+  body #game.liveHud.real:not(.cockpit,.review,.impact) #airRadio:not([hidden]) {
+    max-width:calc(100% - 700px);
+  }
+}
+
+/* In full flight the top left is reserved for AP, map and time scale. */
+@media (orientation:landscape) and (max-height:510px) {
+  body #game.liveHud.routeView:not(.review,.impact) #advanced.compactConfig {
+    top:calc(var(--top) + 52px);
+    left:calc(var(--left) + 80px);
+    bottom:auto;
+    right:auto;
+    transform:none;
+    translate:none!important;
+  }
+}
+@media (orientation:landscape) and (max-width:559px) {
+  body #game.liveHud.routeView:not(.review,.impact) #advanced.compactConfig {
+    top:var(--top);
+    left:calc(var(--left) + 150px);
+  }
+}
+@media (orientation:portrait) and (max-width:640px) {
+  body #game.liveHud.routeView.cockpit:not(.review,.impact):has(#brake:not([hidden])) #advanced.compactConfig {
+    top:calc(var(--top) + 165px);
+    bottom:auto;
+    left:var(--left);
+    right:auto;
+    transform:none;
+    translate:none!important;
+  }
+}

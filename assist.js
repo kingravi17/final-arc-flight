@@ -241,7 +241,7 @@ export function director(c, f) {
         : 'Follow the selected altitude and airspeed. Use NAV to check your track and AP to recapture the route.',
     ]
   }
-  if (f.gear < 0.99 && c.manual)
+  if (f.gear < 1 - 1e-8 && !c.sortie?.gearUp)
     return [
       'Gear check',
       'Lower the landing gear before the runway and check the green lights.',

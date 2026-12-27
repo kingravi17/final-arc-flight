@@ -103,7 +103,7 @@ export function landingFocus(c, tape) {
       'Finish the turn earlier and hold the wings level through the flare.')
   }
   if (td && f.crash==='Gear up') {
-    const index=first(tape,s=>s.h<125 && s.gear<.99)
+    const index=first(tape,s=>s.h<152.4 && s.gear<1-1e-8)
     return at('Gear',index<0?impact:index,'Gear up at contact','Lower the gear sooner.',
       'Select gear down at least five seconds before touchdown and confirm the green lights.')
   }
