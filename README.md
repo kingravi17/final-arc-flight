@@ -6,9 +6,9 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
-## V31 · Emergency flights
+## V32 · Emergency flights
 
-[Open the emergency hangar](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=emergency) and practise each incident with cues. Emergency check combines all three without steering prompts. One failure ends the run. You can restart a leg to practise, but only uninterrupted clears save a local check score out of 3,000. These flights do not affect the ranked daily leaderboard.
+[Open the emergency hangar](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=emergency) and practise each incident with cues. Emergency check combines Hong Kong, Sydney and London without steering prompts. One failure ends the run. You can restart a leg to practise, but only uninterrupted clears save a local check score out of 3,000. These flights do not affect the ranked daily leaderboard.
 
 | Aircraft | Rotation | Final | Emergency |
 | --- | ---: | ---: | --- |
@@ -19,7 +19,13 @@ The GitHub Pages edition stores scores and flight paths locally. The Cloudflare 
 
 These are standard game targets for fictional aircraft. Realistic mode derives indicated speeds from load, wing area and maximum lift. Throttle lag, lift, drag, pitch and roll response, and braking differ across the fleet. Full-flight automation tracks the selected aircraft. The failures and recovery steps are game mechanics only.
 
-**Surprise check** shuffles the three legs and changes gear travel before the jam, which side of centre you start on, the brake grip profile and which engine fails. On the Sydney takeoff roll an ABORT warning can replace the airborne failure. Pull thrust to idle and hold the brake to stop before 1,320 m. If the runway stays clear, rotate at 136 kt and counter the failed engine. The same fault plan is retained during a restart. A new run draws a fresh plan. Surprise scores have a separate local record.
+**[Half flaps](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=flaps)** brings the Arc 320 into San Francisco. Select 50% flaps (tap once or press 5), reduce power to 30%, then restore 45% at 150 kt. Cross the 1 km gate at 146–154 kt within 30 ft of the glide path. Stop before 2,000 m.
+
+**[Hydraulic loss](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=reserve)** leaves the Kite 90 with reduced braking in Madeira. Tap SPLR (B) before touchdown. Engage REV (V) when the wheels settle, hold the brake and stow reverse at 60 kt. Stop before 1,600 m.
+
+**Surprise check** draws three different flights from the five and changes gear travel before the jam, which side of centre you start on, the brake grip profile and which engine fails. On the Sydney takeoff roll an ABORT warning can replace the airborne failure. Pull thrust to idle and hold the brake to stop before 1,320 m. If the runway stays clear, rotate at 136 kt and counter the failed engine. The same fault plan is retained during a restart. A new run draws a fresh plan. In London, the pools of standing water vary between draws. Release before each patch and resume braking once clear with risk under 12%. Practice and the fixed check keep the original wet runway for learning.
+
+Use **Copy challenge** in the briefing or final debrief to share the same draw. The link contains a seed only. **Repeat draw** keeps the same order, faults and grip. Local bests for the last 40 completed draws let pilots compare identical conditions. Separate combination records distinguish an aborted takeoff from a left or right engine failure. Surprise scores stay separate from the fixed check.
 
 ## Controls
 

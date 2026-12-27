@@ -4,9 +4,13 @@
 import ports from './ports.js'
 import {airframe} from './fleet.js'
 import {
-  emergencies, emergencyCue, emergencyProgress, emergencyScore, emergencyStatus, emergencyTip,
+  emergencies as basicIncidents, emergencyCue, emergencyProgress, emergencyScore, emergencyStatus, emergencyTip,
 } from './emergency32.js'
 
+import {flapsCue,flapsFlight,flapsMission,flapsReport} from './flaps33.js'
+import {reserveCue,reserveFlight,reserveMission,reserveReport} from './reserve33.js'
+export const incidents=[...basicIncidents,flapsMission,reserveMission]
+const emergencies=incidents
 const ft=3.28084
 const points=(weight,error,range)=>Math.round(weight*Math.max(0,1-Math.abs(error)/range))
 const minutes=(s)=>Math.ceil(s)+' s'
@@ -71,6 +75,8 @@ function initialFor(m){
 }
 
 export function sortieFlight(id,pilotView=false){
+  if(id==='flaps')return flapsFlight(pilotView)
+  if(id==='reserve')return reserveFlight(pilotView)
   const def=operations.find(m=>m.id===id)
   if(!def) throw new Error('Unknown flight operation')
   const a=ports.find(p=>p.id===def.airport)
@@ -230,6 +236,8 @@ function stripe(f,dx){
   return correction(dx-eta)
 }
 export function sortieCue(c,f,keyTips=true){
+  if(c.sortie.id==="flaps")return flapsCue(c,f,keyTips)
+  if(c.sortie.id==="reserve")return reserveCue(f,keyTips)
   if(c.sortie.emergency)return emergencyCue(c,f,keyTips)
   const id=c.sortie.id
   if(id==='glide'){
@@ -296,6 +304,8 @@ function instructions(m,keys=!globalThis.matchMedia?.('(pointer:coarse)').matche
     .replace(' or hold W.', '.')
     .replace(' or press Space once.', ' once.')
     .replace(' or press G.', '.')
+    .replace(' or press 5','')
+    .replace(' (B)','').replace(' (V)','')
     .replace('with W or the lever', 'with the thrust slider')
     .replace('BRAKE or Space', 'BRAKE'))
 }
@@ -324,6 +334,8 @@ function failureTip(c,f){
 }
 
 export function sortieReport(c,f){
+  if (c.sortie.id==='flaps')return flapsReport(c,f)
+  if (c.sortie.id==='reserve')return reserveReport(c,f)
   const ok=!!(f.done&&f.cleared26&&!f.crash&&!f.failed)
   const rows=[]
   function add(label,max,error,range,detail,tip){
@@ -449,6 +461,8 @@ function rescueBoat(T,scene){
 }
 
 const glyphs={
+  reserve:'M4 27H38M9 24L33 12L31 5L6 18ZM16 27V20M31 28V14',
+  flaps:'M3 16L25 9V17L3 21ZM28 17L38 24L36 28L25 20ZM30 6V12L37 10',
   wave:'M3 7L14 16Q23 24 29 15L37 4M27 6L37 4L39 14M3 25H39',
   drop:'M3 13a18 12 0 0 1 36 0H3ZM4 13L17 24M38 13L25 24M16 13L19 24M26 13L23 24M16 24H26V31H16Z',
   turn:'M5 29V19Q5 5 19 5H36M29 1L36 5L29 11M17 23L24 15L29 21L34 17L40 27H15Z',
@@ -462,6 +476,8 @@ const art=m=>m.art||'op26-'+m.id+'.webp'
 const glyph=m=>`<svg aria-hidden="true" viewBox="0 0 42 34" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="${glyphs[m.id]}"/></svg>`
 function map26(m){
   const paths={
+    reserve:'M8 12L98 49Q118 59 140 59H244',
+    flaps:'M8 12L75 18L167 54Q183 59 196 59H246',
     drop:'M8 14h154m0 0q33 0 40 18t3 30',
     wave:'M8 12l102 38q13 4 24 0L251 6',
     turn:'M28 57h95q22 0 43-8l82-39',
@@ -471,7 +487,7 @@ function map26(m){
     engine:'M8 58H72Q94 58 110 53L248 9',
     brakes:'M8 15L87 52Q102 59 120 59H246'
   }
-  const marks={drop:[[205,62]],wave:[[103,48]],turn:[[143,55]],scan:[[65,14],[145,33],[216,50]],glide:[[166,57]],
+  const marks={reserve:[[43,25],[116,55],[170,59],[217,59]],flaps:[[76,18],[128,39],[178,57]],drop:[[205,62]],wave:[[103,48]],turn:[[143,55]],scan:[[65,14],[145,33],[216,50]],glide:[[166,57]],
     gear:[[28,14],[69,26],[174,57]],engine:[[110,53],[149,41],[246,10]],brakes:[[100,57],[136,59],[169,59],[196,59],[246,59]]}
   return `<svg class="op26-map" viewBox="0 0 260 70" aria-hidden="true">
   <path d="M3 15H257M3 35H257M3 55H257M45 3V67M110 3V67M175 3V67M240 3V67" stroke="#dbfff71d"/>
@@ -513,10 +529,10 @@ export function flightOps(page,launch,get,save,replay,prepare,checkFlight){
   }
   function emergencyBoard(cockpit=false){
     const total=emergencies.reduce((sum,m)=>sum+best(m),0)
-    page(`<section class="emergency32" aria-labelledby="emergency32-title">
+    page(`<section class="emergency32 ops33" aria-labelledby="emergency32-title">
       <div class="op26-head"><h2 id="emergency32-title">Emergency flights</h2><span>Practice ${emergencyCount()}/${emergencies.length}</span></div>
       <div class="incident32-grid">${emergencies.map(incidentCard).join('')}</div>
-      <div class="incident32-total"><span>Practice bests · Local</span><b>${total.toLocaleString('en')} / 3,000</b></div>
+      <div class="incident32-total"><span>Practice bests · Local</span><b>${total.toLocaleString('en')} / 5,000</b></div>
       ${checkFlight?.tile() || ''}
     </section>`)
     for(const m of emergencies)$('#op26-'+m.id).onclick=()=>brief(m,cockpit)

@@ -190,7 +190,7 @@ test('Emergency board, camera choice, brief, retry, replay, local bests and exam
       (k,v) => saved.set(k,v),(c,t) => played = t,undefined,
       {tile:() => '<button id="check32">Emergency check</button>',bind:() => examBound = true})
     assert.ok(menu.open('emergency'))
-    assert.match(html,/Practice 0\/3/)
+    assert.match(html,/Practice 0\/5/)
     assert.match(html,/Emergency check/)
     assert.ok(examBound)
     for (const id of ids) {
@@ -212,7 +212,7 @@ test('Emergency board, camera choice, brief, retry, replay, local bests and exam
       dom['#cases32'].onclick()
     }
     assert.equal(menu.emergencyCount(),3)
-    assert.match(html,/Practice 3\/3/)
+    assert.match(html,/Practice 3\/5/)
     assert.match(menu.home(),/0 \/ 5 cleared/)
     assert.equal(saved.size,3)
   } finally {

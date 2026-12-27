@@ -1,10 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { start,step } from './public/flight.js'
-import { checkLeg,checkOutcome,surprise } from './public/emergencyExam32.js'
+import { checkLeg,checkOutcome,surprise as draw,stages } from './public/emergencyExam32.js'
 import { loadSite } from './public/geography.js'
 import { warning } from './public/alerts.js'
 
+// Exercise all six original orders separately from the expanded mixed checks.
+const surprise=seed=>draw(seed,stages)
 const sites = {}
 async function fly(plan,previous=[],delay=.35,keys=false,ignore=false){
   const c=checkLeg(previous,false,plan)

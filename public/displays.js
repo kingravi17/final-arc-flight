@@ -21,6 +21,8 @@ export function speedTarget(f, c) {
   if (c.route && c.sector === 1)
     return { label: f.ap ? 'AP' : 'TGT', knots: f.speedBug ?? (f.selected ?? 25) + 240 }
   if (c.takeoff) return { label: 'CLB', knots: departureSpeed(profile) }
+  if (c.sortie?.id === 'flaps' && Number.isFinite(f.speedBug))
+    return { label: 'VAPP', knots: f.speedBug }
   if (f.speedBug != null && !f.perf && f.speedBug !== profile.ref)
     return { label: f.ap ? 'AP' : 'TGT', knots: f.speedBug }
   return { label: 'VREF', knots: profile.ref }
@@ -31,8 +33,31 @@ export function systemFault(f, c) {
   if (c.sortie?.powerOut) return 'BOTH ENG OUT'
   if (f.thrustScale32 === 0.5) return f.rightOut32 ? 'R ENG OUT' : 'L ENG OUT'
   if (f.gearJam32) return 'GEAR JAM'
+  if (f.flapJam33) return 'FLAP JAM'
   if (f.grip32 < 1) return 'SKID'
   return ''
+}
+
+// Keep lever selections distinct from the gradual movement of the surfaces.
+export function spoilerState(f, c) {
+  if (c.sortie?.id === 'reserve' && f.ground)
+    return R((f.spoiler ?? 0) * 100) + '%'
+  if ((c.real || c.sortie?.id === 'reserve') && !f.armed) return 'OFF'
+  return f.ground ? 'DEPLOYED' : 'ARMED'
+}
+function reverseState(f, c) {
+  if (c.sortie?.id === 'reserve') {
+    if (f.revOn) return 'REV'
+    return f.reverse > 0.01 ? 'STOW' : 'N1'
+  }
+  return f.reverse > 0.15 ? 'REV' : 'N1'
+}
+export function reserveStatus(f) {
+  if (!f.ground) return f.armed ? 'SPLR ARM' : 'SPLR OFF'
+  if (f.cutout33) return 'REV CUTOUT'
+  if (f.revOn) return 'REV ON'
+  if (f.reverse > 0.01) return 'REV STOW'
+  return 'REV OFF'
 }
 // vz is exactly zero in a beam-on pass. Preserve that vector and use
 // the aircraft heading only when the aircraft has no ground track.
@@ -897,7 +922,10 @@ export function glass(
       'right',
     )
   } else {
-    const rev = f.reverse > 0.15
+    const engineMode = reverseState(f, c)
+    const rev = engineMode !== 'N1'
+    const reserve = c.sortie?.id === 'reserve'
+    const showLever = c.sortie?.id === 'flaps' && !f.ground && Number.isFinite(f.flapLever33)
     const bothOut = c.sortie?.powerOut
     const leftOut = bothOut || (f.thrustScale32 === 0.5 && !f.rightOut32)
     const n = bothOut ? 0 : fanSpeed(f)
@@ -907,6 +935,7 @@ export function glass(
       const gear = f.gearJam32 ? 'JAM' : f.gear === 1 ? 'DN' : f.gear === 0 ? 'UP' : '…'
       const level = R((f.ground ? f.brakePressure : f.flaps) * 100)
       const accent = rev ? amber : teal
+      const power = reserve && rev ? (f.reverse ?? 0) * 100 : n
       fill(0, 0, 400, 146, '#0c2130')
       if (bothOut) readout('BOTH OUT', 200, 91, 94, amber, 'center', 366)
       else if (f.rightOut32) {
@@ -916,15 +945,27 @@ export function glass(
         readout('L OUT', 15, 91, 82, amber, 'left', 163)
         readout('R ' + R(n) + '%', 385, 91, 82, accent, 'right', 191)
       } else {
-        readout(rev ? 'REV' : 'N1', 15, 91, 96, rev ? amber : cyan, 'left', 140)
-        readout(R(n) + '%', 385, 91, 105, accent, 'right', 213)
+        readout(engineMode, 15, 91, 96, rev ? amber : cyan, 'left', 140)
+        readout(R(power) + '%', 385, 91, 105, accent, 'right', 213)
       }
       fill(15, 109, 370, 21, '#52667a')
-      fill(15, 109, 370 * clamp(n / 100), 21, accent)
+      fill(15, 109, 370 * clamp(power / 100), 21, accent)
       fill(370, 105, 9, 29, '#ff7858')
-      readout('GEAR', 12, 241, 96, white, 'left', 206)
-      readout(gear, 388, 241, 105, gear === 'DN' ? teal : amber, 'right', 155)
+      if (reserve) {
+        readout('SPLR', 12, 241, 92, white, 'left', 164)
+        readout(spoilerState(f, c), 388, 241, 98, f.armed ? teal : amber, 'right', 195)
+      } else {
+        readout('GEAR', 12, 241, 96, white, 'left', 206)
+        readout(gear, 388, 241, 105, gear === 'DN' ? teal : amber, 'right', 155)
+      }
       fill(0, 268, 400, 132, '#0c2130')
+      if (showLever) {
+        readout('FLAPS', 100, 316, 51, white, 'center', 175)
+        readout('LEVER', 300, 316, 51, cyan, 'center', 175)
+        readout(level + '%', 100, 389, 80, f.flapJam33 ? amber : teal, 'center', 175)
+        readout(R(f.flapLever33 * 100) + '%', 300, 389, 80, white, 'center', 175)
+        return
+      }
       readout(f.ground ? 'BRK' : 'FLP', 12, 368, 96, white, 'left', 148)
       readout(skid ? 'SKID' : level + '%', 388, 368, 104, skid ? amber : teal, 'right', 216)
       return
@@ -932,7 +973,7 @@ export function glass(
     if (brief) {
       // The open panel retains all five systems.
       fill(0, 0, 400, 56, '#0c2130')
-      readout(rev ? 'REVERSE' : 'N1 %', 200, 44, 48, rev ? amber : cyan)
+      readout(engineMode === 'STOW' ? 'STOWING' : rev ? 'REVERSE' : 'N1 %', 200, 44, 48, rev ? amber : cyan)
     } else txt('ENGINE  /  SYSTEMS', 200, 30, 23, cyan)
     for (const x of [101, 299]) {
       const y = 134
@@ -957,7 +998,7 @@ export function glass(
       } else {
         fill(x - 48, 117, 96, 37, '#10202d')
         txt(n.toFixed(1), x, 146, 31, teal)
-        txt(rev ? 'REV' : 'N1 %', x, 179, 18, cyan)
+        txt(rev ? engineMode : 'N1 %', x, 179, 18, rev ? amber : cyan)
       }
     }
     for (const [i, [title, value, ok]] of [
@@ -966,16 +1007,16 @@ export function glass(
         f.gearJam32 ? 'JAMMED' : f.gear === 1 ? 'DOWN' : f.gear === 0 ? 'UP' : 'TRANSIT',
         !f.gearJam32 && f.gear === 1,
       ],
-      ['FLAPS', R(f.flaps * 100) + '%', f.flaps === 1],
-      [
-        'SPOILERS',
-        c.real && !f.armed ? 'OFF' : f.ground ? 'DEPLOYED' : 'ARMED',
-        !c.real || f.armed,
-      ],
+      ['FLAPS', R(f.flaps * 100) + '%', showLever ? !f.flapJam33 : f.flaps === 1],
+      showLever
+        ? ['LEVER', R(f.flapLever33 * 100) + '%', true]
+        : ['SPOILERS', spoilerState(f, c), (!c.real && !reserve) || f.armed],
       ['BRAKE', skid ? 'SKID' : R(f.brakePressure * 100) + '%', !skid],
-      f.ground && f.slipRisk32 != null
-        ? ['SKID RISK', R(f.slipRisk32 * 100) + '%', !(f.release32 || skid)]
-        : ['AOA', (f.alpha || 0).toFixed(1) + '°', !(f.stall || f.nearStall)],
+      reserve && f.ground
+        ? ['REVERSE', R((f.reverse ?? 0) * 100) + '%', engineMode !== 'STOW']
+        : f.ground && f.slipRisk32 != null
+          ? ['SKID RISK', R(f.slipRisk32 * 100) + '%', !(f.release32 || skid)]
+          : ['AOA', (f.alpha || 0).toFixed(1) + '°', !(f.stall || f.nearStall)],
     ].entries()) {
       if (smallTray) {
         const y = 167 + i * 46

@@ -84,7 +84,8 @@ export function runwayGlance(w, h, c, f) {
   const approach = ease((-f.z - 180) / 980)
   // Use the forecast crab at this aircraft's approach reference.
   // Basing this offset on live heading canceled part of the pilot's turn.
-  const crab = Math.asin(clamp(c.cross / speeds(c, f).ref, -0.4, 0.4))
+  const ref = c.sortie?.id === 'flaps' && Number.isFinite(f.speedBug) ? f.speedBug : speeds(c, f).ref
+  const crab = Math.asin(clamp(c.cross / ref, -0.4, 0.4))
   return clamp(0.59 * (aim + crab), -0.097, 0.097) * wind * front * approach
 }
 
@@ -1273,7 +1274,7 @@ export function renderCabin(
         i === 0
           ? f.brakePressure * 0.64
           : i === 3
-            ? f.flaps * 0.98 - 0.52
+            ? (f.flapLever33 ?? f.flaps) * 0.98 - 0.52
             : 0.46 - (f.lever ?? f.power) * 0.0094),
   )
   b.clock0[0].rotation.z = -f.t * 6 * rad

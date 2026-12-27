@@ -9,7 +9,8 @@ from datetime import datetime, timezone
 PKG='games.finalarc.flight'
 TITLES={'carrier':'Catch the wire','crosswind':'Crosswind watch','storm':'Black squall',
         'wave':'Runway closed','drop':'Lifeline','turn':'Monsoon turn','scan':'Valley survey',
-        'glide':'Silent final','emergency':'Emergency flights','gear':'Gear jam','engine':'Engine out','brakes':'Anti-skid loss','energy':'Daily checkride','qualify':'Carrier flights'}
+        'glide':'Silent final','emergency':'Emergency flights','gear':'Gear jam','engine':'Engine out','brakes':'Anti-skid loss',
+        'flaps':'Half flaps','reserve':'Hydraulic loss','energy':'Daily checkride','qualify':'Carrier flights'}
 HERE=Path(__file__).resolve().parent
 def parse_ui(raw):
     # Do not store a whole accessibility tree, since it may contain pilot details.
@@ -69,7 +70,7 @@ def run(args):
         log['warm'].append(other)
         print(code,'→',other,'OK',flush=True)
     args.output.write_text(json.dumps(log,indent=2)+'\n',encoding='utf8')
-    print('20 OS-level mission opens passed. Evidence saved to',args.output)
+    print(len(log['cold'])+len(log['warm']),'OS-level mission opens passed. Evidence saved to',args.output)
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--serial',required=True,help='Dedicated Android emulator, e.g. emulator-5554')

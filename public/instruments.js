@@ -1,7 +1,7 @@
 import { streaks } from './rain14.js'
 import { replayMarker, replayMarkers } from './coach.js'
 import { clamp } from './flight.js'
-import { fanSpeed, speedTarget, systemFault } from './displays.js'
+import { fanSpeed, speedTarget, systemFault, reserveStatus, spoilerState } from './displays.js'
 const round = Math.round
 export function panel(f, c, cockpit) {
   const el = document.querySelector('#instruments')
@@ -141,6 +141,7 @@ export function panel(f, c, cockpit) {
     g.restore()
     const target = speedTarget(f, c)
     const fault = systemFault(f, c)
+    const reserve = c.sortie?.id === 'reserve'
     if (W > 600)
       for (const side of [-1, 1]) {
         const cx = W / 2 + side * (sz * 0.99),
@@ -154,18 +155,26 @@ export function panel(f, c, cockpit) {
                 ['V/S', round(f.vs * 196.85)],
                 ['AGL', round((f.clearance ?? f.h) * 3.28) + ' FT'],
               ]
-            : [
-                fault ? [fault, ''] : ['N1', round(fanSpeed(f)) + '%'],
-                ['FLP', round(f.flaps * 100) + '%'],
-                ['GEAR', f.gearJam32 ? 'JAM' : f.gear === 1 ? 'DOWN' : f.gear === 0 ? 'UP' : 'MOV'],
-              ]
+            : reserve
+              ? [
+                  [f.ground ? reserveStatus(f) : 'HYD LOW', ''],
+                  ['SPLR', spoilerState(f, c)],
+                  f.ground ? ['REV', round(f.reverse * 100) + '%'] : ['N1', round(fanSpeed(f)) + '%'],
+                ]
+              : [
+                  fault ? [fault, ''] : ['N1', round(fanSpeed(f)) + '%'],
+                  ['FLP', round(f.flaps * 100) + '%'],
+                  f.flapJam33 && Number.isFinite(f.flapLever33)
+                    ? ['LEVER', round(f.flapLever33 * 100) + '%']
+                    : ['GEAR', f.gearJam32 ? 'JAM' : f.gear === 1 ? 'DOWN' : f.gear === 0 ? 'UP' : 'MOV'],
+                ]
         rows.forEach(([k, v], i) => {
           label(
             k + ' ' + v,
             cx,
             center + (i - 1) * b * 0.26 + 4,
             clamp(b * 0.12, 9, 15),
-            i ? mint : side > 0 && fault ? gold : white,
+            i ? mint : side > 0 && (fault || f.cutout33) ? gold : white,
           )
         })
       }
@@ -381,6 +390,12 @@ export function replay(c, tape, draw, frame) {
     bar.querySelector('output').textContent = next
       ? `${seconds(f)} s · Approach to ${next.label} · ${round(f.v)} kt · ${Math.abs(round(f.roll))}° ${f.roll < -0.5 ? 'L' : f.roll > 0.5 ? 'R' : 'bank'}`
       : `${seconds(f)} s · ${round(f.v)} kt · ${round(f.h * 3.28)} ft · ${detail}`
+    if (c.sortie?.id === 'flaps' && !f.ground && Number.isFinite(f.speedBug))
+      bar.querySelector('output').textContent =
+        `${seconds(f)} s · ${round(f.v)} kt · VAPP ${round(f.speedBug)} · FLP ${round(f.flaps * 100)}%`
+    if (c.sortie?.id === 'reserve' && f.ground)
+      bar.querySelector('output').textContent =
+        `${seconds(f)} s · ${round(f.v)} kt · SPLR ${spoilerState(f, c)} · ${reserveStatus(f)}`
     if (focusGate?.landing && rendered >= focusGate.startIndex &&
         rendered <= focusGate.index + 75) {
       const correction = rendered < focusGate.index ? focusGate.label : focusGate.action

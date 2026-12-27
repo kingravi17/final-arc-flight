@@ -45,6 +45,7 @@ window.arcBrief = code => {
     add('native.js',(ROOT/'native.js').read_text(encoding='utf-8').replace('__HOST__',HOST))
     assert not any(n in entries for n in skip)
     assert {'app.js','index.html','native.js','three.js','sorties26.js','sorties26.css',
+            'flaps33.js','reserve33.js','traction33.js','op33-flaps.webp','op33-reserve.webp',
             'stick28.css','stick28.js','district28.js','district28.webp','district28-1.webp','checkride27.js','parcels27.webp','parcels27-1.webp','support.html','privacy.html'} <= entries.keys()
     for page in ('support.html','privacy.html'):
         assert 'href="mailto:' in (out/page).read_text(encoding='utf8'), f'Missing email link in {page}'

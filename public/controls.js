@@ -7,6 +7,7 @@ import { flightComms } from './comms.js'
 import { pauseFlight, windLabel, lessonCue, approachInputs } from './assist.js'
 import { flareCue } from './flare17.js'
 import { crewDisplay } from './pilots.js'
+import {selectSystem} from './reserve33.js'
 import { advisory } from './realistic.js'
 import { nearby } from './earth.js'
 import { refreshWeather } from './live.js'
@@ -438,14 +439,30 @@ export function fly(c, exit, finish, journal, held = {}) {
   game.classList.toggle('real', !!c.real)
   const system = $('#system'),
     rev = $('#rev')
-  system.hidden = rev.hidden = !c.real
+  const reserve = !!c.sortie?.manualRollout
+  config.classList.toggle('reserve33',reserve)
+  system.hidden = rev.hidden = !c.real && !reserve
+  for(const btn of [system,rev]){
+    btn.disabled=false
+    btn.removeAttribute('aria-label')
+    btn.removeAttribute('aria-pressed')
+    btn.removeAttribute('aria-keyshortcuts')
+  }
+  system.title=reserve?'Arm backup spoilers (B)':''
+  rev.title=reserve?'Deploy or stow reverse thrust (V)':''
+  if(reserve){
+    system.setAttribute('aria-keyshortcuts','B')
+    rev.setAttribute('aria-keyshortcuts','V')
+  }
   $('#gear').hidden = $('#flaps').hidden = false
   system.onclick = () => {
+    if (reserve && !paused) { selectSystem(f,'spoiler'); paintConfiguration(); return }
     if (!c.real || paused) return
     if (f.rolling && f.groundSpeed < 1) f.parking = !f.parking
     else if (!c.takeoff) f.armed = !f.armed
   }
   rev.onclick = () => {
+    if (reserve && !paused) { selectSystem(f,'reverse'); paintConfiguration(); return }
     if (!paused && c.real && f.ground && u.throttle <= 3 && f.v > 52)
       f.revOn = !f.revOn
   }
@@ -453,6 +470,25 @@ export function fly(c, exit, finish, journal, held = {}) {
   // transit reverses the lever, not the instantaneous wheel position.
   function paintConfiguration() {
     const locked = f.ground || !!f.contact
+    if(reserve){
+      config.hidden=false
+      gear.hidden=flaps.hidden=true
+      gear.disabled=flaps.disabled=true
+      system.disabled=!!(f.ground && f.armed)
+      rev.disabled=!f.ground || f.v<=45
+      const splr=f.ground ? round(100*f.spoiler)+'%' : f.armed?'ARMED':'ARM'
+      const reverse=f.cutout33?'CUT':!f.ground?'LOCK':f.revOn?'ON':'OFF'
+      for (const [btn,name,value,on] of [[system,'SPLR',splr,f.armed],[rev,'REV',reverse,f.revOn]]){
+        const label=name+' '+value
+        if(btn.getAttribute('aria-label')!==label){
+          btn.innerHTML='<small>'+name+'</small><b>'+value+'</b>'
+          btn.setAttribute('aria-label',label)
+        }
+        btn.classList.toggle('lit',!!on)
+        btn.setAttribute('aria-pressed',String(!!on))
+      }
+      return
+    }
     config.hidden = !!(f.ground && !c.real)
     gear.hidden = flaps.hidden = !!f.ground
     gear.disabled = !!(locked || f.rolling)
@@ -464,7 +500,8 @@ export function fly(c, exit, finish, journal, held = {}) {
     const travel = clamp(round(f.gear * 100), 1, 99)
     const gearState = moving ? (u.gear ? '↓' : '↑') + travel + '%' : down ? 'DOWN' : 'UP'
     // The lever reads the selected detent. The bar tracks physical travel.
-    const flapState = (flapTravel ? (u.flaps > f.flaps ? '↓' : '↑') : '') + round(u.flaps * 100) + '%'
+    const jammed = !!f.flapJam33 && u.flaps > .5
+    const flapState = jammed ? '50/100' : (flapTravel ? (u.flaps > f.flaps ? '↓' : '↑') : '') + round(u.flaps * 100) + '%'
     for (const [key, text, target, actual] of [
       [gear, gearState, u.gear ? 'down' : 'up', f.gear],
       [flaps, flapState, round(u.flaps * 100)+'%', f.flaps]
@@ -473,9 +510,9 @@ export function fly(c, exit, finish, journal, held = {}) {
       const overridden = trip && (key === gear ? f.selectedGear : f.selectedFlaps) != null
       const name = label + ' ' + round(actual * 100) + '%, selected ' + target +
         (overridden ? ', manual' : '') + (key === gear ? ', ' + text :
-          flapTravel ? (u.flaps > f.flaps ? ', extending' : ', retracting') : ', set')
+          jammed ? ', locked at 50%' : flapTravel ? (u.flaps > f.flaps ? ', extending' : ', retracting') : ', set')
       if (key.getAttribute('aria-label') === name) continue
-      key.firstElementChild.textContent = (key === gear ? 'GEAR' : 'FLAPS') + (overridden ? ' M' : '')
+      key.firstElementChild.textContent = (key === gear ? 'GEAR' : jammed ? 'LIMIT' : 'FLAPS') + (overridden ? ' M' : '')
       key.lastElementChild.textContent = text
       key.setAttribute('aria-label', name)
       key.style.setProperty('--throw',round(100 * actual)+'%')
@@ -484,7 +521,8 @@ export function fly(c, exit, finish, journal, held = {}) {
     gear.classList.toggle('unsafe', warning)
     gear.classList.toggle('down', down && !moving)
     gear.classList.toggle('inTransit', moving)
-    flaps.classList.toggle('inTransit', flapTravel)
+    flaps.classList.toggle('inTransit', flapTravel && !jammed)
+    flaps.classList.toggle('jammed33',jammed)
   }
   function manualConfig() {
     f.configUntil = f.t + 3.5
@@ -496,7 +534,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     paintConfiguration()
   }
   gear.onclick = () => {
-    if (paused || f.done || f.ground || f.rolling || f.contact) return
+    if (reserve || paused || f.done || f.ground || f.rolling || f.contact) return
     f.selectedGear = u.gear = 1 - u.gear
     f.configNote = u.gear ? 'GEAR DOWN' : 'GEAR UP'
     manualConfig()
@@ -505,7 +543,7 @@ export function fly(c, exit, finish, journal, held = {}) {
   flaps.setAttribute('aria-keyshortcuts', 'F 4 5 6')
   flaps.onclick = () => selectFlaps(u.flaps >= 1 ? 0 : u.flaps + .5)
   function selectFlaps(value) {
-    if (paused || f.done || f.ground || f.contact) return
+    if (reserve || paused || f.done || f.ground || f.contact) return
     f.selectedFlaps = u.flaps = value
     f.configNote = 'FLAPS ' + round(u.flaps*100) + '%'
     manualConfig()
@@ -693,8 +731,8 @@ export function fly(c, exit, finish, journal, held = {}) {
       if (e.code === 'KeyT') $('#rate').click()
     }
     if (!e.repeat) {
-      if (c.real && e.code === 'KeyB') system.click()
-      if (c.real && e.code === 'KeyV') rev.click()
+      if ((c.real || reserve) && e.code === 'KeyB') system.click()
+      if ((c.real || reserve) && e.code === 'KeyV') rev.click()
       if (e.code === 'KeyG') $('#gear').click()
       if (e.code === 'KeyF') $('#flaps').click()
       if (/^Digit[456]$/.test(e.code)) selectFlaps((Number(e.code.at(-1)) - 4) / 2)
@@ -1164,7 +1202,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     set('airKt', round(f.v) + telemetry)
     set('airGs', f.ground ? 'GROUND' : f.rolling && !c.abort ? 'VR ' + round(f.perf?.vr ?? profile.vr)
       : !c.takeoff && !c.gates && !c.sortie?.gearUp && !c.sortie?.powerOut && (!trip || c.sector === 2) && alt > 30
-        ? 'REF ' + round(f.perf?.ref ?? profile.ref)
+        ? 'REF ' + round(c.sortie?.id==='flaps' ? f.speedBug : f.perf?.ref ?? profile.ref)
         : 'GS ' + round(f.groundSpeed))
     set('airAgl', String(height))
     set('airVs', round(f.vs * 196.85) + ' fpm')

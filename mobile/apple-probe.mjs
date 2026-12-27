@@ -10,7 +10,8 @@ const base='https://appassets.androidplatform.net'
 const routes={
     drop:'Lifeline',scan:'Valley survey',glide:'Silent final',wave:'Runway closed',turn:'Monsoon turn',
     carrier:'Catch the wire',crosswind:'Crosswind watch',storm:'Black squall',
-    emergency:'Emergency flights',gear:'Gear jam',engine:'Engine out',brakes:'Anti-skid loss',energy:'Daily checkride',qualify:'Carrier flights',
+    emergency:'Emergency flights',gear:'Gear jam',engine:'Engine out',brakes:'Anti-skid loss',
+    flaps:'Half flaps',reserve:'Hydraulic loss',energy:'Daily checkride',qualify:'Carrier flights',
 }
 const mime={html:'text/html',js:'application/javascript',woff2:'font/woff2',jpg:'image/jpeg',webp:'image/webp',
     css:'text/css',json:'application/json',png:'image/png',txt:'text/plain',wav:'audio/wav',mp3:'audio/mpeg'}

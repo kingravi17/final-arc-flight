@@ -1,4 +1,4 @@
-const version = 'final-arc-v31.1.1'
+const version = 'final-arc-v32.0.0'
 const shell = [
   '/',
   '/index.html',
@@ -65,6 +65,7 @@ const shell = [
   '/surface15.js', '/district28.js', '/stick28.js', '/stick28.css',
   '/checkride27.js', '/sorties26.js', '/sorties26.css', '/emergency32.js', '/emergencyExam32.js',
   '/op32-gear.webp', '/op32-engine.webp', '/op32-brakes.webp',
+  '/op33-reserve.webp', '/op33-flaps.webp', '/reserve33.js', '/flaps33.js', '/traction33.js',
   ...['wave','turn','scan','drop','glide'].map(id=>'/op26-'+id+'.webp'),
   '/light16.js',
   '/lens16.js',

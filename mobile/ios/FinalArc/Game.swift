@@ -15,7 +15,7 @@ final class AppDelegate: UIResponder, UIApplicationDelegate {
 final class FlightScene: UIResponder, UIWindowSceneDelegate {
     var window: UIWindow?
     private func mission(_ contexts: Set<UIOpenURLContext>) -> String? {
-        let names = ["carrier","crosswind","storm","wave","drop","turn","scan","glide","energy","qualify","emergency","gear","engine","brakes"]
+        let names = ["carrier","crosswind","storm","wave","drop","turn","scan","glide","energy","qualify","emergency","gear","engine","brakes","flaps","reserve"]
         for context in contexts {
             if let id = names.first(where: { context.url.absoluteString == "finalarcflight://mission/"+$0 }) {
                 return id

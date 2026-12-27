@@ -1,4 +1,4 @@
-# Final Arc mobile game · V31.1.1
+# Final Arc mobile game · V32.0.0
 
 [Store listing and review notes](listing/Store.md) · [Privacy](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/privacy.html) · [Support](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/support.html) · [Online game](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/)
 
@@ -10,9 +10,13 @@ The included source builds two native app targets with local, installation-time 
 
 The source contains **no production signing key, Apple team or Google Play enrollment**. The bundled privacy and support pages include an email contact. Verify that the inbox works before publishing. `games.finalarc.flight` is proposed. Confirm availability with the publishing accounts before committing to an ID. Android and Apple IDs do not require the same value. Keep them stable after release. Each app has independent data storage and will create its own pilot ID. Shared standings use the existing Worker.
 
-## V31.1 emergency flights
+## Emergency flights
 
-Use **Emergency flights** to practise the three incidents with prompts. **Emergency check** removes the steering prompts. **Surprise check** changes the order, jam position, engine side and timing, and runway grip. On the Sydney departure watch for an ABORT call before rotation. Close the throttles and hold the brake to stop before 1,320 m. If there is no call, rotate at 136 kt. Each type of check has its own on-device record. A restart turns that run into practice.
+Choose **Emergency flights** to practise five incidents with prompts. **Emergency check** takes you through Gear jam, Engine out and Anti-skid loss without steering prompts. **Surprise check** draws three of the five incidents and varies the failures. Each check has its own on-device record. Restarting a leg turns the run into practice.
+
+- In **Half flaps** at San Francisco, tap FLAPS once for 50%. Set power to 30%, then raise it to 45% at 150 kt. Cross the 1 km gate at 146–154 kt and within 30 ft of the glide path. Hold 50% flaps through touchdown.
+- In **Hydraulic loss** at Madeira, tap SPLR to arm the backup spoilers before touchdown. Once the wheels settle, tap REV and hold BRAKE. Tap REV again near 60 kt and keep braking to stop before 1,600 m.
+- On the Sydney departure in **Surprise check**, watch for an ABORT call before rotation. Close the throttles and hold the brake to stop before 1,320 m. If there is no call, rotate at 136 kt.
 
 ## Touch controls
 
@@ -42,14 +46,16 @@ The browser accepts each code at `/refresh?mission=CODE`. The mobile targets reg
 | carrier | Catch the wire | Fly the daylight carrier approach |
 | crosswind | Crosswind watch | Arrest on the ship at dusk |
 | storm | Black squall | Land in a night storm |
-| emergency | Emergency flights | Choose a single incident or attempt the three-leg check |
+| emergency | Emergency flights | Practise an incident or choose a three-leg check |
 | gear | Gear jam | Reset a simulated gear fault at night |
 | engine | Engine out | Counter asymmetric thrust on climb |
 | brakes | Anti-skid loss | Modulate the brake in rain |
+| flaps | Half flaps | Cross the speed gate at San Francisco with 50% flaps |
+| reserve | Hydraulic loss | Use backup spoilers and reverse to stop at Madeira |
 | energy | Daily checkride | Recover from a fast or slow approach and cross the speed gate |
 | qualify | Carrier flights | Practice a wire catch, wave-off or touch-and-go |
 
-On a connected test phone run `adb shell am start -a android.intent.action.VIEW -d finalarcflight://mission/drop games.finalarc.flight`. On a Mac with the simulator build installed run `xcrun simctl openurl booted finalarcflight://mission/wave`.
+On a connected test phone run `adb shell am start -a android.intent.action.VIEW -d finalarcflight://mission/flaps games.finalarc.flight`. On a Mac with the simulator build installed run `xcrun simctl openurl booted finalarcflight://mission/reserve`.
 
 ## One-command refresh on Windows
 
@@ -71,7 +77,7 @@ Use `python -B release.py --metadata-only` to synchronize source versions and ch
 
 ## Android
 
-V29 uses a dedicated upload key separate from the test installer. See the [signing record](PlaySigning.md) for the existing app and the [Android test instructions](play-testing.md). Apple simulator and release steps are in the [Xcode guide](apple-README.md).
+Final Arc uses a dedicated upload key separate from the test installer. See the [signing record](PlaySigning.md) for the existing app and the [Android test instructions](play-testing.md). Apple simulator and release steps are in the [Xcode guide](apple-README.md).
 
 - Android 9 or later, WebGL 2 and a current system WebView. The AAB targets Android 16 / API 36. It contains no bundled native libraries.
 - `dist/FinalArc-test.apk` is a universal APK signed with a local test certificate. Check [the checksums](dist/SHA256SUMS.txt) first. Open it on a testing device or run `adb install -r dist/FinalArc-test.apk` on a machine with the connected test phone authorized. The APK is non-debuggable and intentionally uses the release package ID. The store-signed app will require a clean install because its signature differs. Export logs first. Clearing app data can lose removal receipts.

@@ -1,4 +1,4 @@
-# Final Arc · V31.1.1 · Store submission
+# Final Arc · V32.0.0 · Store submission
 
 The [English listing fields](en-US.json) are the source for both consoles. The package includes the full descriptions, keyword list, review notes, sample release notes and separate copyable text files. No account was used to reserve a name, publish an app or make a declaration.
 
@@ -11,7 +11,7 @@ The [English listing fields](en-US.json) are the source for both consoles. The p
 | Platforms | iPhone, iPad, Android phones and tablets |
 | Category | Games → Simulation |
 | Bundle ID and Android application ID | `games.finalarc.flight` pending availability and publisher confirmation |
-| Release | 31.1.1 · 310101 |
+| Release | 32.0.0 · 320000 |
 | Play short description | Fly a daily landing, catch a carrier wire and replay your final approach. |
 | Apple subtitle | Daily landings and carrier ops |
 | Privacy policy | [Privacy and flight data](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/privacy.html) |
@@ -26,7 +26,7 @@ The package's `apple/en-US` and `play/en-US` folders contain plain text to paste
 ## Test the product
 
 1. Start offline. Open Carrier landing → Daylight → Train Direct bank. Keep the hook down and power at 57%. Tap with the cue, let the wings level and land without flaring. Check that pause, resume, retry and replay work.
-2. Choose Carrier qualifications → Night storm → Hook check. Tap HOOK during the first five seconds. Compare a miss with a successful retry. Open Foul deck and Bolter recovery. Try the installed link `finalarcflight://mission/qualify` both cold and with the game in the lobby.
+2. Choose Carrier qualifications → Night storm → Hook check. Tap HOOK during the first five seconds. Compare a miss with a successful retry. Open Foul deck and Bolter recovery. Try the installed link `finalarcflight://mission/qualify` both cold and with the game in the lobby. Test `finalarcflight://mission/flaps` and `finalarcflight://mission/reserve` the same way. Verify the titles Half flaps and Hydraulic loss, then select All emergencies to see the five practice flights.
 3. Swap joystick sides and resize it, rotate, background and resume the app, then restart. Verify the saved position, visibility of the carrier and throttle operation with two fingers. Choose the cockpit and compare both orientations. Test audio, haptics and system sharing on actual hardware.
 4. Reconnect. Verify shared rankings and live weather. On a designated test installation only, check opt-in path sharing, export and deletion with the original local receipt. Verify the same data survives an app upgrade before removal. Do not delete a real player's history.
 5. The package contains a local game with playable bundled scenery, controls, replay and optional online features. In review notes describe those features and native integrations honestly. Apple evaluates [minimum functionality](https://developer.apple.com/app-store/review/guidelines/#minimum-functionality).

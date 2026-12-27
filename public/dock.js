@@ -6,10 +6,25 @@ import {
   rangeLabel,
   speedTarget,
   systemFault,
+  reserveStatus,
+  spoilerState,
 } from './displays.js'
 const $ = (s) => document.querySelector(s)
 const round = Math.round
 let displayDiscovered = false
+
+function systemsText(f, c, compact) {
+  if (c.sortie?.id === 'reserve') {
+    const travel = !compact && f.ground ? '   ·   Spoilers ' + spoilerState(f, c) : ''
+    return reserveStatus(f) + travel
+  }
+  if (f.flapJam33 && Number.isFinite(f.flapLever33))
+    return 'Flaps ' + round(f.flaps * 100) + '%   ·   Lever ' + round(f.flapLever33 * 100) + '%'
+  if (f.revOn || f.reverse > 0.1) return compact ? 'REV ACTIVE' : 'Reverse active'
+  if (f.armed) return compact ? 'SPLR ARM' : 'Spoilers armed'
+  if (c.real) return compact ? 'SYS MAN' : 'Manual systems'
+  return compact ? 'SYS AUTO' : 'Automatic systems'
+}
 
 // Match the priority of the spoken alert, even when audio is muted.
 export function alertLevel(message) {
@@ -225,29 +240,10 @@ export function initDock(c, commandDeck) {
           ? 'MSL ' + height + ' ft'
           : fault || 'Thrust ' + round(f.power) + '%   ·   Gear ' + gear,
       )
-      set(
-        detail,
-        compact
-          ? 'T+ ' + standbyTime(f.t)
-          : f.revOn || f.reverse > 0.1
-            ? 'Reverse active'
-            : f.armed
-              ? 'Spoilers armed'
-              : c.real
-                ? 'Manual systems'
-                : 'Automatic systems',
-      )
       // Keep reverse and spoiler annunciation even during rollout.
-      const system =
-        f.revOn || f.reverse > 0.1
-          ? 'REV ACTIVE'
-          : f.armed
-            ? 'SPLR ARM'
-            : c.real
-              ? 'SYS MAN'
-              : 'SYS AUTO'
+      set(detail, compact ? 'T+ ' + standbyTime(f.t) : systemsText(f, c, false))
       if (status.hidden === compact) status.hidden = !compact
-      if (compact) set(status, fault || system)
+      if (compact) set(status, fault || systemsText(f, c, true))
       table([
         ['Flaps', round(f.flaps * 100) + '%'],
         ['Brake', round((f.brakePressure || 0) * 100) + '%'],

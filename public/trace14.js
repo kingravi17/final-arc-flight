@@ -1,6 +1,7 @@
 import { replayMarker, replayMarkers } from './coach.js'
 import { speeds } from './fleet.js'
 import { departureSpeed } from './enroute.js'
+import { speedTarget } from './displays.js'
 const ft = 3.28084
 const dimensions = [
   ['Height', 'ft', (s) => s.h * ft],
@@ -39,8 +40,8 @@ export function reference(d, c, s) {
     if (c.takeoff && s.liftoff) return [departureSpeed(speeds(c, s)), 'Climb']
     if (c.takeoff) return [speeds(c, s).vr, 'Rotate']
     if (c.carrier && !s.contact) return [speeds(c, s).ref, 'Deck approach']
-    if (!c.gates && !c.sortie?.gearUp && !c.sortie?.powerOut && !s.contact)
-      return [speeds(c, s).ref, 'Approach']
+    const target = !s.contact && speedTarget(s, c)
+    if (target) return [target.knots, 'Approach']
   }
   if (!d && !c.takeoff && !c.gates && !c.abort && !s.contact) {
     if (c.carrier) return [Math.max(0,70-s.z)*Math.tan(3.5*Math.PI/180)*ft, '3.5° deck path']
@@ -71,7 +72,8 @@ export function openTrace(c, tape, review) {
   const end = tape.length - 1
   // Open the measurement responsible for the daily debrief tip.
   const landingAxis = {'Line up':3, 'Drift':3, 'Fast':1, 'Stall':1, 'Brake cue':7, 'Braking':7, 'Touchdown':2}
-  let d = c.gates ? 5 : c.takeoff || c.abort ? 1 : top?.landing ? landingAxis[top.label] ?? 0 : 0,
+  let d = c.gates ? 5 : c.takeoff || c.abort || c.sortie?.id === 'flaps' ? 1
+    : c.sortie?.id === 'reserve' ? 7 : top?.landing ? landingAxis[top.label] ?? 0 : 0,
     i = top?.index ?? end
   box.innerHTML = `<header><div><small>${c.a.id} · ${c.route ? 'FINAL APPROACH' : 'FLIGHT DATA'}</small><strong></strong></div><button type="button" aria-label="Close flight data">✕</button></header>
  <div class="traceLabel"><b></b><span></span></div>

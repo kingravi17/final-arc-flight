@@ -9,7 +9,7 @@ from verify import DIST, project, validate
 WORK=ROOT.parents[2]/'work'
 CACHE=WORK/'native25'
 LIST=ROOT/'listing'
-ROUTES={'carrier','crosswind','storm','drop','glide','wave','turn','scan','energy','qualify','emergency','gear','engine','brakes'}
+ROUTES={'carrier','crosswind','storm','drop','glide','wave','turn','scan','energy','qualify','emergency','gear','engine','brakes','flaps','reserve'}
 def check(condition,message):
     if not condition:
         raise RuntimeError(message)
@@ -54,7 +54,7 @@ def native_source_checks(jsroot):
     execute('node','-e',"""const x=require('xcode').project(process.argv[1]);x.parseSync();
     if(x.getFirstTarget().firstTarget.name!=='FinalArc')throw Error('Wrong target')""",
             ROOT/'ios/FinalArc.xcodeproj/project.pbxproj',cwd=jsroot)
-    for script in ['capture.mjs','webkit.mjs','native.js','verify-drills.mjs']:
+    for script in ['capture.mjs','apple-probe.mjs','webkit.mjs','native.js','verify-drills.mjs']:
         execute('node','--check',ROOT/script)
     for path in ['Info.plist','PrivacyInfo.xcprivacy']:
         check(bool(plistlib.loads((ROOT/'ios/FinalArc'/path).read_bytes())),path)
@@ -84,7 +84,9 @@ def tests(folder):
     for name in ('flight25-test.js','sorties26-test.js','v27-test.js','debrief27-test.js',
                  'v28-stick-test.js','v28-carrier-test.js','v28-test.js','storm29-test.js',
                  'fighter30-test.js','calibration30-test.js','control301-test.js',
-                 'fleet32-test.js','emergency32-test.js','route32-test.js','surprise32-test.js'):
+                 'fleet32-test.js','emergency32-test.js','route32-test.js','surprise32-test.js',
+                 'instruments33-test.js','traction33-test.js','flaps33-test.js',
+                 'reserve33-test.js','mixed33-test.js'):
         source=(ROOT.parent/name).read_text(encoding='utf-8-sig')
         # Extracted assets are already at the root. Only rewrite the import prefix.
         source=source.replace("'./public/","'./").replace("readFileSync('public/","readFileSync('")
@@ -127,7 +129,7 @@ def evidence(version,number,total,folder,webkit):
         lines.append('| '+n+' | '+format(file.stat().st_size,',')+' | '+chr(96)+sha(file)+chr(96)+' |')
     text=(ROOT/'ReportTemplate.md').read_text(encoding='utf8').format(
         version=version,number=number,date=datetime.date.today().strftime('%d %B %Y'),files='\n'.join(lines),
-        total=total,count=log['hashes'])
+        total=total,count=log['hashes'],links=len(ROUTES))
     (ROOT/'Artifacts.md').write_text(text,encoding='utf8')
     print('Release checks passed',*lines,sep='\n')
 
