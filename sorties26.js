@@ -333,6 +333,35 @@ function failureTip(c,f){
   return 'Bank right to line up, then centre the stick on RELEASE. Set full power as soon as you cross the ring.'
 }
 
+// Failed checks have zero points. Keep the actual readings alongside the limits.
+export function failureFacts(c,f){
+  const {id}=c.sortie, rows=[]
+  if(id==='brakes' && f.firstLock33!=null){
+    rows.push('First lock at '+Math.round(f.firstLock33)+' kt',
+      'Locked '+f.skid32.toFixed(1)+' s · Limit 3.0 s')
+  }
+  if(id==='flaps' && f.gateSpeed33!=null){
+    rows.push('Gate '+f.gateSpeed33.toFixed(1)+' kt · Target 146–154',
+      'Path '+(f.gateError33>0?'+':'')+f.gateError33.toFixed(1)+' ft · Limit ±30 ft')
+  }
+  if(id==='reserve' && f.contact){
+    rows.push('Touchdown at '+Math.round(f.contact.td)+' m',
+      (f.armedAt33?'Spoilers armed':'Spoilers late or off')+' · '+
+      (f.engage33==null?'No reverse':'Reverse at '+f.engage33.toFixed(1)+' s'))
+  }
+  if(id==='gear'){
+    rows.push('Gear '+Math.round(f.gear*100)+'% · Lock by 200 ft',
+      'Offset '+Math.abs(f.contact?.offset??f.x).toFixed(1)+' m · Limit 16 m')
+  }
+  if(id==='engine'){
+    if(f.rejectAt32)rows.push('Abort at '+Math.round(f.rejectSpeed32)+' kt · '+(f.rejectDelay32==null?'No response':'Response '+f.rejectDelay32.toFixed(2)+' s'))
+    else if(f.engineAt32) rows.push('Peak drift '+f.drift32.toFixed(1)+' m · Limit 24 m',
+      'Bank '+Math.abs(f.roll).toFixed(1)+'° · Below 12° at 500 ft')
+  }
+  if(f.ground && f.z>=c.target)rows.push('Crossed '+c.target+' m at '+Math.round(f.v)+' kt')
+  return rows.length?'<div class="flightFacts33"><span>'+rows.join('</span><span>')+'</span></div>':''
+}
+
 export function sortieReport(c,f){
   if (c.sortie.id==='flaps')return flapsReport(c,f)
   if (c.sortie.id==='reserve')return reserveReport(c,f)
@@ -605,7 +634,7 @@ export function flightOps(page,launch,get,save,replay,prepare,checkFlight){
       ${m.emergency?`<button id="cases32">All emergencies · ${done(group)} / ${group.length}</button>`:
         `<small>${done(group)} / ${group.length} cleared · Local bests</small>`}
     </div>
-    <div class="op26-results">${ok?labels:`<p>${m.objective}</p>`}</div>
+    <div class="op26-results">${ok?labels:failureFacts(c,f)||`<p>${m.objective}</p>`}</div>
     <div class="op26-actions">
       <button id="again" class="primary">Retry</button>
       ${tape.length>10?'<button id="review">Replay</button>':''}

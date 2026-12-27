@@ -347,3 +347,42 @@ body #game.liveHud:not(.review,.impact) #advanced #flaps.jammed33{--lamp:#ffbb75
  body #game.liveHud:not(.review,.impact) #advanced.reserve33 :is(#system,#rev){width:44px}
  #game #advanced.reserve33 button b,#game #advanced #flaps.jammed33 b{font-size:12px}
 }
+
+body #game.liveHud #hud #airWind:is([data-water=ahead],[data-water=over],[data-water=clear]){
+  background:#ffd58d!important;color:#221607!important;border-radius:4px;
+  font-weight:800;opacity:1;letter-spacing:.025em;text-shadow:none;line-height:1.15
+}
+body #game.liveHud #hud #airWind[data-water=over]{background:#ffae65!important}
+body #game.liveHud #hud #airWind[data-water=clear]{background:#81f1d4!important}
+@media(max-width:430px) and (orientation:portrait){
+ .op26-debrief .op26-results:has(>div:nth-child(4)){
+   display:grid;grid-template-columns:1fr 1fr;gap:9px 14px
+ }
+ .op26-debrief .op26-results:has(>div:nth-child(4)) div{
+   display:grid;grid-template-columns:1fr auto;align-items:baseline;text-align:left;gap:2px
+ }
+ .op26-debrief .op26-results:has(>div:nth-child(4)) b{font-size:13px;white-space:nowrap}
+ .op26-debrief .op26-results:has(>div:nth-child(4)) small{font-size:11px}
+}
+main .flightFacts33{display:flex;flex-flow:column;gap:4px;align-items:stretch;justify-content:center;width:100%;font:600 14px/1.35 var(--menu);color:#ffdfb4}
+main .exam32 .flightFacts33{padding-block:5px}
+
+main .op26-results:has(>.flightFacts33) .flightFacts33{display:flex;flex-direction:column;gap:4px;text-align:left}
+main .op26-results:has(>.flightFacts33) .flightFacts33 span{font-size:14px;color:#ffdfb4}
+@media(max-width:430px),(max-height:610px){
+ main article.pad:has(.exam32.outcome){padding:0}
+ main .exam32.outcome{padding:10px}
+ .exam32.outcome .eyebrow32{font-size:11px}
+ main .exam32.outcome h2{margin:4px 0 7px;font-size:21px}
+ main .exam32.outcome .legs32{margin:0 0 5px}
+ main .exam32.outcome .legs32 li{font-size:12px;padding:4px 1px;gap:2px}
+ main .exam32.outcome .legs32 li small{display:none}
+ main .exam32.outcome .op26-score{margin:3px 0;gap:4px;font-size:13px}
+ main .exam32.outcome .op26-score strong{font-size:25px}
+ main .exam32.outcome .op26-score small{font-size:10px}
+ main .exam32.outcome p{font-size:14px;margin:6px 0;line-height:1.25}
+ main .exam32.outcome .notes32{font-size:13px}
+ .exam32.outcome .line{font-size:13px}
+ main .exam32.outcome .op26-actions{padding:6px 0 0;gap:5px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ main .exam32.outcome .op26-actions button{min-width:0;min-height:44px;white-space:normal;font-size:13px;padding:4px 2px}
+}

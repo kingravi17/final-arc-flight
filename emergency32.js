@@ -131,7 +131,10 @@ function brakeProgress(f, dt) {
     f.grip32 = 1
   }
   if (f.v >= 65 && (f.waterAhead33 || f.water33)) f.release32 = true
-  if (f.grip32 < 1) f.skid32 += dt
+  if (f.grip32 < 1) {
+    f.firstLock33 ??= f.v
+    f.skid32 += dt
+  }
   f.brakeCue = !f.release32
 }
 

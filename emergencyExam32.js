@@ -1,6 +1,6 @@
 // Assessment mode deliberately uses the same airframes, limits and fault
 // integrators as the practice flights. Only the coaching layer changes.
-import {sortieFlight, sortieReport, incidents} from './sorties26.js'
+import {sortieFlight, sortieReport, incidents, failureFacts} from './sorties26.js'
 import {emergencyStatus} from './emergency32.js'
 import {tractionReadout, waterScene} from './traction33.js'
 import {airframe} from './fleet.js'
@@ -176,8 +176,8 @@ export function examBoard(page, launch, get, save, replay, open) {
     if(plan&&clean&&points>exact){
       save('draws33',[[plan.seed,points],...records().filter(row=>row[0]!==plan.seed)].slice(0,40))
     }
-    const matched=plan&&full ? '<p class="notes32">Same draw · '+(Math.max(exact,clean?points:0)||'No clean run')+
-      '<br>Best for this combination · '+(Math.max(prior,clean?points:0)||'No clean run')+'</p>':''
+    const matched=plan && (full||!report.ok) ? '<p class="notes32">Same draw · '+(Math.max(exact,clean?points:0)||'No clean run')+
+      (full?'<br>Best for this combination · '+(Math.max(prior,clean?points:0)||'No clean run'):'')+'</p>':''
     const advance=report.ok&&!full
     const title = !report.ok ? f.crash||f.failed||'Check failed' :
       full ? clean ? 'Check passed' : 'Practice complete' : 'Leg cleared'
@@ -185,10 +185,10 @@ export function examBoard(page, launch, get, save, replay, open) {
       plan&&full ? points>exact?'New draw best':'Draw best '+exact :
       record ? 'New personal best' : best(plan) ? 'Best '+best(plan) : 'Local score'
     page(`<section class="exam32 outcome">
-      <div class="eyebrow32">${label(plan)} · ${c.sortie.name}</div><h2>${title}</h2>
+      <div class="eyebrow32">${plan?'Draw '+plan.seed.toString(36).toUpperCase():label(plan)} · ${c.sortie.name}</div><h2>${title}</h2>
       ${strip(legs,plan)}
       <div class="op26-score"><strong>${points}</strong> / 3,000 <small>${mark}</small></div>
-      ${matched}<p>${report.tip}</p>
+      ${matched}${report.ok?'':failureFacts(c,f)}<p>${report.tip}</p>
       ${report.rows.map(r=>'<div class="line"><span>'+r.label+' · '+r.detail+'</span><b>'+r.score+'./'+r.max+'</b></div>').join('')}
       <div class="op26-actions"><button id="nextExam" class="primary">${advance?'Next flight →':'New check'}</button>
       ${plan&&!advance?'<button id="same33">Repeat draw</button><button id="share33">Copy challenge</button>':''}
