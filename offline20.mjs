@@ -8,7 +8,7 @@ const errors=[]
 p.on('pageerror',e=>errors.push(e.message))
 await p.goto(process.argv[2]+'/refresh')
 await p.waitForSelector('.cover')
-await p.waitForFunction(async()=> (await caches.keys()).includes('final-arc-v32.0.2')&&(await (await caches.open('final-arc-v32.0.2')).keys()).some(req=>req.url.includes('/site-')))
+await p.waitForFunction(async()=> (await caches.keys()).includes('final-arc-v32.0.3')&&(await (await caches.open('final-arc-v32.0.3')).keys()).some(req=>req.url.includes('/site-')))
 await p.tap('#loggingInfo');await p.uncheck('#sharePaths');await p.tap('#home');assert.match(await p.innerText('#loggingInfo'),/Device only/);await p.context().setOffline(true)
 await p.reload()
 await p.waitForSelector('#play')

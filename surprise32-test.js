@@ -13,7 +13,7 @@ test('Sydney failures show pre-call aborts, rolling stop-line speed and sub-tent
   assert.match(late,/Abort call at 109 kt/)
   assert.match(late,/Crossed 1320 m at 121 kt/)
   assert.match(failureFacts(c,{rolling:true,v:73.2,failed:'Early abort'}),/Aborted at 73 kt · No abort call/)
-  for(const [metres,text] of [[24.001,'over 24 m'],[24.012,'24.01 m'],[24.019,'24.02 m']]){
+  for(const [metres,text] of [[24,'24.00 m'],[24.001,'over 24 m'],[24.005,'over 24 m'],[24.005001,'24.01 m'],[24.012,'24.01 m'],[24.019,'24.02 m']]){
     assert.ok(failureFacts(c,{engineAt32:8,drift32:metres,roll:5}).includes(text))
   }
 })
