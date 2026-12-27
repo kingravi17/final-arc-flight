@@ -1,3 +1,4 @@
+import { waterLayout } from './traction33.js'
 import { airframe } from './fleet.js'
 import { clamp, papi, random } from './flight.js'
 // Frame the actual ground track in a crosswind. A camera spring tied to
@@ -350,6 +351,22 @@ export function draw(
   }
   rect('#273544', -32, 0, 64, a.len)
   rect(c.wet ? '#4e6070' : '#555c64', -26, 0, 52, a.len)
+  // The low-power renderer uses the same runway stations as the 3D pools.
+  if(c.sortie?.initial?.surfaceSeed33!=null){
+    const pools=f.pools33??waterLayout(c.sortie.initial.surfaceSeed33)
+    for (const {at,end,depth} of pools){
+      if (end < f.z-160 || at>f.z+650)continue
+      rect(night?'#204872':'#5387a8',-23,at,46,end-at)
+      const noise=random(at)
+      for(let i=0;i<32;i++){
+        const x=noise()*38-22, z=at+noise()*(end-at-1.6)
+        rect(i%4?'#bbf4ff5c':'#e7faffbe',x,z,2+noise()*4,.36+depth)
+      }
+      for(const x of [-22,.55,22]){
+        for (let z=at+4;z<end;z+=16)rect('#ffefb97a',x-.29,z-3,.58,3)
+      }
+    }
+  }
   const white = '#fff8e5'
   for (const sign of [-1, 1]) {
     rect(white, sign * 24 - 0.36, 0, 0.72, a.len)

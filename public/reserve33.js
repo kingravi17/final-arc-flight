@@ -62,6 +62,8 @@ function progress(c,f,u,dt){
   if (f.h<9 && u.y>.1 && !f.contact) f.pull33=(f.pull33||0)+dt*u.y
   if(!f.ground) return
   f.armedAt33??=f.armed
+  if(u.brake)f.brakedAt33??=f.t-f.touch
+  else if(f.brakedAt33!=null && f.v>1)f.brakeGap33=(f.brakeGap33||0)+dt
   f.brakeCue=true
   if(f.z>c.target){ f.failed='Stop line crossed'; f.done=true }
   else if(f.done && f.v===0) f.cleared26=true
@@ -92,18 +94,22 @@ export function reserveReport(c,f){
     rows.push({label,detail,max:maxPts,score:round(maxPts*max(0,1-loss)),tip})
   }
   const overshoot=f.z>c.target
+  const rolloutTip=f.brakedAt33==null || f.brakeGap33>.12 ?
+    'Hold the wheel brakes continuously, even as you stow reverse.' :
+    f.brakedAt33>.6 ? 'Braking started '+f.brakedAt33.toFixed(1)+' s after touchdown. Brake as the wheels settle.' :
+    'Touchdown at '+round(f.contact?.td??0)+' m. Shorten the flare slightly to leave more runway for braking.'
   let tip=!f.contact?'Stay near 128 kt and pull briefly at 25 ft.':
     !f.armedAt33?'Arm SPLR before contact. Weight on the wheels helps the remaining brakes.':
     response==null?'Select REV after the wheels settle and hold the brake at the same time.':
     response>1.5?'Reverse came in '+response.toFixed(1)+' s late. Engage as soon as REV unlocks.':
     f.contact.td>530?'Your touchdown used '+round(f.contact.td)+' m. Shorten the flare to leave more runway.':
-    'Hold the wheel brakes continuously, even as you stow reverse.'
+    rolloutTip
   if(overshoot && !ok)tip='Passed the line at '+round(f.v)+' kt. '+tip
   if(ok){
     add('Spoilers',200,f.armedAt33?0:1,f.armedAt33?'Armed':'Late','Arm SPLR before touchdown.')
     add('Reverse',300,min(1,max(0,(response??6)-.55)/3),response!=null?response.toFixed(2)+' s':'Unused','Engage reverse as the wheels settle.')
-    add('Stow',250,f.cutout33||f.stow33==null?1:abs(f.stow33-60)/16,f.cutout33?'Auto cut':f.stow33?round(f.stow33)+' kt':'Unused','Tap REV again around 60 kt to stow it.')
-    add('Stop',250,max(0,f.z-1340)/260,round(c.target-f.z)+' m spare','Hold the wheel brakes all the way to the stop.')
+    add('Stow',250,f.cutout33||f.stow33==null?1:abs(round(f.stow33)-60)/16,f.cutout33?'Auto cut':f.stow33?round(f.stow33)+' kt':'Unused','Tap REV again around 60 kt to stow it.')
+    add('Stop',250,max(0,f.z-1340)/260,round(c.target-f.z)+' m spare',rolloutTip)
     tip=rows.reduce((a,b)=>a.max-a.score>b.max-b.score?a:b).tip
   }
   const score=rows.reduce((s,row)=>s+row.score,0)

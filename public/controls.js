@@ -1206,6 +1206,9 @@ export function fly(c, exit, finish, journal, held = {}) {
         : 'GS ' + round(f.groundSpeed))
     set('airAgl', String(height))
     set('airVs', round(f.vs * 196.85) + ' fpm')
+    const waterSignal = f.waterAhead33 ? 'ahead' : f.water33 ? 'over' : f.t-f.clearAt33 < 1.8 ? 'clear' : ''
+    const waterLabel = $('#airWind')
+    if(waterLabel.dataset.water !== waterSignal)waterLabel.dataset.water=waterSignal
     if (c.sortie) c.sortie.hud(c,f,set,alert,keyTips)
     else if (!c.real && !c.manual && !trip && !f.ground && !f.rolling && !alert &&
              !f.stickX && !f.ap && Math.abs(f.roll) >= 3 && !c.flareDrill && !climb)

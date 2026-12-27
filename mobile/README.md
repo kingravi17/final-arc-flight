@@ -1,4 +1,4 @@
-# Final Arc mobile game · V32.0.0
+# Final Arc mobile game · V32.0.1
 
 [Store listing and review notes](listing/Store.md) · [Privacy](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/privacy.html) · [Support](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/support.html) · [Online game](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/)
 

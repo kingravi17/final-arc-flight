@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { start, step } from './public/flight.js'
 import { loadSite } from './public/geography.js'
-import { sortieFlight, sortieReport } from './public/sorties26.js'
+import { sortieFlight, sortieReport, failureFacts } from './public/sorties26.js'
 import { selectSystem } from './public/reserve33.js'
 import { replayMarker } from './public/coach.js'
 
@@ -62,6 +62,19 @@ test('Hydraulic loss stops inside 1,600 m in both seats and preserves the rollou
   assert.ok(tape.some(s => s.spoiler === 1 && s.revOn && s.reverse > .99))
   assert.ok(tape.some(s => s.stow33 && !s.revOn && s.reverse > .5))
   assert.deepEqual(start(c), start(sortieFlight('reserve')))
+})
+
+test('Reverse scoring follows the indicated speed and coaching reflects actual brake use', () => {
+  const {c,f}=fly()
+  for (const [speed,full] of [[59.49,false],[59.5,true],[59.94,true],[60.49,true],[60.51,false]]){
+    const stow=sortieReport(c,{...f,stow33:speed}).rows[2]
+    assert.equal(stow.score===250,full)
+    assert.equal(stow.detail,Math.round(speed)+' kt')
+  }
+  assert.match(sortieReport(c,{...f,z:1490}).tip,/Touchdown at/)
+  assert.match(sortieReport(c,{...f,z:1490,brakeGap33:1}).tip,/continuously/)
+  assert.match(failureFacts({sortie:{id:'brakes'}},{skid32:3,firstLock33:115.8}),/116 kt.*3.0 s/)
+  assert.match(failureFacts({sortie:{id:'flaps'}},{gateSpeed33:157.42,gateError33:33}),/157.4 kt.*146–154.*33.0 ft/)
 })
 
 test('Rollout commands respect wheel contact, speed and the end of the flight', () => {
