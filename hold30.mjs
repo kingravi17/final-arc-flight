@@ -132,6 +132,9 @@ try {
     await tick(300)
     if (await p.innerText('#camera') !== 'Cockpit') await p.tap('#camera')
     await resize(320, 568)
+    assert.ok(await p.evaluate(() =>
+      document.querySelector('#instruments').clientHeight === document.querySelector('#game').clientHeight
+    ), 'The centreline and control row must use the same viewport height')
     for (const selector of ['#rudL', '#rudR', '#gear', '#flaps', '#brake']) {
       assert.ok(await p.locator(selector).evaluate(el => {
         const r = el.getBoundingClientRect()
@@ -193,7 +196,10 @@ try {
   await tick(8200)
   assert.equal(await p.innerText('#flaps b'), '0%')
   await p.keyboard.press('f')
-  await tick(4200)
+  // Sample 49.8% and 50% in separate frames. Both round to 50%, but
+  // only the former should retain the in-transit arrow.
+  await tick(3900)
+  for (let i = 0; i < 15; i++) await tick(1000 / 60)
   assert.equal(await p.innerText('#flaps b'), '50%')
   assert.equal(await p.innerText('#gear b'), 'DOWN')
   await p.tap('#flaps')
