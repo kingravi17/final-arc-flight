@@ -210,7 +210,9 @@ function airborne(f, u, dt) {
     if(Math.abs(f.exitHeading28||0)>2 && !f.bankCommand) {
       f.freeTurn=f.bankCommand=true
       f.turnBlend=1
-      f.exitHeading28=0
+      // Keep the roll-out datum through a brief correction. In a crosswind
+      // a gust can sweep the air track across the original approach course.
+      // That alone is not a command to abandon the new heading.
     }
     if(f.bankDirection!==direction&&!f.bankCommand)f.bankTime=0
     f.bankDirection=direction
@@ -243,9 +245,11 @@ function airborne(f, u, dt) {
   if(!held && !f.bankCommand)f.freeTurn=false
   // Once committed, neutral stick requests level wings on the new course.
   // Never re-engage alignment just because heading wraps across north.
+  if (f.bankCommand && Math.abs(wrap(f.yaw-(f.exitHeading28||0)))>22) f.leftCourse32=true
   if(f.bankCommand && f.centred28>.28 && Math.abs(f.yaw)<1.2 && Math.abs(f.roll)<2) {
     f.bankCommand=f.freeTurn=false
-    f.exitHeading28=0
+    if (f.leftCourse32) f.exitHeading28=0
+    f.leftCourse32=false
   }
   f.turnBlend=clamp(f.turnBlend+(f.freeTurn?dt:-2.4*dt))
   if (held || Math.abs(rudder) > .08) f.lastSteer = f.t

@@ -1,7 +1,8 @@
 import { createServer } from 'node:http'
 import { readFile } from 'node:fs/promises'
 createServer(async (req, res) => {
-  const file = req.url === '/' ? 'index.html' : req.url.slice(1)
+  const [path] = req.url.split('?', 1)
+  const file = path === '/' ? 'index.html' : path.slice(1)
   try {
     if (!/^[\w.-]+$/.test(file)) throw Error()
     const data = await readFile('public/' + file)
@@ -12,6 +13,12 @@ createServer(async (req, res) => {
         html: 'text/html',
         css: 'text/css',
         png: 'image/png',
+        jpg: 'image/jpeg',
+        webp: 'image/webp',
+        woff2: 'font/woff2',
+        json: 'application/json',
+        wav: 'audio/wav',
+        mp3: 'audio/mpeg',
         webmanifest: 'application/manifest+json',
       }[file.split('.').pop()] || 'text/plain',
     )

@@ -1,8 +1,11 @@
-// Five local scenarios share the normal 60 Hz flight model, cameras and input.
+// Local scenarios share the normal 60 Hz flight model, cameras and input.
 // Keep the scenario on the configuration. Mutable telemetry belongs to the jet
 // so that a retry starts clean and an earlier replay frame remains unchanged.
 import ports from './ports.js'
 import {airframe} from './fleet.js'
+import {
+  emergencies, emergencyCue, emergencyProgress, emergencyScore, emergencyStatus, emergencyTip,
+} from './emergency32.js'
 
 const ft=3.28084
 const points=(weight,error,range)=>Math.round(weight*Math.max(0,1-Math.abs(error)/range))
@@ -11,14 +14,14 @@ const badge={Easy:'#81f4d7',Medium:'#ffd581',Hard:'#ffab86',Expert:'#ff9993'}
 const zone={x:46,z:-1490,r:46,level:-Math.max(2,ports.find(p=>p.id==='SXM').elev*.3048)}
 const profiles=[
   {
-    id:'wave',name:'Runway closed',airport:'SIN',type:'Go-around',level:'Easy',duration:46,
+    id:'wave',name:'Runway closed',airport:'SIN',type:'Go-around',level:'Easy',duration:49,
     objective:'Cross the cyan ring, then climb back to 500 ft without touching down.',
     plan:['Start 28 m left. Bank right briefly and centre the stick on RELEASE.','Hold 48% through the ring. On GO AROUND slide to full power or hold W.','Let the jet climb above the runway. Follow any bank cues to stay centred.'],
     opts:{aircraft:1,time:'Night',offset:-28,gates:[{z:-1050,x:0,h:70.7,radius:22}]},
     initial:{z:-2300,h:136.2},
   },
   {
-    id:'drop',name:'Lifeline',airport:'SXM',type:'Air drop',level:'Medium',duration:45,
+    id:'drop',name:'Lifeline',airport:'SXM',type:'Air drop',level:'Medium',duration:41,
     objective:'Drop one life raft within 46 m of the rescue boat.',
     plan:['Bank right, then centre the stick on RELEASE or HOLD.','Make small corrections if the arrows return. Level the wings before release.','On DROP NOW, tap DROP or press Space once. Keep flying until splashdown.'],
     opts:{aircraft:2,time:'Day',cross:4,gust:.3,offset:-40},
@@ -26,13 +29,13 @@ const profiles=[
     highlight:tape=>marker(tape,s=>s.package26,'Release'),
   },
   {
-    id:'turn',name:'Monsoon turn',airport:'COK',type:'Departure',level:'Medium',duration:41,
+    id:'turn',name:'Monsoon turn',airport:'COK',type:'Departure',level:'Medium',duration:43,
     objective:'At 500 ft, hold the departure heading and level the wings.',
-    plan:['Set full power with W or the lever. At 136 kt pull down to lift off, then let go.','At 150 ft bank fully right. Centre the stick on LEVEL and let the turn finish.','Aim for +20° from runway heading. Finish within 10° of target with less than 12° bank.'],
+    plan:['Set full power with W or the lever. At 148 kt pull down to lift off, then let go.','At 150 ft bank fully right. Centre the stick on LEVEL and let the turn finish.','Aim for +20° from runway heading. Finish within 10° of target with less than 12° bank.'],
     opts:{aircraft:2,time:'Dusk',wet:true,vis:'Rain',takeoff:true,cross:7,gust:1.4,seed:42},
   },
   {
-    id:'scan',name:'Valley survey',airport:'INN',type:'Mapping',level:'Hard',duration:49,
+    id:'scan',name:'Valley survey',airport:'INN',type:'Mapping',level:'Hard',duration:54,
     objective:'Scan three valley sites with the wings level and fly through each ring.',
     gearUp:true,
     plan:['Begin at 45% power. Bank right for about two seconds, then release.','Within 450 m of each ring, hold under 7° of bank for three seconds inside its corridor.','After each scan, wait for the ring to pass. Bank left for two seconds toward the next one.'],
@@ -43,31 +46,32 @@ const profiles=[
     ]},
   },
   {
-    id:'glide',name:'Silent final',airport:'MLE',type:'Power loss',level:'Expert',duration:48,
+    id:'glide',name:'Silent final',airport:'MLE',type:'Power loss',level:'Expert',duration:52,
     objective:'Glide over the lagoon and stop safely with both engines out.',
     plan:['Thrust and reverse are unavailable. Stay straight with the stick centred as the sink rate increases.','At 50 ft pull down for about 1½ seconds, then release to avoid a stall.','Hold BRAKE or Space after touchdown. A bounce can put you back in the air.'],
     opts:{aircraft:0,time:'Day',target:1320},
     initial:{z:-1400,h:175,v:145,power:0,groundSpeed:145},powerOut:true,trim:-2.1,
   }
 ]
+const operations=[...profiles,...emergencies]
 
 function marker(tape,match,label){
   const index=tape.findIndex(match)
   return index>=0?{index,label}:null
 }
 
-// Match the 140 kt trim in flight.js with the gear drag term removed.
-// The cargo and regional jets have different thrust-to-weight ratios.
+// Remove the gear drag term at this aircraft's reference speed. The
+// assisted power lever delivers 1,980 N per point on the Arc 320.
 function initialFor(m){
   if(!m.gearUp)return m.initial
   const profile=airframe(m.opts)
-  const boost=(profile.thrust/225000)/(profile.mass/54000)
-  const wheelDrag=.5*1.225*(140*.514444)**2*122.6*.019
+  const boost=profile.thrust/225000
+  const wheelDrag=.5*1.225*(profile.ref*.514444)**2*profile.area*.019
   return {...m.initial,gear:0,power:48-wheelDrag/(1980*boost)}
 }
 
 export function sortieFlight(id,pilotView=false){
-  const def=profiles.find(m=>m.id===id)
+  const def=operations.find(m=>m.id===id)
   if(!def) throw new Error('Unknown flight operation')
   const a=ports.find(p=>p.id===def.airport)
   return {
@@ -148,6 +152,11 @@ function progress(c,f,u,dt){
   const id=c.sortie.id
   if(f.crash || f.failed || f.cleared26) return
   if(f.stall)f.hadStall26=true
+  if(c.sortie.emergency){
+    const reason=emergencyProgress(c,f,u,dt,updateBearing)
+    if(reason!=null) finish(f,reason)
+    return
+  }
   if(id==='glide'){
     if(f.h<17 && !f.contact) f.pull26=(f.pull26||0)+Math.max(0,u.y||0)*dt
     if(f.done&&f.contact&&f.ground&&f.v===0)finish(f)
@@ -221,6 +230,7 @@ function stripe(f,dx){
   return correction(dx-eta)
 }
 export function sortieCue(c,f,keyTips=true){
+  if(c.sortie.emergency)return emergencyCue(c,f,keyTips)
   const id=c.sortie.id
   if(id==='glide'){
     if(f.ground)return ['WHEEL BRAKES',keyTips?'HOLD BRAKE · SPACE':'HOLD BRAKE']
@@ -230,7 +240,8 @@ export function sortieCue(c,f,keyTips=true){
   }
   if(id==='turn'){
     const h=n(f.heading)
-    if(f.rolling)return ['ROTATE AT 136 KT',(f.lever??0)<95?(keyTips?'FULL POWER · W':'SLIDE THRUST UP'):f.v>=136?'PULL DOWN ↓':'HOLD STRAIGHT']
+    const vr=airframe(c).vr
+    if(f.rolling)return ['ROTATE AT '+vr+' KT',(f.lever??0)<95?(keyTips?'FULL POWER · W':'SLIDE THRUST UP'):f.v>=vr?'PULL DOWN ↓':'HOLD STRAIGHT']
     // Leave time to climb clear of the low-altitude bank limit as roll builds.
     return ['TURN '+(h>=0?'+':'')+h+'° / +20°',f.h*ft<150?'RELEASE STICK':h>28?'← CORRECT':h>=15||f.roll>10&&h>13?'LEVEL · RELEASE':'FULL RIGHT →']
   }
@@ -274,7 +285,9 @@ function hud(c,f,set,alert,keyTips=!globalThis.matchMedia?.('(pointer: coarse)')
     set('airWind', 'AUTO LEVEL')
   if(id==='turn') set('airWind','LEVEL AT 500 FT')
   if(id==='drop') set('airWind','WIND → 4 KT')
-  if(!alert || id==='glide' && alert==='SINK RATE' && f.h<26)set('airPrompt',action)
+  if(c.sortie.emergency)set('airWind',emergencyStatus(c,f))
+  if(!alert || id==='gear' && alert==='GEAR NOT DOWN' ||
+      id==='glide' && alert==='SINK RATE' && f.h<26)set('airPrompt',action)
 }
 function instructions(m,keys=!globalThis.matchMedia?.('(pointer:coarse)').matches){
   if(keys)return m.plan
@@ -282,6 +295,7 @@ function instructions(m,keys=!globalThis.matchMedia?.('(pointer:coarse)').matche
     .replace('Bank right briefly and centre the stick on RELEASE.', 'Drag right for about 2 seconds. Let go on RELEASE. AUTO LEVEL settles the wings.')
     .replace(' or hold W.', '.')
     .replace(' or press Space once.', ' once.')
+    .replace(' or press G.', '.')
     .replace('with W or the lever', 'with the thrust slider')
     .replace('BRAKE or Space', 'BRAKE'))
 }
@@ -292,13 +306,14 @@ function pause(c,f,keys=!globalThis.matchMedia?.('(pointer:coarse)').matches){
 
 function failureTip(c,f){
   if(f.crash==='Stall'||f.hadStall26)return 'Release the pull earlier. Keep airspeed above the stall warning.'
+  if(c.sortie.emergency)return emergencyTip(c,f)
   if(c.sortie.drop){
     if(!f.package26)return 'Tap DROP when the timer reaches zero.'
     const {dx,delta}=aim(f)
     if(abs(dx)>abs(delta))return 'The raft drifted '+n(abs(dx))+' m '+(dx>0?'left':'right')+'. Bank '+(dx>0?'right':'left')+' earlier.'
     return 'Release '+(delta>0?'later':'earlier')+'. The raft landed '+n(abs(delta))+' m '+(delta>0?'short of':'beyond')+' the boat.'
   }
-  if(c.sortie.id==='turn')return f.rolling?'At 136 kt pull back and keep the wings level.':
+  if(c.sortie.id==='turn')return f.rolling?'At '+airframe(c).vr+' kt pull back and keep the wings level.':
     (f.heading<10?'Hold full right bank longer.':'Release the turn earlier.')+' Aim for +20° when you pass 500 ft.'
   if(c.sortie.id==='glide')return f.crash==='Runway excursion'?'Hold BRAKE as soon as the wheels settle. There is no reverse thrust.':
     'At 50 ft pull down for about 1½ seconds. Release before stall risk appears.'
@@ -316,7 +331,8 @@ export function sortieReport(c,f){
   }
   const id=c.sortie.id
   if(ok){
-    if(id==='wave'){
+    if(c.sortie.emergency)emergencyScore(c,f,add)
+    else if(id==='wave'){
       const g=f.ringPasses[0]
       const side=(x,y=0)=>Math.max(abs(x),abs(y))<.05?'centred':
         abs(y)>abs(x)?(y>0?'high':'low'):(x>0?'right':'left')
@@ -326,7 +342,7 @@ export function sortieReport(c,f){
     }else if(id==='turn'){
       add('Heading',500,f.heading-20,16,f.heading.toFixed(1)+'° / +20°',f.heading>20?'Centre the stick as soon as LEVEL appears.':'Hold right until LEVEL, then let go.')
       add('Bank',300,f.roll,18,abs(f.roll).toFixed(1)+'° at 500 ft','Release and let the wings settle before 500 ft.')
-      add('Liftoff',200,Math.max(0,f.liftoff-900),650,n(f.liftoff)+' m from start','Rotate promptly at 136 kt to use less runway.')
+      add('Liftoff',200,Math.max(0,f.liftoff-1050),650,n(f.liftoff)+' m from start','Rotate promptly at '+airframe(c).vr+' kt to use less runway.')
     }else if(id==='drop'){
       const {dx,delta}=aim(f)
       add('Release',400,delta,65,n(abs(delta))+' m '+(delta>0?'short':'long'),'Release a little '+(delta>0?'later.':'earlier.'))
@@ -438,8 +454,11 @@ const glyphs={
   turn:'M5 29V19Q5 5 19 5H36M29 1L36 5L29 11M17 23L24 15L29 21L34 17L40 27H15Z',
   scan:'M3 10V3H11M30 3H39V10M3 21V28H11M30 28H39V21M8 23L18 9L24 16L28 12L35 23M2 18H40',
   glide:'M1 7L10 6L25 14L38 17L34 21L17 15L13 21L10 20L10 13L3 11ZM17 28H39',
+  gear:'M3 5H39M9 5L21 15L33 5M21 5V23M15 19H11V28H16V19ZM26 19H31V28H26ZM16 23H26M5 32H37',
+  engine:'M34 17A13 13 0 1 1 8 17A13 13 0 1 1 34 17ZM24 17A3 3 0 1 1 18 17A3 3 0 1 1 24 17ZM21 14Q22 8 27 6M24 17Q30 18 32 23M21 20Q20 26 15 28M18 17Q12 16 10 11M4 4L38 30',
+  brakes:'M33 17A12 12 0 1 1 9 17A12 12 0 1 1 33 17ZM9 5Q-1 17 9 29M33 5Q43 17 33 29M21 10V18M21 23V24',
 }
-const art=m=>'op26-'+m.id+'.webp'
+const art=m=>m.art||'op26-'+m.id+'.webp'
 const glyph=m=>`<svg aria-hidden="true" viewBox="0 0 42 34" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="${glyphs[m.id]}"/></svg>`
 function map26(m){
   const paths={
@@ -447,9 +466,13 @@ function map26(m){
     wave:'M8 12l102 38q13 4 24 0L251 6',
     turn:'M28 57h95q22 0 43-8l82-39',
     scan:'M8 41q12-1 36-19t49-4l54 16l61 15q26 3 43-12',
-    glide:'M8 7L161 55Q170 59 184 59H239'
+    glide:'M8 7L161 55Q170 59 184 59H239',
+    gear:'M8 8L163 54Q180 59 192 59H244',
+    engine:'M8 58H72Q94 58 110 53L248 9',
+    brakes:'M8 15L87 52Q102 59 120 59H246'
   }
-  const marks={drop:[[205,62]],wave:[[103,48]],turn:[[143,55]],scan:[[65,14],[145,33],[216,50]],glide:[[166,57]]}
+  const marks={drop:[[205,62]],wave:[[103,48]],turn:[[143,55]],scan:[[65,14],[145,33],[216,50]],glide:[[166,57]],
+    gear:[[28,14],[69,26],[174,57]],engine:[[110,53],[149,41],[246,10]],brakes:[[100,57],[136,59],[169,59],[196,59],[246,59]]}
   return `<svg class="op26-map" viewBox="0 0 260 70" aria-hidden="true">
   <path d="M3 15H257M3 35H257M3 55H257M45 3V67M110 3V67M175 3V67M240 3V67" stroke="#dbfff71d"/>
   <path d="${paths[m.id]}" fill="none" stroke="#fdfffc" stroke-width="2.5" stroke-dasharray="6 4"/>
@@ -465,10 +488,40 @@ function dropMap(f){
   return `<div class="op26-target"><svg viewBox="0 0 120 120" aria-label="Splash location relative to the boat"><circle cx="60" cy="60" r="${ring}" fill="#83f5de24" stroke="#83f5de" stroke-width="1.5"/><path d="M7 60H113M60 7V113" stroke="#cffef960" stroke-dasharray="3 3"/><circle cx="60" cy="60" r="2" fill="white"/><circle cx="${x}" cy="${y}" r="4" stroke="white" stroke-width="1.5" fill="#ff7324"/></svg><span>${n(miss)} m from boat<small>Rescue radius 46 m</small></span></div>`
 }
 
-export function flightOps(page,launch,get,save,replay,prepare){
+export function flightOps(page,launch,get,save,replay,prepare,checkFlight){
   const $=s=>document.querySelector(s)
   const best=m=>Math.max(0,Math.min(1000,Number(get('express26-'+m.id))||0))
-  const done=()=>profiles.filter(m=>best(m)>0).length
+  const done=(group=profiles)=>group.filter(m=>best(m)>0).length
+  const emergencyCount=()=>done(emergencies)
+  const groupFor=m=>m.emergency?emergencies:profiles
+  function incidentCard(m){
+    const value=best(m)
+    const a=ports.find(p=>p.id===m.airport)
+    return `<button id="op26-${m.id}" class="incident32" style="--tone:${badge[m.level]}">
+      <span class="incident32-image">
+        <img alt="" width="920" height="530" src="${art(m)}">
+        <span>${glyph(m)}${m.airport}</span>
+      </span>
+      <span class="incident32-body">
+        <span class="incident32-meta">${m.type} · ${m.duration} s</span>
+        <strong>${m.name}</strong>
+        <span>${a.city} · ${airframe(m.opts).name}</span>
+        <span class="incident32-goal">${m.objective}</span>
+        <span class="incident32-foot"><b>${value?'✓ Best '+value:m.level}</b><span>Brief →</span></span>
+      </span>
+    </button>`
+  }
+  function emergencyBoard(cockpit=false){
+    const total=emergencies.reduce((sum,m)=>sum+best(m),0)
+    page(`<section class="emergency32" aria-labelledby="emergency32-title">
+      <div class="op26-head"><h2 id="emergency32-title">Emergency flights</h2><span>Practice ${emergencyCount()}/${emergencies.length}</span></div>
+      <div class="incident32-grid">${emergencies.map(incidentCard).join('')}</div>
+      <div class="incident32-total"><span>Practice bests · Local</span><b>${total.toLocaleString('en')} / 3,000</b></div>
+      ${checkFlight?.tile() || ''}
+    </section>`)
+    for(const m of emergencies)$('#op26-'+m.id).onclick=()=>brief(m,cockpit)
+    checkFlight?.bind()
+  }
   function tile(m){
     const value=best(m)
     return `<button id="op26-${m.id}" aria-label="${m.name} · ${m.type} · ${m.level}" class="op26-tile" style="--tone:${badge[m.level]}">
@@ -488,8 +541,8 @@ export function flightOps(page,launch,get,save,replay,prepare){
   function brief(m,cockpit=false){
     const c=sortieFlight(m.id,cockpit)
     const value=best(m)
-    const i=profiles.indexOf(m)
-    page(`<section class="op26-brief">
+    const group=groupFor(m),i=group.indexOf(m)
+    page(`<section class="op26-brief${m.emergency?' incident32-brief':''}">
       <div class="op26-preview" style="background-image:linear-gradient(180deg,#06132330 0%,#06132395 42%,#071728fa 96%),url('${art(m)}')">
         <div class="op26-top">${glyph(m)}${m.type}<span style="color:${badge[m.level]}">${m.level}</span></div>
         <h2>${m.name}</h2>
@@ -497,7 +550,7 @@ export function flightOps(page,launch,get,save,replay,prepare){
         <div class="op26-place">${c.a.city} · RWY ${c.a.rwy} · ${m.opts.time}</div>
       </div>
       <div class="op26-read">
-        <div class="op26-head"><h3>${airframe(c).name}</h3><span>~${minutes(m.duration)}</span></div>
+        <div class="op26-head"><h3>${airframe(c).name}</h3><span>${m.emergency&&value?'Best '+value+' · ':''}~${minutes(m.duration)}</span></div>
         <ol>${instructions(m).map(x=>`<li>${x}</li>`).join('')}</ol>
         <div class="op26-go">
           <select aria-label="Starting view" id="op26View"><option>Chase</option><option>Cockpit</option></select>
@@ -505,14 +558,16 @@ export function flightOps(page,launch,get,save,replay,prepare){
         </div>
         <div class="op26-foot">
           <button aria-label="Previous operation" id="prevOp26">←</button>
-          <small>${value?'Best '+value+' / 1,000 · ':'Local bests · '}Unranked</small>
+          ${m.emergency?'<button id="cases32">All emergencies</button>':
+            `<small>${value?'Best '+value+' / 1,000 · ':'Local bests · '}Unranked</small>`}
           <button aria-label="Next operation" id="nextOp26">→</button>
         </div>
       </div>
     </section>`)
     $('#op26View').selectedIndex=cockpit?1:0
     $('#launch26').onclick=()=>launch(sortieFlight(m.id,$('#op26View').selectedIndex===1))
-    const browse=d=>brief(profiles[(i+d+profiles.length)%profiles.length],$('#op26View').selectedIndex===1)
+    if(m.emergency)$('#cases32').onclick=()=>emergencyBoard($('#op26View').selectedIndex===1)
+    const browse=d=>brief(group[(i+d+group.length)%group.length],$('#op26View').selectedIndex===1)
     $('#prevOp26').onclick=()=>browse(-1)
     $('#nextOp26').onclick=()=>browse(1)
     prepare?.(c.a,c)
@@ -521,7 +576,8 @@ export function flightOps(page,launch,get,save,replay,prepare){
     const m=c.sortie, old=best(m), summary=sortieReport(c,f)
     const {ok,score,rows,tip}=summary
     if(ok&&score>old)save('express26-'+m.id,score)
-    const next=profiles[(profiles.findIndex(p=>p.id===m.id)+1)%profiles.length]
+    const group=groupFor(m)
+    const next=group[(group.findIndex(p=>p.id===m.id)+1)%group.length]
     const labels=ok?rows.map(r=>`<div><small>${r.label}</small><b>${r.score} / ${r.max}</b><span>${r.detail}</span></div>`).join(''):''
     page(`<section class="op26-debrief outcome">
     <div class="op26-report">
@@ -530,20 +586,23 @@ export function flightOps(page,launch,get,save,replay,prepare){
       <div class="op26-score"><strong>${score}</strong> / 1,000 <small>${score>old?'New best':old?'Best '+old:'Unranked'}</small></div>
       ${m.drop && f.miss26!=null?dropMap(f):''}
       <p>${tip}</p>
-      <small>${done()} / 5 cleared · Local bests</small>
+      ${m.emergency?`<button id="cases32">All emergencies · ${done(group)} / ${group.length}</button>`:
+        `<small>${done(group)} / ${group.length} cleared · Local bests</small>`}
     </div>
     <div class="op26-results">${ok?labels:`<p>${m.objective}</p>`}</div>
     <div class="op26-actions">
       <button id="again" class="primary">Retry</button>
       ${tape.length>10?'<button id="review">Replay</button>':''}
-      <button id="other">${ok?'Next op →':'Brief'}</button>
+      <button id="other">${ok?(m.emergency?'Next flight →':'Next op →'):'Brief'}</button>
     </div></section>`)
     $('#again').onclick=()=>launch(c)
+    if(m.emergency)$('#cases32').onclick=()=>emergencyBoard(c.pilotView)
     $('#other').onclick=()=>brief(ok?next:m,c.pilotView)
     if($('#review'))$('#review').onclick=()=>replay(c,tape)
   }
-  return {home,bind,result,open:id=>{
-    const op=profiles.find(m=>m.id===id)
+  return {home,bind,result,emergencyCount,open:id=>{
+    if(id==='emergency'){ emergencyBoard(); return true }
+    const op=operations.find(m=>m.id===id)
     if(!op)return false
     brief(op)
     return true

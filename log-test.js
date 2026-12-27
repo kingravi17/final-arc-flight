@@ -281,7 +281,7 @@ test('All six takeoff combinations earn full liftoff points at the briefing spee
       const rec = flightRecord(c, f, pilotID(200 + mission * 10 + craft), a)
       let rotation
       while (f.t < 70 && !f.done) {
-        if (f.v >= 136) rotation ??= f.t
+        if (f.v >= [136, 124, 148][craft]) rotation ??= f.t
         step(
           f,
           c,

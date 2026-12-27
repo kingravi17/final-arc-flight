@@ -1,4 +1,6 @@
 import { replayMarker, replayMarkers } from './coach.js'
+import { speeds } from './fleet.js'
+import { departureSpeed } from './enroute.js'
 const ft = 3.28084
 const dimensions = [
   ['Height', 'ft', (s) => s.h * ft],
@@ -34,9 +36,11 @@ export function reference(d, c, s) {
     ]
   if (d === 1) {
     if (c.abort) return [90, 'Abort speed']
-    if (c.takeoff) return [s.perf?.vr ?? 136, 'Rotate']
-    if (c.carrier && !s.contact) return [145, 'Deck approach']
-    if (!c.gates && !s.contact) return [s.perf?.ref ?? 140, 'Approach']
+    if (c.takeoff && s.liftoff) return [departureSpeed(speeds(c, s)), 'Climb']
+    if (c.takeoff) return [speeds(c, s).vr, 'Rotate']
+    if (c.carrier && !s.contact) return [speeds(c, s).ref, 'Deck approach']
+    if (!c.gates && !c.sortie?.gearUp && !c.sortie?.powerOut && !s.contact)
+      return [speeds(c, s).ref, 'Approach']
   }
   if (!d && !c.takeoff && !c.gates && !c.abort && !s.contact) {
     if (c.carrier) return [Math.max(0,70-s.z)*Math.tan(3.5*Math.PI/180)*ft, '3.5° deck path']

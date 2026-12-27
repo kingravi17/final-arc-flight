@@ -57,12 +57,13 @@ import {
   resolvedForces,
 } from './realistic.js'
 export function start(c) {
+  const jet = airframe(c)
   return {
     z: c.flareDrill ? -900 : -4550,
     x: c.offset ?? c.side * (c.hard ? 135 : 85),
     h: (c.flareDrill ? 1200 : 4850) * 0.0524,
-    v: 140,
-    vs: -3.7,
+    v: jet.ref,
+    vs: -(jet.ref - c.head) * .514444 * .0524,
     roll: 0,
     pitch: 0,
     yaw: 0,
@@ -76,7 +77,7 @@ export function start(c) {
     pitchRate: 0,
     brakePressure: 0,
     reverse: 0,
-    groundSpeed: 140 - c.head,
+    groundSpeed: jet.ref - c.head,
     heading: 0,
     wind: c.cross,
     ground: false,
@@ -133,17 +134,11 @@ export function papi(f) {
   return [2.5, 2.83, 3.17, 3.5].filter((x) => angle > x).length
 }
 // Point-mass flight mechanics. Velocities in m/s, forces in N, angles in radians internally.
-// The fictional jet is trimmed for 140 KIAS, full landing configuration.
+// Each wing is trimmed at its own full-flap reference speed.
 const kt = 0.514444,
   rad = Math.PI / 180,
-  gravity = 9.80665,
-  mass = 54000,
-  area = 122.6
-const reference = 140 * kt
+  gravity = 9.80665
 const densityAt = (h) => 1.225 * Math.exp(-Math.max(-400, h) / 9700)
-const dynamicRef = 0.5 * 1.225 * reference ** 2 * area
-const trimCL = (mass * gravity * Math.cos(3 * rad)) / dynamicRef
-const trimDrag = dynamicRef * (0.039 + 0.019 + 0.029 + 0.047 * trimCL ** 2)
 const gustStrength = (c) => c.gust ?? Math.abs(c.cross) * 0.073 + 0.22
 const windGradient = h => 0.72 + 0.28 * Math.pow(clamp(h / 105), 0.38)
 export function windAt(c, h, z, t) {
@@ -249,7 +244,7 @@ function physics(f, c, u, dt) {
   const profile = airframe(c),
     mass = f.perf?.mass ?? profile.mass,
     ratio = mass / 54000,
-    area = f.perf?.area ?? 122.6 * ratio
+    area = f.perf?.area ?? profile.area
   const boost = profile.thrust / 225000 / ratio
   if (f.done) return
   f.t += dt
@@ -282,13 +277,13 @@ function physics(f, c, u, dt) {
     f.v = (tas * Math.sqrt(rho / 1.225)) / kt
     f.pitch = follow(
       f.pitch,
-      clamp(u.y, 0, 1) * 12 * clamp((f.v - 85) / ((f.perf?.vr ?? 134) - 85)),
+      clamp(u.y, 0, 1) * 12 * clamp((f.v - 85) / (profile.vr - 87)),
       1.28,
     )
     f.attitude = f.pitch
     const q = 0.5 * rho * tas ** 2 * area
     f.flaps += clamp((u.flaps ?? f.flaps) - f.flaps, -dt / 8, dt / 8)
-    const lift = q * (0.48 + 0.32 * f.flaps + 0.096 * f.pitch)
+    const lift = q * (0.48 + profile.flapLift * f.flaps + (profile.slope + .002) * f.pitch)
     const thrust = profile.thrust * (f.power / 100) ** 1.22
     const accel =
       (thrust - q * (0.0415 + 0.029 * f.flaps + 0.00085 * f.pitch ** 2)) / mass -
@@ -301,10 +296,10 @@ function physics(f, c, u, dt) {
     f.z += f.vz * dt
     f.x += f.vx * dt
     if (Math.abs(f.x) > 25 || f.z > c.a.len) return fail('Runway excursion')
-    if (f.v > 188) return fail('Rotation missed')
+    if (f.v > profile.vr + 52) return fail('Rotation missed')
     if (f.t - (f.parkTime || 0) > 130) return fail('Departure timed out')
     if (f.parking) f.parkTime = f.t
-    if (lift > mass * gravity * 1.015 && f.v >= 132) {
+    if (lift > mass * gravity * 1.015 && f.v >= profile.vr - 4) {
       f.rolling = false
       f.liftoff = f.z
       f.offTime = f.t
@@ -315,7 +310,8 @@ function physics(f, c, u, dt) {
     return
   }
   const rudder = clamp(u.rudder || 0, -1, 1)
-  f.gear = clamp(f.gear + clamp((u.gear ?? 1) - f.gear, -dt / 5, dt / 5))
+  if (c.sortie?.moveGear) c.sortie.moveGear(f, u, dt)
+  else f.gear = clamp(f.gear + clamp((u.gear ?? 1) - f.gear, -dt / 5, dt / 5))
   f.flaps = clamp(f.flaps + clamp((u.flaps ?? 1) - f.flaps, -dt / 8, dt / 8))
   if (f.ground) {
     f.roll = follow(f.roll, 0, 4)
@@ -333,7 +329,7 @@ function physics(f, c, u, dt) {
     const decel =
       0.51 +
       0.000108 * relative ** 2 +
-      f.brakePressure * gravity * profile.brakes * (c.wet ? 0.135 : 0.202) +
+      f.brakePressure * gravity * profile.brakes * (f.grip32 ?? 1) * (c.wet ? 0.135 : 0.202) +
       f.reverse * 0.38
     f.v = Math.max(0, (speed - decel * dt) / kt)
     f.groundSpeed = f.v
@@ -425,9 +421,9 @@ function physics(f, c, u, dt) {
   // A separated wing loses pitch stability. Reduce the trim servo's
   // authority and model a nose drop, with room for a deliberate push.
   const drop = separated * (3.5 + 0.25 * clamp((f.alpha || 0) - critical, 0, 22))
-  const servo = clamp((pitchCommand - f.pitch) * 2.7 * profile.roll, -8, 8)
+  const servo = clamp((pitchCommand - f.pitch) * 2.7 * profile.pitch, -8, 8)
   const rate = c.real
-    ? u.y * 4.6 * profile.roll * authority
+    ? u.y * 4.6 * profile.pitch * authority
     : servo + separated * (4.6 * u.y - servo)
   // In assisted flight a deliberate forward push asks the pitch servo
   // to finish unloading. Realistic flight requires direct elevator input.
@@ -436,7 +432,7 @@ function physics(f, c, u, dt) {
     : clamp((f.unload || 0) + dt * clamp(-u.y - 0.12) * 4)
   const push = Math.min(0, u.y) * 5 * separated
   const assist = f.unload * clamp((f.alpha || 0) - critical + 6, 0, 6)
-  f.pitchRate = follow(f.pitchRate, rate - drop + push - assist, 6)
+  f.pitchRate = follow(f.pitchRate, rate - drop + push - assist, 6 * profile.pitch)
   f.pitch = clamp(f.pitch + dt * f.pitchRate, -48, 32)
   const trimAngle = Math.atan2(
     -Math.max(25, horizontal - wind.head * kt) * 0.05241,
@@ -447,7 +443,7 @@ function physics(f, c, u, dt) {
     : c.route
       ? (f.trim + f.pitch) * rad
       : c.takeoff
-        ? (9.5 + clamp((f.v - 155) * 0.1, -3, 4) + f.pitch * 0.78) * rad
+        ? (9.5 + clamp((f.v - profile.ref - 15) * 0.1, -3, 4) + f.pitch * 0.78) * rad
         : trimAngle + 5.4 * rad + f.pitch * rad
   f.attitude = pitch / rad
   f.alpha = (pitch - gamma) / rad
@@ -469,13 +465,13 @@ function physics(f, c, u, dt) {
   const onset = clamp((excess + 0.15 + separated * 4.8) / 1.45)
   f.separation = follow(separated, onset, onset > separated ? 5.5 : 1.52)
   const liftCurve =
-    (c.real ? 0.79 + 0.094 * 5.4 : trimCL) +
-    0.094 * (Math.min(f.alpha, critical) - 5.4) -
-    0.32 * (1 - f.flaps)
+    (c.real ? 0.47 + profile.flapLift + profile.slope * 5.4 : profile.trimCL) +
+    profile.slope * (Math.min(f.alpha, critical) - 5.4) -
+    profile.flapLift * (1 - f.flaps)
   const CL = clamp(
     liftCurve * (1 - 0.62 * f.separation) -
       0.025 * clamp(excess, 0, 13) +
-      (c.real ? 0.08 : 0.213) * ground,
+      (c.real ? 0.08 : profile.groundLift) * ground,
     -0.6,
     2.25,
   )
@@ -483,23 +479,24 @@ function physics(f, c, u, dt) {
     0.039 +
     0.019 * f.gear +
     0.029 * f.flaps +
-    0.047 * CL ** 2 * (1 - 0.36 * ground) +
+    profile.induced * CL ** 2 * (1 - 0.36 * ground) +
     0.00036 * f.slip ** 2 +
     0.016 * clamp(excess, 0, 35) +
     0.24 * f.separation
   const qS = 0.5 * rho * V * V * area
   const lift = CL * qS,
     drag = CD * qS
-  const thrust = c.sortie?.powerOut ? 0 : c.real
+  const indicatedThrust = c.sortie?.powerOut ? 0 : c.real
     ? rated(c, rho, V) * (f.power / 100) ** 1.5
     : c.takeoff && !c.route
       ? profile.thrust * 0.96444 * (f.power / 100) ** 1.22
       : Math.max(
           2000,
-          trimDrag * ratio -
+          profile.trimDrag -
             mass * gravity * Math.sin(3 * rad) +
             (f.power - 48) * 1980 * ratio * boost,
         )
+  const thrust = indicatedThrust * (f.thrustScale32 ?? 1)
   const forces = c.real
     ? resolvedForces(f, thrust, lift, drag, qS, gamma)
     : null
@@ -507,7 +504,7 @@ function physics(f, c, u, dt) {
     normal = forces?.normal ?? (lift * Math.cos(bank)) / mass,
     lateral =
       forces?.lateral ??
-      (lift * Math.sin(bank)) / mass + (c.manual ? rudder * 0.86 : 0)
+      (lift * Math.sin(bank)) / mass + (c.manual ? rudder * 0.86 : 0) + (f.sideForce32 || 0)
   const along = forward * Math.cos(gamma) - normal * Math.sin(gamma)
   f.vx += dt * (along * Math.sin(track) + lateral * Math.cos(track))
   f.vz += dt * (along * Math.cos(track) - lateral * Math.sin(track))
@@ -523,9 +520,9 @@ function physics(f, c, u, dt) {
   const minimum = c.real
     ? Math.sqrt(
         (2 * mass * gravity) /
-          (1.225 * area * maxLift(f.flaps) * Math.cos(bank)),
+          (1.225 * area * maxLift(f.flaps, profile) * Math.cos(bank)),
       ) / kt
-    : (114 + 14 * (1 - f.flaps)) / Math.sqrt(Math.max(0.5, Math.cos(bank)))
+    : (profile.stall + 14 * (1 - f.flaps)) / Math.sqrt(Math.max(0.5, Math.cos(bank)))
   // The published 1g minimum is a warning reference. An unloaded wing can
   // still be attached below it. Entry and recovery depend on incidence.
   f.stall = f.separation > (f.stall ? 0.11 : 0.18)

@@ -1,4 +1,4 @@
-# Final Arc mobile game · V30.1.4
+# Final Arc mobile game · V31.0.1
 
 [Store listing and review notes](listing/Store.md) · [Privacy](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/privacy.html) · [Support](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/support.html) · [Online game](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/)
 
@@ -36,6 +36,10 @@ The browser accepts each code at `/refresh?mission=CODE`. The mobile targets reg
 | carrier | Catch the wire | Fly the daylight carrier approach |
 | crosswind | Crosswind watch | Arrest on the ship at dusk |
 | storm | Black squall | Land in a night storm |
+| emergency | Emergency flights | Choose a single incident or attempt the three-leg check |
+| gear | Gear jam | Reset a simulated gear fault at night |
+| engine | Engine out | Counter asymmetric thrust on climb |
+| brakes | Anti-skid loss | Modulate the brake in rain |
 | energy | Daily checkride | Recover from a fast or slow approach and cross the speed gate |
 | qualify | Carrier flights | Practice a wire catch, wave-off or touch-and-go |
 

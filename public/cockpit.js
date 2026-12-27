@@ -1,5 +1,6 @@
 import * as T from './three.js'
-import { glass, ranges, displayRange, rangeLabel } from './displays.js'
+import { glass, ranges, displayRange, rangeLabel, speedTarget } from './displays.js'
+import { speeds } from './fleet.js'
 import { solarVector } from './sky14.js'
 import { clamp } from './flight.js'
 
@@ -81,9 +82,9 @@ export function runwayGlance(w, h, c, f) {
   const delta = Math.atan2(Math.sin(relative), Math.cos(relative))
   const front = ease((38 - Math.abs(delta) / rad) / 19)
   const approach = ease((-f.z - 180) / 980)
-  // Compensate for the forecast crab at the nominal 140 kt approach.
+  // Use the forecast crab at this aircraft's approach reference.
   // Basing this offset on live heading canceled part of the pilot's turn.
-  const crab = Math.asin(clamp(c.cross / 140, -0.4, 0.4))
+  const crab = Math.asin(clamp(c.cross / speeds(c, f).ref, -0.4, 0.4))
   return clamp(0.59 * (aim + crab), -0.097, 0.097) * wind * front * approach
 }
 
@@ -952,24 +953,13 @@ function updatePanel(b, c, f, mobile, layout) {
   g.fillRect(0, 0, 1536, 144)
   g.fillStyle = '#485460'
   g.fillRect(0, 139, 1536, 3)
-  const labels = ['', 'IAS  KT', 'HDG', 'ALT  FT', 'V/S', 'MAP']
-  if (c.route) {
-    labels[1] = f.t < f.adjustingUntil ? 'CRZ KT' : f.ap ? 'AP KT' : 'TGT KT'
-  }
+  const target = speedTarget(f, c)
+  const adjusting = c.route && f.t < f.adjustingUntil
+  const speedLabel = adjusting ? 'CRZ' : target?.label ?? (f.ground ? 'GS' : 'IAS')
+  const labels = ['', speedLabel + ' KT', 'HDG', 'ALT  FT', 'V/S', 'MAP']
   const values = [
     '',
-    Math.round(
-      c.route && f.t < f.adjustingUntil
-        ? f.selected + 240
-        : c.route
-          ? (f.speedBug ??
-            (c.sector === 0
-              ? 165
-              : c.sector === 2
-                ? 140
-                : (f.selected || 25) + 240))
-          : f.v,
-    ),
+    Math.round(adjusting ? f.selected + 240 : target?.knots ?? f.v),
     String(
       (360 + Math.round((f.course ?? c.a.hdg) + f.heading)) % 360,
     ).padStart(3, '0'),
@@ -980,22 +970,14 @@ function updatePanel(b, c, f, mobile, layout) {
   ]
   const slots = [-0.558, -0.35, -0.145, 0.07, 0.28, 0.49]
   if (mobile) {
-    labels[1] = c.route ? labels[1].split(' ')[0] : 'IAS'
+    labels[1] = speedLabel
     labels[3] = 'MSL'
     values[5] = values[5].replace(' KM', 'KM')
   }
-  // On phones the top corners already show IAS and vertical speed.
-  // Use the guidance strip for speed references and actual wing angle
-  // of attack. Retain the selected-speed control in full flight mode.
-  if (layout === 'micro') {
-    if (!c.route && !c.gates) {
-      labels[1] = c.takeoff ? 'VR' : 'VREF'
-      values[1] = Math.round(c.takeoff ? f.perf?.vr ?? 136 : f.perf?.ref ?? 140)
-    }
-    if (!f.rolling && !f.ground && Number.isFinite(f.alpha)) {
-      labels[4] = 'AOA'
-      values[4] = f.alpha.toFixed(1) + '°'
-    }
+  // The HUD already shows vertical speed. Give the tiny panel room for AOA.
+  if (layout === 'micro' && !f.rolling && !f.ground && Number.isFinite(f.alpha)) {
+    labels[4] = 'AOA'
+    values[4] = f.alpha.toFixed(1) + '°'
   }
   g.textAlign = 'center'
   const compactStrip = mobile || layout !== 'tapes'

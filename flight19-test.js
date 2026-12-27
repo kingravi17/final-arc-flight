@@ -176,7 +176,8 @@ test('Active unloading reattaches the wing after an altitude cost on all three a
       assert.ok(!f.stall && f.separation < 0.12)
       u.y = 0
       tick(4)
-      assert.ok(!f.done && !f.stall && f.v > 140 && f.h < entry - 15)
+      // Require a safe margin over this wing's current stall speed, including bank.
+      assert.ok(!f.done && !f.stall && !f.nearStall && f.v > f.stallSpeed * 1.15 && f.h < entry - 15)
     }
   }
 })

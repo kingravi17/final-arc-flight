@@ -1,9 +1,12 @@
 import { routeSurface, position } from './earth.js'
 import { conditions } from './live.js'
-import { enroute } from './enroute.js'
+import { enroute, departureSpeed } from './enroute.js'
+import { airframe } from './fleet.js'
 import coords from './coords.js'
 import { clamp, step } from './flight.js'
-const rad = Math.PI / 180
+const rad = Math.PI / 180,
+  kt = 0.514444,
+  gravity = 9.80665
 export function plan(from, to) {
   const [a, b] = coords[from.id].map((n) => n * rad),
     [x, y] = coords[to.id].map((n) => n * rad)
@@ -61,8 +64,7 @@ export function routeStep(f, c, u, dt) {
     c.geo = routeSurface(r)
     f.h += r.from.elev * 0.3048
     f.pull = 0
-    f.heading =
-      Math.atan2(f.vx - f.wind * 0.514444, f.vz + f.headwind * 0.514444) / rad
+    f.heading = Math.atan2(f.vx - f.wind * kt, f.vz + f.headwind * kt) / rad
   }
   if (joining) {
     f.z = s - L
@@ -99,26 +101,24 @@ export function routeStep(f, c, u, dt) {
     v = f.v
   const waypoint = track(r, s),
     err = waypoint - f.x
-  const range = Math.min(520, (d + 300) * 0.0524)
-  const target = Math.max(
-    0,
-    Math.min(Math.max(0, (s - (f.liftoff || 750)) * 0.115), range),
-  )
-  const climb = target < range && target < 520 && !f.ground
+  const climb = c.sector === 0
+  const slope = climb ? 0.115 : -0.0524
+  const target = Math.max(0, (climb ? s - (f.liftoff ?? s) : -d - 300) * slope)
+  // Allow about two seconds to round out from the 3-degree glide path.
+  const flareHeight = clamp(f.vz * 0.105, 6.5, 11)
   const phase = f.rolling
     ? 'ROLL'
     : f.ground
       ? 'BRAKE'
       : climb
         ? 'CLIMB'
-        : d > 9630
-          ? 'CRUISE'
-          : d > 5700
-            ? 'DESCENT'
-            : h > 10
-              ? 'FINAL'
-              : 'FLARE'
-  const spd = c.sector === 0 ? 165 : 140
+        : d > 5700
+          ? 'DESCENT'
+          : h > flareHeight
+            ? 'FINAL'
+            : 'FLARE'
+  const profile = airframe(c)
+  const spd = f.rolling ? profile.vr : climb ? departureSpeed(profile) : profile.ref
   const offset = track(r, s + 500) - waypoint
   // Blend runway and cruise reference headings through the terminal turns.
   function turn(a, b, q) {
@@ -141,48 +141,54 @@ export function routeStep(f, c, u, dt) {
     if (auto)
       Object.assign(u, {
         x: clamp(-f.x * 0.11, -1, 1),
-        y: v >= 136 ? 1 : 0,
+        y: v >= profile.vr ? 1 : 0,
         throttle: 100,
         brake: false,
       })
   } else if (!f.ground) {
-    if (h > 8 || d < 7500) u.gear = f.selectedGear ?? (d < 7500 ? 1 : 0)
-    u.flaps = f.selectedFlaps ?? (d < 7800 ? 1 : h > 90 ? 0 : 0.5)
-    // Feed forward required lift at indicated airspeed and close the loop on path deviation.
-    const required = 1.35 * (140 / Math.max(105, v)) ** 2
-    const alpha =
-      5.4 +
-      (required -
-        1.35 +
-        0.32 * (1 - f.flaps) -
-        0.213 * clamp(1 - h / 15) ** 1.6) /
-        0.094
-    const slope = climb ? 0.115 : d < 9630 ? -0.0524 : 0
-    const desiredVS = clamp(slope * f.vz + (target - h) * 0.146, -9.4, 13)
-    const path = Math.atan2(desiredVS, Math.max(50, f.vz)) / rad
-    f.trim = alpha + (climb ? 5.8 : d < 9630 ? -3 : 0)
-    // Cruise uses absolute attitude. The terminal model uses pitch relative
-    // to trim, so translate the state instead of snapping the nose to trim.
-    if (joining) f.pitch = f.attitude - f.trim
+    u.gear = f.selectedGear ?? (climb && h > 8 ? 0 : 1)
+    const clean = h > 90 && v > profile.ref + 10
+    u.flaps = f.selectedFlaps ?? (!climb ? 1 : clean ? 0 : 0.5)
+    // Limit the initial pull while the flight path catches up to rotation.
+    // Target the same sink rate in the flare at every field elevation.
+    const flare = phase === 'FLARE' && d < 400
+    const maxVS = climb ? Math.min(13, f.vs + 3.8) : 13
+    const desiredVS = flare
+      ? -1.6
+      : clamp(slope * f.vz + (target - h) * 0.146, -9.4, maxVS)
+    // A ground-referenced slope needs an air-relative pitch. Use the same
+    // dynamic pressure, flap lift and ground effect as the terminal wing.
+    const horizontal = Math.hypot(f.vz + f.headwind * kt, f.vx - f.wind * kt)
+    const path = Math.atan2(desiredVS, Math.max(50, horizontal))
+    const indicated = Math.max(profile.stall * 0.92, v) * kt
+    const qS = 0.5 * 1.225 * indicated ** 2 * profile.area
+    const weight = profile.mass * gravity
+    const required = weight * Math.cos(path) / qS
+    const ground = clamp(1 - h / 15) ** 1.6
+    const alpha = 5.4 +
+      (required - profile.trimCL +
+        profile.flapLift * (1 - f.flaps) -
+        profile.groundLift * ground) / profile.slope
+    f.trim = alpha + (climb ? 5.8 : -3)
+    // Rotation and cruise use absolute attitude. Translate both to pitch
+    // relative to terminal trim without snapping the nose to a new angle.
+    if (joining || f.offTime === f.t) f.pitch = f.attitude - f.trim
     if (auto) {
       const correction = clamp(err * 0.155 + (offset * f.vz) / 500, -15, 15)
       const rate = clamp(correction - f.vx, -5, 5)
       u.x = clamp((f.yaw + rate * 3.3) / 9.6, -1, 1)
-      const command = alpha + path + clamp((desiredVS - f.vs) * 0.32, -3, 3)
-      u.y = clamp((command - f.trim) / 8, -1, 1)
-      const feed = 47 + desiredVS * 3.3 - (1 - f.gear) * 4 - (1 - f.flaps) * 6
-      u.throttle = clamp(
-        feed +
-          (spd - v) * 4.5 +
-          clamp((spd - 140) * 0.56, 0, 15) +
-          9 * (d < 6000 ? 1 : 0),
-        0,
-        100,
-      )
-      if (h < 10 && d < 400) {
-        u.y = clamp((alpha - 1.55 - f.trim) / 8, -1, 1)
-        u.throttle = 12
-      }
+      const command = alpha + path / rad + clamp((desiredVS - f.vs) * 0.32, -3, 3)
+      const pitch = climb ? Math.min(14, command) : command
+      u.y = clamp((pitch - f.trim) / 8, -1, 1)
+      // At VREF, full configuration and -3 degrees this reduces to 48%.
+      const drag = qS *
+        (0.039 + 0.019 * f.gear + 0.029 * f.flaps +
+          profile.induced * required ** 2 * (1 - 0.36 * ground) +
+          0.00036 * f.slip ** 2)
+      const extra = drag - profile.trimDrag +
+        weight * (Math.sin(path) + Math.sin(3 * rad))
+      const feed = 48 + extra / (1980 * profile.thrust / 225000)
+      u.throttle = flare ? 12 : clamp(feed + (spd - v) * 4.5, 0, 100)
     }
   } else if (auto) {
     u.brake = true

@@ -168,7 +168,9 @@ export function levelDescription(m) {
       m.type === 'Takeoff' ? o.manual ? 'Manual gear' : 'Auto gear' : Math.abs(o.cross || 0)+' kt crosswind'
   }
 }
-export function briefingDiagram(m) {
+import { airframe } from './fleet.js'
+export function briefingDiagram(m, aircraft = 0) {
+  const jet = airframe({ aircraft })
   const {gates,abort,to,manual,target,zone} = m.options
   if (zone) return ''
   const items = m.options.carrier
@@ -176,9 +178,9 @@ export function briefingDiagram(m) {
     : gates
     ? gates.map((g,i) => ['Gate '+(i+1), g.x === 0 ? 'Centre' : Math.abs(g.x) + ' m ' + (g.x<0?'left':'right')])
     : abort ? [['Roll','Full thrust'],['At 90 kt','Idle + brake'],['Stop','≤ 1,050 m']]
-    : to ? [['Depart',m.id + ' · NAV'],['Take control','5 km out'],['Land',to + ' · 140 kt']]
-    : m.type === 'Takeoff' ? [['Power','100%'],['Rotate','136 kt'],['Climb',manual?'Gear up':'500 ft']]
-    : [['Final','140 kt'],['Flare','25 ft'],['Stop',target ? '±120 m' : 'On runway']]
+    : to ? [['Depart',m.id + ' · NAV'],['Take control','5 km out'],['Land',to + ' · ' + jet.ref + ' kt']]
+    : m.type === 'Takeoff' ? [['Power','100%'],['Rotate',jet.vr + ' kt'],['Climb',manual?'Gear up':'500 ft']]
+    : [['Final',jet.ref + ' kt'],['Flare','25 ft'],['Stop',target ? '±120 m' : 'On runway']]
   const points = gates ? gates.map((g,i)=>[42+98*i, 39-g.x*.44]) : null
   const gatesChart = points ? `<svg viewBox="0 0 280 78" aria-hidden="true"><path stroke="#7296ad" stroke-dasharray="5 4" d="M0 39H280"/><polyline points="0,39 ${points.map(p=>p.join(',')).join(' ')} 280,39" fill="none" stroke="#6cebd5" stroke-width="2"/>${points.map(([x,y])=>`<circle cx="${x}" cy="${y}" r="7" stroke="#f1c472" fill="#132239" stroke-width="3"/>`).join('')}</svg>` : ''
   return `<div class="briefMap20">${gatesChart}<div>${items.map(([step,val])=>`<span><small>${step}</small><b>${val}</b></span>`).join('')}</div>${gates?'<p>Offsets from centre · Each ring has a '+gates[0].radius+' m radius.</p>':''}</div>`

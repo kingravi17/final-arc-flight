@@ -6,6 +6,19 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
+## V31 · Emergency flights
+
+[Open the emergency hangar](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=emergency) and practise each incident with cues. Emergency check combines all three without steering prompts. One failure ends the run. You can restart a leg to practise, but only uninterrupted clears save a local check score out of 3,000. These flights do not affect the ranked daily leaderboard.
+
+| Aircraft | Rotation | Final | Emergency |
+| --- | ---: | ---: | --- |
+| Kite 90 | 124 kt | 128 kt | Hong Kong at night. Reset the jam and lock the gear by 200 ft. |
+| Arc 320 | 136 kt | 140 kt | Sydney. Lose the left engine at 100 ft and climb to 500 ft inside a 24 m corridor on either side. |
+| Atlas 76F | 148 kt | 152 kt | London in rain. Modulate wheel braking to avoid skidding for three seconds. Stop before 2,350 m. |
+| Kestrel F7 | — | 145 kt | Separate carrier flight model and qualifications. |
+
+These are standard game targets for fictional aircraft. Realistic mode derives indicated speeds from load, wing area and maximum lift. Throttle lag, lift, drag, pitch and roll response, and braking differ across the fleet. Full-flight automation tracks the selected aircraft. The failures and recovery steps are game mechanics only.
+
 ## Controls
 
 Pull the stick down to lift the nose. Push up to descend. Bank with the horizontal axis. Adjust the throttle on the right. On a keyboard use arrows, W and S for power, hold Space for brakes, C for the camera and J for the carrier hook. The Controls menu adjusts stick position, size, dead zone and sensitivity.

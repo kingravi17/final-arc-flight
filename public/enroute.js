@@ -2,6 +2,7 @@ import { airframe } from './fleet.js'
 import { clamp, windAt, turnBank, wrapHeading } from './flight.js'
 const kt = 0.514444,
   rad = Math.PI / 180
+export const departureSpeed = (profile) => profile.ref + 25
 // Reduced-order cruise model. Indicated speed is converted to true speed at
 // pressure altitude. Wind changes ground track without changing commanded IAS.
 export function enroute(f, c, u, dt) {
@@ -16,11 +17,13 @@ export function enroute(f, c, u, dt) {
   const phase =
     target === descent ? 'DESCENT' : target === climb ? 'CLIMB' : 'CRUISE'
   const slope = phase === 'CLIMB' ? 0.078 : phase === 'DESCENT' ? -0.0524 : 0
-  const selected = 265 + (f.selected || 25) - 25
+  // Retain the pilot's cruise selection. Limit it by the speed the aircraft
+  // can reach after departure or shed before the stabilised final.
+  const selected = 240 + (f.selected || 25)
   const speed = Math.min(
     selected,
-    165 + Math.max(0, s - 5000) * 0.002,
-    140 + Math.max(0, d - 9300) * 0.0024,
+    departureSpeed(profile) + Math.max(0, s - 5000) * 0.002,
+    profile.ref + Math.max(0, d - 9300) * 0.0024,
   )
   const wind = windAt(c, alt, f.z, f.t)
   const delta = (a, b, max) => a + clamp(b - a, -max * dt, max * dt)
@@ -36,8 +39,14 @@ export function enroute(f, c, u, dt) {
   const error = wrapHeading(intercept / rad - f.heading) * rad
   const capture = clamp(error * before * 3.15, -25, 25)
   const bank = turnBank(f, u.x, dt, capture, 30)
+  const response = 0.085 * (profile.thrust / profile.mass) / (225000 / 54000)
+  const addedDrag =
+    (f.gear * 0.3 + f.flaps * 0.45) * (f.v / (profile.ref + 5)) ** 2
   if (f.ap) {
-    u.throttle = clamp(46 + desired * 1.65 + (speed - f.v) * 4, 0, 100)
+    // Compensate for actual extension as the gear and flaps travel. Waiting
+    // for a speed error alone leaves the aircraft below VREF on final.
+    const feed = 46 + desired * 1.65 + addedDrag / response
+    u.throttle = clamp(feed + (speed - f.v) * 4, 0, 100)
     u.y = clamp((desired - f.vs) * 0.16, -1, 1)
     u.x = bank / 25
   }
@@ -60,14 +69,10 @@ export function enroute(f, c, u, dt) {
   const nextVS = delta(f.vs, follow(f.vs, climbVS, 0.8), 6.5)
   const verticalG = (nextVS - f.vs) / (9.81 * dt)
   f.vs = nextVS
-  const acceleration =
-    ((f.power - 46 - f.vs * 1.65) * 0.085 * (profile.thrust / profile.mass)) /
-    (225000 / 54000)
+  const acceleration = (f.power - 46 - f.vs * 1.65) * response
   // The pilot can unload before full reattachment. Reducing incidence
   // cuts the drag penalty, letting descent and thrust restore energy.
   const unloading = f.ap ? 1 : clamp(-u.y * 1.6)
-  // Manual extension in cruise adds drag even when NAV is flying.
-  const addedDrag = (f.gear * .30 + f.flaps * .45) * (f.v / 145) ** 2
   f.accel = clamp(acceleration - addedDrag, -3, 3.2) -
     separated * (2.5 + 0.7 * clamp(u.y) - 1.75 * unloading)
   f.v = clamp(f.v + dt * f.accel, 60, 365)
@@ -89,9 +94,13 @@ export function enroute(f, c, u, dt) {
   f.shear = wind.shear
   f.tas = tas / kt
   const load = 1 / Math.max(0.68, Math.cos(f.roll * rad))
-  f.stallSpeed = (128 - 14 * f.flaps) * Math.sqrt(load)
+  f.stallSpeed = (profile.stall + 14 * (1 - f.flaps)) * Math.sqrt(load)
   const slow = clamp((f.stallSpeed + 28 - f.v) / 28)
-  const equilibrium = Math.min(20, 2.1 + 4.5 * load * (140 / f.v) ** 2 + 6 * slow ** 2)
+  // With full flap the trimmed incidence at VREF matches the terminal wing.
+  const equilibrium = Math.min(
+    20,
+    2.1 + (4.5 - 1.2 * f.flaps) * load * (profile.ref / f.v) ** 2 + 6 * slow ** 2,
+  )
   const gamma = Math.atan2(f.vs - wind.up, tas) / rad
   const elevator = f.ap ? 0 : 4 * verticalG + slow * (u.y < 0 ? 7 : 2) * u.y
   const pitch = gamma + equilibrium + elevator
@@ -111,8 +120,15 @@ export function enroute(f, c, u, dt) {
   f.h += f.vs * dt
   f.t += dt
   const floor = c.geo.altitude(f.x, f.z)
-  f.flaps = delta(f.flaps, (u.flaps = f.selectedFlaps ?? (d < 12200 ? 1 : 0)), 0.125)
-  f.gear = delta(f.gear, (u.gear = f.selectedGear ?? (d < 10800 ? 1 : 0)), 0.2)
+  // First detent, gear, then landing flap. A manual lever selection takes
+  // precedence independently of the other lever until AP is re-engaged.
+  const aboveRef = f.v - profile.ref
+  const flap =
+    d < 12200 && aboveRef < 20 ? 1 : d < 20500 && aboveRef < 35 ? 0.5 : 0
+  u.flaps = f.selectedFlaps ?? flap
+  u.gear = f.selectedGear ?? (d < 14500 && aboveRef < 25 ? 1 : 0)
+  f.flaps = delta(f.flaps, u.flaps, 0.125)
+  f.gear = delta(f.gear, u.gear, 0.2)
   Object.assign(f, {
     phase,
     goal: target,

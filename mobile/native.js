@@ -52,7 +52,7 @@
       post('external',url.href)
     }
   },true)
-  const routes=['carrier','crosswind','storm','wave','drop','turn','scan','glide','energy','qualify']
+  const routes=['carrier','crosswind','storm','wave','drop','turn','scan','glide','energy','qualify','emergency','gear','engine','brakes']
   window.arcMission=code=>{
     if(!routes.includes(code))return false
     const active=document.querySelector('#game:not([hidden])')

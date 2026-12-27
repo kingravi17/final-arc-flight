@@ -1,4 +1,6 @@
 import { clamp } from './flight.js'
+import { airframe, speeds } from './fleet.js'
+import { departureSpeed } from './enroute.js'
 const white = '#f0f6ff',
   teal = '#58f9ca',
   mag = '#fc71fc',
@@ -9,6 +11,29 @@ const white = '#f0f6ff',
 const rad = Math.PI / 180,
   R = Math.round
 const bearing = (v) => String((R(v) + 360) % 360).padStart(3, '0')
+// The flight display, glareshield and enlarged panel share one speed bug.
+// A takeoff performance card retains VR after liftoff, even during climb.
+export function speedTarget(f, c) {
+  if (f.ground || c.gates || c.sortie?.gearUp || c.sortie?.powerOut) return null
+  if (c.abort) return f.abortNow ? null : { label: 'RTO', knots: 90 }
+  const profile = speeds(c, f)
+  if (f.rolling) return { label: 'VR', knots: profile.vr }
+  if (c.route && c.sector === 1)
+    return { label: f.ap ? 'AP' : 'TGT', knots: f.speedBug ?? (f.selected ?? 25) + 240 }
+  if (c.takeoff) return { label: 'CLB', knots: departureSpeed(profile) }
+  if (f.speedBug != null && !f.perf && f.speedBug !== profile.ref)
+    return { label: f.ap ? 'AP' : 'TGT', knots: f.speedBug }
+  return { label: 'VREF', knots: profile.ref }
+}
+
+export const fanSpeed = f => 22 + f.power * 0.755 + (f.reverse || 0) * 43
+export function systemFault(f, c) {
+  if (c.sortie?.powerOut) return 'BOTH ENG OUT'
+  if (f.thrustScale32 === 0.5) return 'L ENG OUT'
+  if (f.gearJam32) return 'GEAR JAM'
+  if (f.grip32 < 1) return 'SKID'
+  return ''
+}
 // vz is exactly zero in a beam-on pass. Preserve that vector and use
 // the aircraft heading only when the aircraft has no ground track.
 export function trackAngle(f) {
@@ -178,6 +203,8 @@ export function glass(
     hdg = (f.course ?? c.a.hdg) + f.heading
   if (mode === 0) {
     const pitch = f.attitude ?? (f.pitch ?? 0) + 2.4
+    const target = speedTarget(f, c)
+    const lowSpeed = !f.ground && !f.rolling && (f.stall || f.nearStall)
     const loc = clamp((f.err ?? -f.x) / 100, -1, 1),
       gs = clamp((f.h - (300 - f.z) * 0.0524) / 23, -1, 1)
     // A full-width attitude window for a 55–240 px screen. The drawer
@@ -192,7 +219,7 @@ export function glass(
       if (top) {
         fill(0, 0, 400, top, '#0c2130')
         fill(198, 12, 3, top - 24, '#476475')
-        readout(R(f.v), 10, 57, 62, f.stall ? amber : teal, 'left', 112)
+        readout(R(f.v), 10, 57, 62, lowSpeed ? amber : teal, 'left', 112)
         readout('KT', 177, 53, 34, white, 'right')
         readout('MSL', 216, 51, 33, white, 'left')
         readout(R(alt + (f.base ?? c.a.elev)), 390, 57, 60, teal, 'right', 118)
@@ -215,7 +242,7 @@ export function glass(
         const a = i === 0 ? 350 : i % 2 ? 23 : 46
         line(white, mobile ? 8 : i ? 4 : 6, [-a, i * 30], [a, i * 30])
       }
-      if (c.takeoff && (f.rolling || alt < 300) && f.v > 75)
+      if (c.takeoff && !c.abort && (f.rolling || alt < 300) && f.v > 75)
         for (const s of [-1, 1]) line(mag, 9, [s * 55, -72], [s * 98, -72])
       g.restore()
       {
@@ -280,24 +307,17 @@ export function glass(
       }
       return
     }
+    const speedMode = f.ground ? 'ROLLOUT'
+      : f.stall ? 'STALL'
+      : c.abort ? 'RTO'
+      : c.route && !f.rolling ? (f.ap ? 'A/THR' : 'THR')
+      : target?.label ?? 'SPEED'
     txt(
-      c.route && !f.rolling && !f.ground
-        ? f.ap
-          ? 'A/THR'
-          : 'THR'
-        : c.takeoff
-          ? f.rolling
-            ? 'T/O'
-            : 'CLIMB'
-          : f.ground
-            ? 'ROLLOUT'
-            : f.stall
-              ? 'STALL'
-              : 'SPEED',
-      58,
+      speedMode,
+      speedMode.length <= 4 ? 36 : 58,
       smallTray ? 28 : 24,
       19,
-      f.stall ? amber : teal,
+      lowSpeed ? amber : teal,
       'center',
       110,
     )
@@ -347,18 +367,12 @@ export function glass(
         a = i === 0 ? 214 : i % 2 ? 15 : 37
       line(white, 2, [-a, y], [a, y])
       // Separate the pitch labels from the bank arc and digital attitude.
-      if (
-        i &&
-        i % 2 === 0 &&
-        (!smallTray ||
-          (Math.abs(i) === 2 &&
-            Math.abs(y + pitch * 4.1) < 85 &&
-            y + pitch * 4.1 < 40))
-      )
+      const dy = y + pitch * 4.1
+      if (i && i % 2 === 0 && dy > -85 && dy < 40 && (!smallTray || Math.abs(i) === 2))
         for (const s of [-1, 1])
           txt(Math.abs(i * 5), s * 53, y + 6, compact ? 20 : 16)
     }
-    if (c.takeoff && (f.rolling || alt < 300) && f.v > 75) {
+    if (c.takeoff && !c.abort && (f.rolling || alt < 300) && f.v > 75) {
       // Target attitude on the pitch ladder, tied to the true aircraft horizon.
       line(mag, 4, [-63, -49.2], [-34, -49.2])
       line(mag, 4, [34, -49.2], [63, -49.2])
@@ -421,7 +435,10 @@ export function glass(
         const q = Math.floor(n / step) + j,
           y = 171 + (n / step - q) * 40
         if (q < 0) continue
-        if (smallTray && (y < 77 || y > 267 || Math.abs(y - 171) < 38)) continue
+        fill(speed ? x + 54 : x, y, 14, 2, white)
+        fill(speed ? x + 60 : x, y + 20, 8, 2, white)
+        const margin = smallTray ? 18 : 10
+        if (y < 58 + margin || y > 283 - margin || Math.abs(y - 171) < 20 + margin) continue
         txt(
           q * step,
           speed ? x + 28 : x + 42,
@@ -431,11 +448,13 @@ export function glass(
           'center',
           speed ? 50 : 62,
         )
-        fill(speed ? x + 54 : x, y, 14, 2, white)
-        fill(speed ? x + 60 : x, y + 20, 8, 2, white)
       }
-      if (speed)
-        fill(60, 171 + (n - (f.stallSpeed || 114)) * 4, 7, 200, '#ff4e35')
+      if (speed && !f.ground && !f.rolling) {
+        // Before the first physics tick the realistic card gives 1g VREF = 1.27 VS.
+        const stall = f.stallSpeed ?? (f.perf?.ref ? f.perf.ref / 1.27 : airframe(c).stall)
+        const top = clamp(171 + (n - stall) * 4, 58, 283)
+        fill(60, top, 7, 283 - top, '#ff4e35')
+      }
       g.restore()
       const boxLeft = smallTray && !speed ? 286 : x
       const boxWidth = smallTray ? (speed ? 76 : 90) : b
@@ -446,18 +465,19 @@ export function glass(
         boxLeft + boxWidth / 2,
         smallTray ? 185 : 180,
         smallTray ? 42 : speed ? 31 : n > 9999 ? 22 : 26,
-        teal,
+        speed && lowSpeed ? amber : teal,
         'center',
         boxWidth - 6,
       )
     }
-    txt(
-      R(f.speedBug || (c.takeoff ? (f.perf?.vr ?? 136) : 140)),
-      36,
-      smallTray ? 55 : 52,
-      20,
-      mag,
-    )
+    if (target) {
+      txt(R(target.knots), 36, smallTray ? 55 : 52, 20, mag)
+      const y = 171 + (f.v - target.knots) * 4
+      if (y >= 65 && y <= 276) {
+        const tip = smallTray && Math.abs(y - 171) < 25 ? 75 : 68
+        line(mag, 4, [tip + 8, y - 7], [tip, y], [tip + 8, y + 7])
+      }
+    }
     txt('MSL', 333, smallTray ? 55 : 52, 15, cyan)
     line(white, 2, [388, 65], [388, 279])
     line(teal, 5, [398, 171], [379, 171 - clamp(vs / 2000, -1, 1) * 104])
@@ -878,24 +898,32 @@ export function glass(
     )
   } else {
     const rev = f.reverse > 0.15
-    const n = 22 + f.power * 0.755 + f.reverse * 43
+    const bothOut = c.sortie?.powerOut
+    const leftOut = bothOut || f.thrustScale32 === 0.5
+    const n = bothOut ? 0 : fanSpeed(f)
+    const skid = f.grip32 < 1
     if (mobile) {
-      // Both fans share a power setting. Keep one large reading on the
-      // tiny panel and the two precision dials in the expanded display.
-      const gear = f.gear === 1 ? 'DN' : f.gear === 0 ? 'UP' : '…'
+      // Show the live fan alongside a failure on the tiny panel.
+      const gear = f.gearJam32 ? 'JAM' : f.gear === 1 ? 'DN' : f.gear === 0 ? 'UP' : '…'
       const level = R((f.ground ? f.brakePressure : f.flaps) * 100)
       const accent = rev ? amber : teal
       fill(0, 0, 400, 146, '#0c2130')
-      readout(rev ? 'REV' : 'N1', 15, 91, 96, rev ? amber : cyan, 'left', 140)
-      readout(R(n) + '%', 385, 91, 105, accent, 'right', 213)
+      if (bothOut) readout('BOTH OUT', 200, 91, 94, amber, 'center', 366)
+      else if (leftOut) {
+        readout('L OUT', 15, 91, 82, amber, 'left', 163)
+        readout('R ' + R(n) + '%', 385, 91, 82, accent, 'right', 191)
+      } else {
+        readout(rev ? 'REV' : 'N1', 15, 91, 96, rev ? amber : cyan, 'left', 140)
+        readout(R(n) + '%', 385, 91, 105, accent, 'right', 213)
+      }
       fill(15, 109, 370, 21, '#52667a')
       fill(15, 109, 370 * clamp(n / 100), 21, accent)
       fill(370, 105, 9, 29, '#ff7858')
       readout('GEAR', 12, 241, 96, white, 'left', 206)
-      readout(gear, 388, 241, 105, f.gear === 1 ? teal : amber, 'right', 155)
+      readout(gear, 388, 241, 105, gear === 'DN' ? teal : amber, 'right', 155)
       fill(0, 268, 400, 132, '#0c2130')
       readout(f.ground ? 'BRK' : 'FLP', 12, 368, 96, white, 'left', 148)
-      readout(level + '%', 388, 368, 104, teal, 'right', 216)
+      readout(skid ? 'SKID' : level + '%', 388, 368, 104, skid ? amber : teal, 'right', 216)
       return
     }
     if (brief) {
@@ -905,7 +933,8 @@ export function glass(
     } else txt('ENGINE  /  SYSTEMS', 200, 30, 23, cyan)
     for (const x of [101, 299]) {
       const y = 134
-      const angle = 168 + 2.05 * n
+      const failed = bothOut || (x === 101 && leftOut)
+      const angle = 168 + 2.05 * (failed ? 0 : n)
       arc(x, y, 72, 168, 374, '#52667a', brief ? 12 : 7)
       arc(x, y, 72, 168, angle, teal, brief ? 12 : 8)
       arc(x, y, 73, 365, 374, '#ff4938', brief ? 12 : 8)
@@ -916,7 +945,10 @@ export function glass(
         [x, y],
         [x + 65 * Math.cos(a), y + 65 * Math.sin(a)],
       )
-      if (brief) {
+      if (failed) {
+        fill(x - 62, y - 22, 124, 49, '#0c2130')
+        readout('OUT', x, y + 17, 45, amber, 'center', 118)
+      } else if (brief) {
         fill(x - 62, y - 22, 124, 49, '#0c2130')
         readout(n.toFixed(1), x, y + 19, 48, teal, 'center', 118)
       } else {
@@ -928,8 +960,8 @@ export function glass(
     for (const [i, [title, value, ok]] of [
       [
         'GEAR',
-        f.gear === 1 ? 'DOWN' : f.gear === 0 ? 'UP' : 'TRANSIT',
-        f.gear === 1,
+        f.gearJam32 ? 'JAMMED' : f.gear === 1 ? 'DOWN' : f.gear === 0 ? 'UP' : 'TRANSIT',
+        !f.gearJam32 && f.gear === 1,
       ],
       ['FLAPS', R(f.flaps * 100) + '%', f.flaps === 1],
       [
@@ -937,8 +969,10 @@ export function glass(
         c.real && !f.armed ? 'OFF' : f.ground ? 'DEPLOYED' : 'ARMED',
         !c.real || f.armed,
       ],
-      ['BRAKE', R(f.brakePressure * 100) + '%', true],
-      ['AOA', (f.alpha || 0).toFixed(1) + '°', !f.stall],
+      ['BRAKE', skid ? 'SKID' : R(f.brakePressure * 100) + '%', !skid],
+      f.ground && f.slipRisk32 != null
+        ? ['SKID RISK', R(f.slipRisk32 * 100) + '%', !(f.release32 || skid)]
+        : ['AOA', (f.alpha || 0).toFixed(1) + '°', !(f.stall || f.nearStall)],
     ].entries()) {
       if (smallTray) {
         const y = 167 + i * 46

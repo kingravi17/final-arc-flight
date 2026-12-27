@@ -4,6 +4,8 @@ import {
   displayRange,
   ranges,
   rangeLabel,
+  speedTarget,
+  systemFault,
 } from './displays.js'
 const $ = (s) => document.querySelector(s)
 const round = Math.round
@@ -166,13 +168,13 @@ export function initDock(c, commandDeck) {
   function refresh(f) {
     latest = f
     if (mode < 0) return
-    if (mode !== 2 && !status.hidden) status.hidden = true
+    if (mode === 1 && !status.hidden) status.hidden = true
     const navData = guidance(f, c)
     const course = f.course ?? c.a.hdg
     const height = round(f.h * 3.28084 + (f.base ?? c.a.elev))
     const pitch = (f.attitude ?? f.pitch ?? 0).toFixed(1) + '°'
     const gs = round(f.groundSpeed ?? 0)
-    const gear = f.gear < 0.01 ? 'Up' : f.gear > 0.99 ? 'Down' : 'Moving'
+    const gear = f.gearJam32 ? 'Jammed' : f.gear < 0.01 ? 'Up' : f.gear > 0.99 ? 'Down' : 'Moving'
     const cross =
       Math.abs(f.wind || 0) < 0.5
         ? 'Calm'
@@ -198,10 +200,15 @@ export function initDock(c, commandDeck) {
       ])
     } else if (mode === 0) {
       const bank = (smallTray ? 'Bank ' : 'Roll ') + round(f.roll) + '°'
+      const target = speedTarget(f, c)
+      const bug = target ? target.label + ' ' + round(target.knots) + ' kt' : ''
       set(header, 'Pitch ' + pitch + (smallTray ? '' : '   ·   ' + bank))
-      set(detail, smallTray ? bank : navData.action)
+      set(detail, smallTray ? bank : navData.action + (bug ? ' · ' + bug : ''))
+      const showTarget = smallTray && !!bug
+      if (status.hidden === showTarget) status.hidden = !showTarget
+      if (showTarget) set(status, bug)
       table([
-        ['Airspeed', round(f.v) + ' kt'],
+        [f.ground ? 'Ground speed' : 'Airspeed', round(f.v) + ' kt'],
         ['Altitude', height + ' ft'],
         ['Heading', h(course + (f.heading || 0))],
         ['Vertical', round(f.vs * 196.85) + ' fpm'],
@@ -211,11 +218,12 @@ export function initDock(c, commandDeck) {
       // ENG glass. Use that space for the two auxiliary instruments.
       const compact =
         (smallTray || innerWidth < 560) && game.classList.contains('cockpit')
+      const fault = systemFault(f, c)
       set(
         header,
         compact
           ? 'MSL ' + height + ' ft'
-          : 'Thrust ' + round(f.power) + '%   ·   Gear ' + gear,
+          : fault || 'Thrust ' + round(f.power) + '%   ·   Gear ' + gear,
       )
       set(
         detail,
@@ -239,7 +247,7 @@ export function initDock(c, commandDeck) {
               ? 'SYS MAN'
               : 'SYS AUTO'
       if (status.hidden === compact) status.hidden = !compact
-      if (compact) set(status, system)
+      if (compact) set(status, fault || system)
       table([
         ['Flaps', round(f.flaps * 100) + '%'],
         ['Brake', round((f.brakePressure || 0) * 100) + '%'],

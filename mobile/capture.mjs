@@ -19,10 +19,30 @@ const b=await chromium.launch({args:['--enable-gpu','--enable-unsafe-swiftshader
 const log={hashes:Object.keys(files).length,issues:[],unexpected:[],views:[],screenshots:[],rejectedOffline:0,bridge:[]}
 const operations={wave:'Runway closed',drop:'Lifeline',turn:'Monsoon turn',scan:'Valley survey',glide:'Silent final'}
 async function missionLinks(p){
+  await p.tap('#arrive')
+  const viewport=p.viewportSize()
+  for (const [width,height] of [[320,568],[568,320]]) {
+    await p.setViewportSize({width,height})
+    for (const index of [0,1,2]) {
+      await p.selectOption('#craft',{index})
+      const card=await p.locator('#aircraft32 .fleet32').evaluate(el=>{
+        const tip=el.querySelector('p'), select=document.querySelector('#craft')
+        const ctx=document.createElement('canvas').getContext('2d')
+        const style=getComputedStyle(select)
+        ctx.font=style.fontSize+' '+style.fontFamily
+        const space=select.clientWidth-parseFloat(style.paddingLeft)-parseFloat(style.paddingRight)-16
+        return {fits:ctx.measureText(select.selectedOptions[0].textContent).width<=space,
+          span:tip.clientWidth/el.clientWidth,ref:el.children[1].textContent}
+      })
+      assert.ok(card.span>.8 && card.fits, JSON.stringify({width,index,card}))
+      assert.ok(card.ref.includes(String([140,128,152][index])))
+    }
+  }
+  await p.setViewportSize(viewport)
   log.coldLinks=[]
   log.warmLinks=[]
   const routes={...operations,carrier:'Catch the wire',crosswind:'Crosswind watch',storm:'Black squall',
-                energy:'Daily checkride',qualify:'Carrier flights'}
+                emergency:'Emergency flights',gear:'Gear jam',engine:'Engine out',brakes:'Anti-skid loss',energy:'Daily checkride',qualify:'Carrier flights'}
   for(const [code,title] of Object.entries(routes)){
     await p.goto(base+'/?link='+code+'#'+code,{waitUntil:'domcontentloaded'})
     await p.waitForSelector('h2')

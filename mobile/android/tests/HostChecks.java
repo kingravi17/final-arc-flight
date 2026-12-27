@@ -35,7 +35,7 @@ import static org.robolectric.Shadows.shadowOf;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=36)
 public class HostChecks {
-    private final String[] codes={"carrier","crosswind","storm","drop","turn","glide","scan","energy","qualify","wave"};
+    private final String[] codes={"carrier","crosswind","storm","drop","turn","glide","scan","energy","qualify","emergency","gear","engine","brakes","wave"};
     private Intent link(String code){
         return new Intent(Intent.ACTION_VIEW,Uri.parse("finalarcflight://mission/"+code)).addCategory(Intent.CATEGORY_BROWSABLE);
     }

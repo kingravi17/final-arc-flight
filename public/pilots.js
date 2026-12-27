@@ -1,6 +1,7 @@
 import { routeStrip } from './assist.js'
 import ports from './ports.js'
 import { daily } from './flight.js'
+import { speeds } from './fleet.js'
 import { plan } from './route.js'
 import { fleetOptions } from './dispatch.js'
 const $ = (s) => document.querySelector(s)
@@ -31,8 +32,9 @@ export function pilotDesk(page, launch, get, save) {
  </form><div id="crewBrief" aria-live="polite"></div><button class="primary" id="boardFlight" form="crewPlan">Start pilot flight</button>
  <p>Tap the captain’s portrait or press P to exchange control. Moving the stick takes over immediately. Use 1× to change simulation speed.</p>`)
   const from = $('#fromPort'),
-    to = $('#toPort')
-  $('#craft').selectedIndex = get('craft6') || 0
+    to = $('#toPort'),
+    craft = $('#craft')
+  craft.selectedIndex = get('craft6') || 0
   let route
   const refresh = () => {
     if (from.value === to.value)
@@ -47,8 +49,11 @@ export function pilotDesk(page, launch, get, save) {
       btn.setAttribute('aria-pressed', a.id === u && b.id === v)
     }
     routeStrip($('#pilotProfile'), route)
-    $('#crewBrief').innerHTML =
-      `<b>Capt. ${pilots[selected]}</b>${$('#command').selectedIndex ? 'You have the controls. Tap my portrait when you want me to fly.' : `I’ll take us out of ${a.city} and bring us down at ${b.city}. Take over whenever you’re ready.`}`
+    const { vr, ref } = speeds({ aircraft: craft.selectedIndex })
+    const brief = $('#command').selectedIndex
+      ? `You have the controls. Rotate at ${vr} kt out of ${a.city}. Approach ${b.city} at ${ref} kt.`
+      : `I’ll rotate at ${vr} kt out of ${a.city} and fly the approach to ${b.city} at ${ref} kt.`
+    $('#crewBrief').innerHTML = `<b>Capt. ${pilots[selected]}</b>${brief}`
   }
   for (const b of document.querySelectorAll('.choice'))
     b.onclick = () => {
@@ -65,11 +70,11 @@ export function pilotDesk(page, launch, get, save) {
       to.value = d
       refresh()
     }
-  from.onchange = to.onchange = $('#command').onchange = refresh
+  from.onchange = to.onchange = craft.onchange = $('#command').onchange = refresh
   $('[data-route]').click()
   $('#crewPlan').onsubmit = (e) => {
     e.preventDefault()
-    save('craft6', $('#craft').selectedIndex)
+    save('craft6', craft.selectedIndex)
     const vis = $('#met').value
     launch({
       ...daily(),
@@ -77,7 +82,7 @@ export function pilotDesk(page, launch, get, save) {
       practice: true,
       route,
       a: route.from,
-      aircraft: $('#craft').selectedIndex,
+      aircraft: craft.selectedIndex,
       pilotView: true,
       takeoff: true,
       autopilot: !$('#command').selectedIndex,
@@ -93,13 +98,13 @@ export function pilotDesk(page, launch, get, save) {
     })
   }
 }
-export function captainReport(f, route) {
+export function captainReport(f, route, c = {}) {
   const dest = route.to
   switch (f.phase) {
     case 'ROLL':
       return f.v < 45
         ? 'Setting takeoff power.'
-        : f.v < 126
+        : f.v < (f.perf?.vr ?? f.speedBug ?? speeds(c, f).vr)
           ? 'Airspeed rising.'
           : 'Rotating.'
     case 'CLIMB':
@@ -143,7 +148,7 @@ export function crewDisplay(c, exchange) {
   let last = ''
   return (f, warning) => {
     const key =
-      warning || (f.ap ? captainReport(f, c.route) : name + ' standing by.')
+      warning || (f.ap ? captainReport(f, c.route, c) : name + ' standing by.')
     if (last === key && pilot.classList.contains('hand') === !f.ap) return
     last = key
     pilot.classList.toggle('hand', !f.ap)

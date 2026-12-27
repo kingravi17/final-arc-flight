@@ -24,7 +24,7 @@ PROJ = ROOT / 'ios/FinalArc.xcodeproj'
 SOURCE = ROOT / 'ios/FinalArc'
 ROUTES = dict(wave='Runway closed', drop='Lifeline', turn='Monsoon turn', scan='Valley survey',
               glide='Silent final', carrier='Catch the wire', crosswind='Crosswind watch',
-              storm='Black squall', energy='Daily checkride', qualify='Carrier flights')
+              storm='Black squall', emergency='Emergency flights', gear='Gear jam', engine='Engine out', brakes='Anti-skid loss', energy='Daily checkride', qualify='Carrier flights')
 HISTORY = ['#startMission', '#pause', '#resume', '#pause', '#quit']
 
 

@@ -10,7 +10,7 @@ const base='https://appassets.androidplatform.net'
 const routes={
     drop:'Lifeline',scan:'Valley survey',glide:'Silent final',wave:'Runway closed',turn:'Monsoon turn',
     carrier:'Catch the wire',crosswind:'Crosswind watch',storm:'Black squall',
-    energy:'Daily checkride',qualify:'Carrier flights',
+    emergency:'Emergency flights',gear:'Gear jam',engine:'Engine out',brakes:'Anti-skid loss',energy:'Daily checkride',qualify:'Carrier flights',
 }
 const mime={html:'text/html',js:'application/javascript',woff2:'font/woff2',jpg:'image/jpeg',webp:'image/webp',
     css:'text/css',json:'application/json',png:'image/png',txt:'text/plain',wav:'audio/wav',mp3:'audio/mpeg'}
@@ -50,7 +50,7 @@ try {
         assert.equal(await page.evaluate(id=>window.arcMission(id),code),true)
         await wait(title)
     }
-    console.log('10 fresh and 10 warm browser links passed with a persistent storage marker.')
+    console.log(Object.keys(routes).length, 'fresh and', Object.keys(routes).length, 'warm browser links passed with a persistent storage marker.')
     await page.evaluate(()=>{window.arcSmokeFlight=true;window.arcMission('storm')})
     const end=await wait('',true)
     assert.deepEqual(end.history,['#startMission','#pause','#resume','#pause','#quit'])

@@ -61,3 +61,17 @@ test('A held full stick at break power keeps turning through assisted handover',
     }
   }
 })
+
+test('A short second input leaves the retained storm approach course intact in a gust',()=>{
+  function heading(tap){
+    const f=carrierStart(c)
+    for(let i=0;i<21*60;i++){
+      const x=i<162 ? -1 : i>=720 && i<726 ? -tap : 0
+      carrierStep(f,c,{x,y:0,gear:1,flaps:1,throttle:57},1/60)
+    }
+    assert.ok(!f.done)
+    return f.heading
+  }
+  for(const amount of [.05,.5,1])
+    assert.ok(heading(amount)-heading(0)<.3)
+})

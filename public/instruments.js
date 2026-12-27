@@ -1,6 +1,7 @@
 import { streaks } from './rain14.js'
 import { replayMarker, replayMarkers } from './coach.js'
 import { clamp } from './flight.js'
+import { fanSpeed, speedTarget, systemFault } from './displays.js'
 const round = Math.round
 export function panel(f, c, cockpit) {
   const el = document.querySelector('#instruments')
@@ -115,7 +116,7 @@ export function panel(f, c, cockpit) {
     g.rect(-64, -64, 128, 128)
     g.clip()
     g.rotate(-f.roll / 57.296)
-    g.translate(0, (f.attitude ?? f.pitch + 2.4) * 2.7)
+    g.translate(0, (f.attitude ?? (f.pitch ?? 0) + 2.4) * 2.7)
     g.fillStyle = '#317ed1'
     g.fillRect(-120, -150, 240, 150)
     g.fillStyle = '#946142'
@@ -130,12 +131,16 @@ export function panel(f, c, cockpit) {
     line(gold, [-53, 0], [-23, 0], [-23, 7])
     line(gold, [53, 0], [23, 0], [23, 7])
     line(gold, [-3, 0], [3, 0])
-    const glide = clamp((f.h - (300 - f.z) * 0.0524) * 2.7, -43, 43)
-    const loc = clamp(-f.x * 0.55, -42, 42)
-    g.fillStyle = '#fa65e1'
-    g.fillRect(51, glide - 3, 10, 6)
-    g.fillRect(loc - 3, 51, 6, 10)
+    if (!f.ground && !c.takeoff && c.sector !== 1) {
+      const glide = clamp((f.h - (300 - f.z) * 0.0524) * 2.7, -43, 43)
+      const loc = clamp(-f.x * 0.55, -42, 42)
+      g.fillStyle = '#fa65e1'
+      g.fillRect(51, glide - 3, 10, 6)
+      g.fillRect(loc - 3, 51, 6, 10)
+    }
     g.restore()
+    const target = speedTarget(f, c)
+    const fault = systemFault(f, c)
     if (W > 600)
       for (const side of [-1, 1]) {
         const cx = W / 2 + side * (sz * 0.99),
@@ -145,14 +150,14 @@ export function panel(f, c, cockpit) {
         const rows =
           side < 0
             ? [
-                ['GS', round(f.groundSpeed) + ' KT'],
+                target ? [target.label, round(target.knots) + ' KT'] : ['GS', round(f.groundSpeed) + ' KT'],
                 ['V/S', round(f.vs * 196.85)],
                 ['AGL', round((f.clearance ?? f.h) * 3.28) + ' FT'],
               ]
             : [
-                ['N1', round(24 + f.power * 0.74) + '%'],
+                fault ? [fault, ''] : ['N1', round(fanSpeed(f)) + '%'],
                 ['FLP', round(f.flaps * 100) + '%'],
-                ['GEAR', f.gear === 1 ? 'DOWN' : 'UP'],
+                ['GEAR', f.gearJam32 ? 'JAM' : f.gear === 1 ? 'DOWN' : f.gear === 0 ? 'UP' : 'MOV'],
               ]
         rows.forEach(([k, v], i) => {
           label(
@@ -160,7 +165,7 @@ export function panel(f, c, cockpit) {
             cx,
             center + (i - 1) * b * 0.26 + 4,
             clamp(b * 0.12, 9, 15),
-            i ? mint : white,
+            i ? mint : side > 0 && fault ? gold : white,
           )
         })
       }

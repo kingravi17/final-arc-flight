@@ -333,7 +333,7 @@ test('All mission objectives are achievable with every airframe', async () => {
         const u = {
           x,
           y:
-            f.rolling && f.v >= 136
+            f.rolling && f.v >= fleet[ac].vr
               ? 1
               : f.h > 12 && !c.takeoff
                 ? clamp(((300 - f.z) * 0.0524 - f.h) * 0.025, -0.18, 0.18)
@@ -341,13 +341,16 @@ test('All mission objectives are achievable with every airframe', async () => {
           gear: c.takeoff && f.h > 8 ? 0 : 1,
           flaps: c.takeoff ? 0.5 : 1,
           throttle: c.takeoff ? (f.abortNow ? 0 : 100) : 48,
-          brake: f.abortNow || (f.ground && f.z > (c.wet ? 790 : 380)),
+          brake: f.abortNow || (f.ground && !c.wet && f.z > 380),
         }
-        if (c.zone) {
-          if (f.h > 9 && !f.contact)
-            u.y = clamp(((c.zone.aim - 22 - f.z)*.0524 - f.h)*.028, -.22,.22)
+        // Track lateral velocity rather than using a fixed crab correction for all wings.
+        if (c.zone && !f.ground)
+          u.x = clamp(-f.x * .025 - (f.vx || 0) * .095 - f.roll * .008, -.6, .6)
+        if (c.zone || (c.wet && !c.takeoff)) {
+          if (c.zone && f.h > 9 && !f.contact)
+            u.y = clamp(((c.zone.aim - (c.wet ? 4 : 30) - f.z)*.0524 - f.h)*.028, -.22,.22)
           // Steady back pressure near the ground cushions a faster sink.
-          if (f.h < 6.8 && !f.contact) u.y = c.wet ? .22 : .06
+          if (c.zone && f.h < 6.8 && !f.contact) u.y = c.wet ? .22 : .06
           if (f.ground) {
             if (!applyBrake && i % 10 === 0) {
               const trial={...f}

@@ -1,3 +1,4 @@
+import { airframe } from './fleet.js'
 import { centreError } from './carrier.js'
 // Optional, per-device goals. No multiplier and no changes to shared scores.
 const abortLimit = (aircraft) => [695, 640, 775][aircraft ?? 0]
@@ -14,7 +15,7 @@ export function goldGoal(m, aircraft = 0) {
       ' m. Keep runway drift within 2 m.'
     )
   if (m.type === 'Takeoff')
-    return 'Reach 500 ft at 160–166 kt with peak pitch at or below 14°. After liftoff, release the stick and ease power with S or the slider.'
+    return 'Reach 500 ft at ' + airframe({aircraft}).goldBand + ' kt with peak pitch at or below 14°. After liftoff, release the stick and ease power with S or the slider.'
   return 'Touch down within 2 m of centre at 300 ft/min or softer. Stop within 25 m of the line.'
 }
 // Once the optional gold goal has been missed, keep both the live attitude
@@ -69,8 +70,7 @@ export function precision(c, f, tape) {
     // Use the same resolution the pilot sees.
     return {
       ok:
-        Math.round(f.v) >= 160 &&
-        Math.round(f.v) <= 166 &&
+        Math.abs(Math.round(f.v) - airframe(c).climb) <= 3 &&
         !pitchOverLimit(peak),
       detail:
         Math.round(f.v) + ' kt at 500 ft · Peak pitch ' + peak.toFixed(1) + '°',
