@@ -312,25 +312,26 @@ function physics(f, c, u, dt) {
   const rudder = clamp(u.rudder || 0, -1, 1)
   if (c.sortie?.moveGear) c.sortie.moveGear(f, u, dt)
   else f.gear = clamp(f.gear + clamp((u.gear ?? 1) - f.gear, -dt / 5, dt / 5))
-  f.flaps = clamp(f.flaps + clamp((u.flaps ?? 1) - f.flaps, -dt / 8, dt / 8))
+  if (c.sortie?.moveFlaps) c.sortie.moveFlaps(f,u,dt)
+  else f.flaps = clamp(f.flaps + clamp((u.flaps ?? 1) - f.flaps, -dt / 8, dt / 8))
   if (f.ground) {
     f.roll = follow(f.roll, 0, 4)
     f.pitch = follow(f.pitch, 0, 2)
     f.attitude = follow(f.attitude ?? f.pitch, 0, 2)
     f.power = follow(f.power, 0, 1.64)
     f.brakePressure = follow(f.brakePressure, u.brake ? 1 : 0, 4.5)
-    f.reverse = follow(f.reverse, !c.sortie?.powerOut && u.brake && f.v > 52 ? 1 : 0, 2.25)
+    if (!c.sortie?.groundForce) f.reverse = follow(f.reverse, !c.sortie?.powerOut && u.brake && f.v > 52 ? 1 : 0, 2.25)
     f.heading = follow(f.heading, clamp(u.x + rudder, -1, 1) * 4, 1.96)
     const speed = f.v * kt,
       relative = speed + wind.head * kt
     f.vx = speed * (Math.sin(f.heading * rad) + wind.cross * 0.014 / 72)
     f.x += dt * f.vx
     // Rolling resistance, spoiler drag, speed-limited reverse and wet tyre friction.
-    const decel =
+    const decel = c.sortie?.groundForce?.(f,dt,relative,profile) ?? (
       0.51 +
       0.000108 * relative ** 2 +
-      f.brakePressure * gravity * profile.brakes * (f.grip32 ?? 1) * (c.wet ? 0.135 : 0.202) +
-      f.reverse * 0.38
+      f.brakePressure * gravity * profile.brakes * (f.grip32 ?? 1) * (f.surfaceGrip33 ?? 1) * (c.wet ? 0.135 : 0.202) +
+      f.reverse * 0.38)
     f.v = Math.max(0, (speed - decel * dt) / kt)
     f.groundSpeed = f.v
     f.vz = f.v * kt * Math.cos(f.heading * rad)

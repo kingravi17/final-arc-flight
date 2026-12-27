@@ -366,6 +366,7 @@ function sceneKey(c) {
     c.aircraft ?? 0,
     c.mission?.index ?? -1,
     c.sortie?.id || '',
+    c.sortie?.initial?.surfaceSeed33 ?? '',
     c.sector ?? 0,
     c.route?.to?.id || '',
     !!c.takeoff,

@@ -1,3 +1,5 @@
+import {surfaceRate, waterStatus} from './traction33.js'
+
 // All three incidents run in the same fixed-step simulation as ordinary
 // approaches and departures. Only the jet carries fault and response state.
 // Cues describe the next input, never move a control on the player's behalf.
@@ -119,7 +121,7 @@ function engineProgress(f,u) {
 // grip low until the pressure bleeds off, including below the risk band.
 function brakeProgress(f, dt) {
   const pressure = f.brakePressure
-  const rate = (f.slipRate32 ?? .25)*pressure - .7*(1-pressure)
+  const rate = f.slipRate32 == null ? .25*pressure - .7*(1-pressure) : surfaceRate(f)
   f.slipRisk32 = f.v < 65 && f.grip32 === 1
     ? 0 : min(1, max(0, f.slipRisk32 + rate*dt))
   if (f.slipRisk32 >= .73) f.release32 = true
@@ -128,6 +130,7 @@ function brakeProgress(f, dt) {
     f.release32 = false
     f.grip32 = 1
   }
+  if (f.v >= 65 && (f.waterAhead33 || f.water33)) f.release32 = true
   if (f.grip32 < 1) f.skid32 += dt
   f.brakeCue = !f.release32
 }
@@ -206,6 +209,7 @@ export function emergencyStatus(c, f) {
   const side = abs(f.x)<.5 ? 'CENTRED' : round(abs(f.x))+' M '+(f.x<0?'L':'R')
   if (f.rejectAt32) return max(0,round(1320-f.z))+' M LEFT'
   if (c.sortie.id === 'engine') return side+' / 24 M'
+  if (f.ground && f.slipRate32 != null) return waterStatus(f)
   if (f.ground && f.skid32 > 0) {
     const time = min(3, f.skid32).toFixed(1)
     return f.grip32 < 1 ? 'LOCK '+time+' / 3 S' : max(0, round(c.target-f.z))+' M · '+time+' S SKID'
@@ -231,9 +235,12 @@ export function emergencyTip(c, f) {
     if (abs(f.contact?.offset ?? f.x) > 16)
       return 'Start correcting as soon as the gear locks. Level the wings early so drift carries you towards the centreline.'
   }
+  if (f.skid32 >= 3 && f.slipRate32 != null)
+    return 'Three seconds of skidding damaged the tyres. Release when water is ahead. Wait for WATER CLEAR and risk at or below 12% before braking again.'
   if (f.skid32 >= 3) return 'The wheels locked for three seconds. Lift off the brake before risk reaches 100%. Reapply as risk falls below 12%.'
   if (!f.contact) return 'Keep the stick centred at 48% power. Make a short pull at 25 ft and release.'
   if (f.contact.td > 750) return 'You used '+round(f.contact.td)+' m before touchdown. Release the pull sooner to leave space for braking.'
+  if (f.slipRate32 != null) return 'Use the gaps between patches. Brake promptly on WATER CLEAR once skid risk falls to 12% or less.'
   return c.sortie.id === 'gear' ? 'Hold the brake as soon as the wheels settle.' : 'Brake as soon as the wheels settle. Release briefly when skid risk builds, then brake again.'
 }
 
@@ -254,8 +261,9 @@ export function emergencyScore(c, f, add) {
     add('Gear lock',400,max(0,260-f.lock32),85,round(f.lock32)+' ft','Select DOWN promptly once the fault resets.')
     add('Alignment',300,f.contact.offset,22,abs(f.contact.offset).toFixed(1)+' m off centre','Level the wings after the initial correction. Watch where the centreline is moving.')
   } else {
-    add('Grip',400,f.skid32,3,f.skid32.toFixed(1)+' s locked','Release before the risk reaches 100%.')
-    add('Stop',300,max(0,f.z-1950),450,round(c.target-f.z)+' m spare','Brake again when skid risk drops below 12%.')
+    const patches = f.slipRate32 != null
+    add('Grip',400,f.skid32,3,f.skid32.toFixed(1)+' s locked',patches ? 'Release when water is ahead or risk reaches 73%.' : 'Release before the risk reaches 100%.')
+    add('Stop',300,max(0,f.z-1950),450,round(c.target-f.z)+' m spare',patches ? 'Brake promptly once clear of water and below 12% risk.' : 'Brake again when skid risk drops below 12%.')
   }
   add('Touchdown',300,max(0,f.contact.sink-280),260,round(f.contact.sink)+' ft/min','At 25 ft make a short pull to soften touchdown.')
 }

@@ -138,7 +138,7 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V31.1.1</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V32.0.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   $('#trainingButton').onclick = training
   const seatChoice = main.querySelector('select#seat,select#command')
   if (seatChoice) {
@@ -294,8 +294,8 @@ function home() {
  ${ops.carrierBoard()}
  ${express.home(`<button type="button" id="emergency32">
     <svg viewBox="0 0 42 42" width="38" height="38" aria-hidden="true"><path d="M18.4 6q2.6-4.6 5.2 0l15.8 27.5Q41 37 37 37H5q-4 0-2.4-3.5Z" stroke="currentColor" stroke-width="2.5" fill="none"/><path d="M21 15v9m0 6v.2" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
-    <span><strong>Emergency flights</strong><small>Gear jam · Engine out · Anti-skid loss</small></span>
-    <b>${express.emergencyCount()}/3 →</b></button>` + exam27.tile(c))}
+    <span><strong>Emergency flights</strong><small>Five emergencies · Two checks</small></span>
+    <b>${express.emergencyCount()}/5 →</b></button>` + exam27.tile(c))}
  <button id="pilots">${portrait(0)}${portrait(1)}<span><strong>Pilot mode</strong><small>Fly with a captain · Mountain routes</small></span><b>→</b></button><aside class="operations"><div class="flightTitle">Free flight</div>
  <button id="full">${icon('logo')}<span>Full flight<small>Airport to airport</small></span></button>
  <button id="realistic">${icon('target')}<span>Realistic mode<small>Manual procedures</small></span></button>
@@ -1089,6 +1089,6 @@ if (['#carrier','#crosswind','#storm'].includes(location.hash)) {
 } else if(location.hash==='#energy'){
   exam27.brief()
   try { history.replaceState(null,'',location.pathname+location.search) } catch {}
-} else if (location.hash && express.open(location.hash.slice(1))) {
+} else if (location.hash && (exam32.openDraw(location.hash) || express.open(location.hash.slice(1)))) {
   try { history.replaceState(null,'',location.pathname+location.search) } catch {}
 } else home()
