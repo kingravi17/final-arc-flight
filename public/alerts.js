@@ -11,6 +11,7 @@ export function gearWarning(c, f) {
 }
 
 export function warning(c, f) {
+  if (f.rejectAt32 && !f.done) return 'ABORT · STOP'
   if (f.ground || f.rolling || f.done) return ''
   if (f.stall) return 'STALL · NOSE DOWN'
   if (f.nearStall) return 'STALL RISK · EASE STICK'

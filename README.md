@@ -19,6 +19,8 @@ The GitHub Pages edition stores scores and flight paths locally. The Cloudflare 
 
 These are standard game targets for fictional aircraft. Realistic mode derives indicated speeds from load, wing area and maximum lift. Throttle lag, lift, drag, pitch and roll response, and braking differ across the fleet. Full-flight automation tracks the selected aircraft. The failures and recovery steps are game mechanics only.
 
+**Surprise check** shuffles the three legs and changes gear travel before the jam, which side of centre you start on, the brake grip profile and which engine fails. On the Sydney takeoff roll an ABORT warning can replace the airborne failure. Pull thrust to idle and hold the brake to stop before 1,320 m. If the runway stays clear, rotate at 136 kt and counter the failed engine. The same fault plan is retained during a restart. A new run draws a fresh plan. Surprise scores have a separate local record.
+
 ## Controls
 
 Pull the stick down to lift the nose. Push up to descend. Bank with the horizontal axis. Adjust the throttle on the right. On a keyboard use arrows, W and S for power, hold Space for brakes, C for the camera and J for the carrier hook. The Controls menu adjusts stick position, size, dead zone and sensitivity.

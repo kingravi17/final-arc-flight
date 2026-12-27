@@ -29,7 +29,7 @@ export function speedTarget(f, c) {
 export const fanSpeed = f => 22 + f.power * 0.755 + (f.reverse || 0) * 43
 export function systemFault(f, c) {
   if (c.sortie?.powerOut) return 'BOTH ENG OUT'
-  if (f.thrustScale32 === 0.5) return 'L ENG OUT'
+  if (f.thrustScale32 === 0.5) return f.rightOut32 ? 'R ENG OUT' : 'L ENG OUT'
   if (f.gearJam32) return 'GEAR JAM'
   if (f.grip32 < 1) return 'SKID'
   return ''
@@ -899,7 +899,7 @@ export function glass(
   } else {
     const rev = f.reverse > 0.15
     const bothOut = c.sortie?.powerOut
-    const leftOut = bothOut || f.thrustScale32 === 0.5
+    const leftOut = bothOut || (f.thrustScale32 === 0.5 && !f.rightOut32)
     const n = bothOut ? 0 : fanSpeed(f)
     const skid = f.grip32 < 1
     if (mobile) {
@@ -909,7 +909,10 @@ export function glass(
       const accent = rev ? amber : teal
       fill(0, 0, 400, 146, '#0c2130')
       if (bothOut) readout('BOTH OUT', 200, 91, 94, amber, 'center', 366)
-      else if (leftOut) {
+      else if (f.rightOut32) {
+        readout('L ' + R(n) + '%', 15, 91, 82, accent, 'left', 191)
+        readout('R OUT', 385, 91, 82, amber, 'right', 163)
+      } else if (leftOut) {
         readout('L OUT', 15, 91, 82, amber, 'left', 163)
         readout('R ' + R(n) + '%', 385, 91, 82, accent, 'right', 191)
       } else {
@@ -933,7 +936,7 @@ export function glass(
     } else txt('ENGINE  /  SYSTEMS', 200, 30, 23, cyan)
     for (const x of [101, 299]) {
       const y = 134
-      const failed = bothOut || (x === 101 && leftOut)
+      const failed = bothOut || (x === 101 ? leftOut : f.rightOut32)
       const angle = 168 + 2.05 * (failed ? 0 : n)
       arc(x, y, 72, 168, 374, '#52667a', brief ? 12 : 7)
       arc(x, y, 72, 168, angle, teal, brief ? 12 : 8)

@@ -1,0 +1,84 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { start,step } from './public/flight.js'
+import { checkLeg,checkOutcome,surprise } from './public/emergencyExam32.js'
+import { loadSite } from './public/geography.js'
+import { warning } from './public/alerts.js'
+
+const sites = {}
+async function fly(plan,previous=[],delay=.35,keys=false,ignore=false){
+  const c=checkLeg(previous,false,plan)
+  c.geo=sites[c.a.id]??=await loadSite(c.a)
+  const f=start(c)
+  let x=0,y=0,gear=f.gear,brake=false,throttle=f.power
+  const observed=[]
+  for(let i=0;i<6000&&!f.done;i++){
+    const ui={}, alert=warning(c,f)
+    c.sortie.hud(c,f,(id,s)=>ui[id]=s,alert,keys)
+    if(ui.airPhase!==observed.at(-1)) observed.push(ui.airPhase)
+    // Instrument-driven test pilot. No preview of the next incident.
+    if(c.takeoff){
+      if(ui.airPrompt.includes('ABORT') && !ignore){
+        if(f.t-f.rejectAt32>=delay){
+          throttle=Math.max(0,throttle-(keys ? .5 : 4))
+          brake=true
+        }
+      }else{
+        y=f.rolling && f.v>=136 ? 1 : 0
+        if(!f.rolling && f.h>8)gear=0
+        x=f.correct32||0
+      }
+    }else{
+      if(c.sortie.id==='gear'){
+        gear=f.gearJam32?0:1
+        x=f.bearing26==='right'?1:f.bearing26==='left'?-1:0
+      }
+      y=f.h*3.28084<25 && !f.contact && !(f.pull32>=.36)?1:0
+      if(f.ground){
+        throttle=0
+        brake=!f.release32
+      }
+    }
+    f.stickX=x
+    f.stickY=y
+    step(f,c,{x,y,brake,gear,flaps:f.flaps,throttle},1/60)
+  }
+  return {f,c,observed,...checkOutcome(c,f)}
+}
+test('Shuffled checks preserve their plan, with all orders, both engines and an abort',async()=>{
+  const failures=new Set(),orders=new Set()
+  for (let index=0;index<18;index++){
+    const seed=index*2356713
+    const plan=surprise(seed)
+    assert.deepEqual(plan,surprise(seed))
+    orders.add(plan.order.join())
+    let previous=[]
+    for (let i=0;i<3;i++){
+      const r=await fly(plan,previous)
+      const {f,c}=r
+      assert.equal(c.sortie.id,plan.order[i])
+      assert.ok(r.report.ok, JSON.stringify([seed,c.sortie.id,f.failed,f.crash,f.contact,f.x,f.h]))
+      if(c.takeoff) failures.add(f.rejectAt32?'reject':f.rightOut32?'right':'left')
+      if(f.rejectAt32) assert.ok(r.observed.includes('RUNWAY BLOCKED')&&f.z<1320)
+      if(f.engineAt32) assert.ok(r.observed.includes(f.rightOut32?'RIGHT ENG OUT':'LEFT ENG OUT'))
+      assert.equal(r.clean,i===2)
+      assert.ok(r.points>0 && r.points<=3000)
+      previous=r.legs
+    }
+  }
+  assert.equal(failures.size,3)
+  assert.equal(orders.size,6)
+})
+test('High-speed rejected departures allow keyboard travel, reject premature and missed stops',async()=>{
+  for (const rejectSpeed32 of [96,114]){
+    const plan={...surprise(19),order:['engine','gear','brakes'],rejectSpeed32}
+    const k=await fly(plan,[],.6,true)
+    const t=await fly(plan,[],.6,false)
+    assert.ok(k.report.ok && t.report.ok && Math.abs(k.points-t.points)<25)
+    const wrong=await fly(plan,[],0,false,true)
+    assert.ok(!wrong.report.ok && wrong.points===0)
+    const c=checkLeg([],false,plan),f=start(c)
+    step(f,c,{x:0,y:0,throttle:0,brake:true,gear:1,flaps:.5},1/60)
+    assert.equal(f.failed,'Early abort')
+  }
+})

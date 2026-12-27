@@ -106,6 +106,29 @@ test('The gear jams halfway, requires full retraction and locks while there is h
   assert.equal(fly('gear',18,true,'straight').f.failed,'Outside landing corridor')
 })
 
+test('A last-second gear lock still grants a full correction cue on the harbour approach', () => {
+  const c=sortieFlight('gear')
+  c.geo=sites.gear
+  for(const delay of [601,627,642,644,645]){
+    const f=start(c)
+    let reset, jammed=false, frames=0
+    for(let i=0;i<90*60 && !f.done;i++){
+      if(f.gearJam32) jammed=true
+      if(f.reset32) reset??=i
+      const gear=!jammed || (reset!=null && i>=reset+delay) ? 1:0
+      const ui={}
+      c.sortie.hud(c,f,(id,value)=>ui[id]=value,warning(c,f),false)
+      const cue=ui.airPrompt || ''
+      const x=cue.includes('BANK RIGHT')?1:cue.includes('BANK LEFT')?-1:0
+      if(x) frames++
+      step(f,c,{x,y:cue.includes('PULL DOWN')?1:0,throttle:f.ground?0:48,
+        gear,flaps:1,brake:f.ground},1/60)
+    }
+    if(delay===645) assert.equal(f.failed,'Gear unlocked at 200 ft')
+    else assert.ok(frames>=30 && sortieReport(c,f).ok,JSON.stringify([delay,frames,f.lock32,f.failed]))
+  }
+})
+
 test('Left engine failure halves thrust and uncorrected drift leaves the corridor', () => {
   const {f,tape} = fly('engine')
   const first = tape.find(s => s.engineAt32)
@@ -116,6 +139,7 @@ test('Left engine failure halves thrust and uncorrected drift leaves the corrido
   assert.equal(missed.f.failed,'Outside 24 m corridor')
   assert.ok(missed.f.x < -24)
   assert.match(missed.report.tip,/Bank right/)
+  assert.doesNotMatch(missed.report.tip,/on cue/)
 })
 
 test('Brake pressure builds skid risk, locked wheels lose grip and releasing can save the tyres', () => {

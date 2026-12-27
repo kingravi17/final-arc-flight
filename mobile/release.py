@@ -84,7 +84,7 @@ def tests(folder):
     for name in ('flight25-test.js','sorties26-test.js','v27-test.js','debrief27-test.js',
                  'v28-stick-test.js','v28-carrier-test.js','v28-test.js','storm29-test.js',
                  'fighter30-test.js','calibration30-test.js','control301-test.js',
-                 'fleet32-test.js','emergency32-test.js','route32-test.js'):
+                 'fleet32-test.js','emergency32-test.js','route32-test.js','surprise32-test.js'):
         source=(ROOT.parent/name).read_text(encoding='utf-8-sig')
         # Extracted assets are already at the root. Only rewrite the import prefix.
         source=source.replace("'./public/","'./").replace("readFileSync('public/","readFileSync('")
