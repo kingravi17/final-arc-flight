@@ -361,7 +361,8 @@ export function failureFacts(c,f){
     }else if(f.engineAt32){
       // Failures are detected on the first frame across the limit. One
       // decimal place can make that excess look like a compliant flight.
-      const drift=f.drift32>24 && f.drift32<24.005?'over 24':f.drift32.toFixed(2)
+      const rounded=f.drift32.toFixed(2)
+      const drift=f.drift32>24 && rounded==='24.00'?'over 24':rounded
       rows.push('Peak drift '+drift+' m · Limit 24 m',
         'Bank '+Math.abs(f.roll).toFixed(1)+'° · Below 12° at 500 ft')
     }
