@@ -316,8 +316,28 @@ export function fly(c, exit, finish, journal, held = {}) {
     detents = document.createElement('div')
     detents.id = 'flapDetents'
     detents.setAttribute('aria-hidden', 'true')
-    detents.style.left = clamp(rect.left + rect.width/2 - 90, 6, innerWidth - 186) + 'px'
-    detents.style.top = (rect.top >= 85 ? rect.top - 70 : rect.bottom + 10) + 'px'
+    // Some phone layouts wrap FLAPS onto its own row. Place the
+    // selector clear of the whole cluster and the live flight gauges.
+    const row = config.getBoundingClientRect()
+    const obstacles = Array.from(game.querySelectorAll(
+      '#hud .gauge,#hud .air-band,#advanced button,#stick,#power,#brake,#tools button'
+    ), el => el.getBoundingClientRect()).filter(r => r.width && r.height)
+    const anchor = rect.left + rect.width/2
+    const xs = [anchor - 90, ...obstacles.flatMap(r => [r.left - 186, r.right + 6])]
+    const ys = [row.top - 70, row.bottom + 10, ...obstacles.flatMap(r => [r.top - 66, r.bottom + 6])]
+    let best = Infinity
+    for (const y of ys) {
+      if (y < 5 || y + 65 > innerHeight) continue
+      for (const guess of xs) {
+        const x = clamp(guess, 6, innerWidth - 186)
+        const overlaps = obstacles.some(r => r.left < x+180 && r.right > x && r.top < y+60 && r.bottom > y)
+        const cost = (overlaps ? 2000 : 0) + Math.hypot(x+90-anchor, y+30-rect.top-rect.height/2)
+        if (cost >= best) continue
+        detents.style.left = x + 'px'
+        detents.style.top = y + 'px'
+        best = cost
+      }
+    }
     for (const value of [0, .5, 1]) {
       const tile = document.createElement('span')
       tile.textContent = value * 100 + '%'
@@ -473,7 +493,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     manualConfig()
   }
   flaps.title = 'Tap to cycle or hold and slide to select flaps'
-  flaps.setAttribute('aria-keyshortcuts', 'F 1 2 3')
+  flaps.setAttribute('aria-keyshortcuts', 'F 4 5 6')
   flaps.onclick = () => selectFlaps(u.flaps >= 1 ? 0 : u.flaps + .5)
   function selectFlaps(value) {
     if (paused || f.done || f.ground || f.contact) return
@@ -666,7 +686,7 @@ export function fly(c, exit, finish, journal, held = {}) {
       if (c.real && e.code === 'KeyV') rev.click()
       if (e.code === 'KeyG') $('#gear').click()
       if (e.code === 'KeyF') $('#flaps').click()
-      if (/^Digit[123]$/.test(e.code)) selectFlaps((Number(e.code.at(-1)) - 1) / 2)
+      if (/^Digit[456]$/.test(e.code)) selectFlaps((Number(e.code.at(-1)) - 4) / 2)
     }
     if (e.code === 'KeyR' && !e.repeat) return reset()
     if (e.code === 'KeyC' && !e.repeat) cycle()
