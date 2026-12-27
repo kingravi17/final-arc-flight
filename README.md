@@ -31,7 +31,7 @@ The UTC date seeds the shared challenge. The Worker validates telemetry, dedupli
 
 ## Distribution
 
-- `python portable25.py` creates `FinalArc-HTML5.zip` one level above the checkout. The gh-pages branch contains just its extracted files and a .nojekyll marker. No Worker access or GitHub Action secrets are needed.
+- `python portable25.py` creates `FinalArc-HTML5.zip` one level above the checkout. For GitHub Pages, run `python portable25.py --pages` to create `FinalArc-Pages.zip` with automatic callsigns and no pilot name or country fields. The gh-pages branch contains its extracted files and a .nojekyll marker. No Worker access or GitHub Action secrets are needed.
 - For a different Cloudflare account, use a unique Worker name in worker.toml, then run `npx.cmd --yes wrangler@4.177.0 login` and `npx.cmd --yes wrangler@4.177.0 deploy --config worker.toml`. The binding and first migration are in the config. Review host and contact settings before distributing a fork.
 - [Android and iOS](mobile/README.md) use bundled game files. Each requires its own developer identity, signing, store checks and real device testing. Never commit credentials.
 
