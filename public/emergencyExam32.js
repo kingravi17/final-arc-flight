@@ -19,7 +19,9 @@ export function surprise(seed=Math.floor(Math.random()*0xffffffff)) {
   }
   return {seed,order, jamPoint32:.32+.31*rng(), offset:rng()<.5?-19:19,
     failRight32:rng()<.5, rejectSpeed32:rng()<.4?96+Math.floor(rng()*19):0,
-    failureFt32:78+Math.floor(rng()*90), slipRate32:.22+.072*rng(),
+    // A later cut would let a neutral-stick climb leave the corridor
+    // only after the score has already been recorded at 500 ft.
+    failureFt32:78+Math.floor(rng()*41), slipRate32:.22+.072*rng(),
     time:rng()<.5?'Dusk':'Night'}
 }
 const label=plan=>plan?'Surprise check':'Emergency check'

@@ -75,10 +75,29 @@ test('High-speed rejected departures allow keyboard travel, reject premature and
     const k=await fly(plan,[],.6,true)
     const t=await fly(plan,[],.6,false)
     assert.ok(k.report.ok && t.report.ok && Math.abs(k.points-t.points)<25)
+    const missed=checkLeg([],false,plan),jet=start(missed)
+    while(!jet.done && jet.t<45)
+      step(jet,missed,{x:0,y:0,throttle:100,brake:false,gear:1,flaps:.5},1/60)
+    assert.match(jet.crash||jet.failed,/Abort missed|Abort line crossed/)
     const wrong=await fly(plan,[],0,false,true)
     assert.ok(!wrong.report.ok && wrong.points===0)
     const c=checkLeg([],false,plan),f=start(c)
     step(f,c,{x:0,y:0,throttle:0,brake:true,gear:1,flaps:.5},1/60)
     assert.equal(f.failed,'Early abort')
+  }
+})
+
+test('Every surprise engine-cut height needs a correction on a standard climb',()=>{
+  const plans=Array.from({length:8192},(_,i)=>surprise(i))
+  const heights=new Set(plans.filter(p=>!p.rejectSpeed32).map(p=>p.failureFt32))
+  assert.ok(heights.size>=40)
+  for(const failureFt32 of heights) for(const failRight32 of [true,false]){
+    const plan={...plans[0],order:['engine','gear','brakes'],failureFt32,failRight32,rejectSpeed32:0}
+    const c=checkLeg([],false,plan)
+    const f=start(c)
+    while(!f.done && f.t<45) step(f,c,{x:0,y:f.rolling && f.v>=136 ? 1:0,
+      gear:f.h<8?1:0,flaps:.5,brake:false,throttle:100},1/60)
+    assert.equal(f.failed,'Outside 24 m corridor')
+    assert.ok(failRight32 ? f.x>24 : f.x< -24)
   }
 })

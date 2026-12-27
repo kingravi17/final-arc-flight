@@ -3,4 +3,4 @@
   X-Frame-Options: DENY
   Referrer-Policy: no-referrer
   Permissions-Policy: camera=(), geolocation=(), microphone=(), payment=()
-  Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-dHD6n7mbRbV9dqJ1lfQQuaBIouEGfm+JBB3GNrXK06U=' 'sha256-48XBI4O8RyXWJ4SRq90OpF1eGhuMkpPD0ZyZYQmM/r0=' 'sha256-gBLsOT2SX7NR7WgD6kkxtE5cuDKyXzx1R87TPTptATw='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com data: blob:; img-src 'self' blob: data:; media-src 'self' blob: data:; worker-src 'self' blob:
+  Content-Security-Policy: default-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'; object-src 'none'; script-src 'self' 'sha256-RguoIHCU+cqrPdls8s5Dha1boSXK7vx+CZbQ5RZXlzI=' 'sha256-48XBI4O8RyXWJ4SRq90OpF1eGhuMkpPD0ZyZYQmM/r0=' 'sha256-gBLsOT2SX7NR7WgD6kkxtE5cuDKyXzx1R87TPTptATw='; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com data: blob:; img-src 'self' blob: data:; media-src 'self' blob: data:; worker-src 'self' blob:
