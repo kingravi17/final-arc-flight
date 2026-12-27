@@ -201,11 +201,17 @@ function airborne(f, u, dt) {
     const elapsed=f.bankTime-(f.turnStart28??f.bankTime)
     const retain=clamp((elapsed-.71*f.capture28)/1.15)
     const inertia=(.24+.19*clamp((Math.abs(f.roll)-18)/32))*g*Math.tan(f.roll*rad)/Math.max(32,horizontal)/rad
-    f.exitHeading28=wrap((f.yaw+inertia)*retain*retain*(3-2*retain))
+    const baseline=f.exitHeading28||0
+    f.exitHeading28=wrap(baseline+wrap(f.yaw+inertia-baseline)*retain*retain*(3-2*retain))
   }
   if(held) {
-    if(Math.abs(f.exitHeading28||0)>2)f.bankCommand=true
-    f.exitHeading28=0
+    // A tap on a retained course must not restart runway capture.
+    // Bring the bank command and its actual blend into sync together.
+    if(Math.abs(f.exitHeading28||0)>2 && !f.bankCommand) {
+      f.freeTurn=f.bankCommand=true
+      f.turnBlend=1
+      f.exitHeading28=0
+    }
     if(f.bankDirection!==direction&&!f.bankCommand)f.bankTime=0
     f.bankDirection=direction
     f.bankTime+=dt
@@ -237,8 +243,10 @@ function airborne(f, u, dt) {
   if(!held && !f.bankCommand)f.freeTurn=false
   // Once committed, neutral stick requests level wings on the new course.
   // Never re-engage alignment just because heading wraps across north.
-  if(f.bankCommand && f.centred28>.28 && Math.abs(f.yaw)<1.2 && Math.abs(f.roll)<2)
+  if(f.bankCommand && f.centred28>.28 && Math.abs(f.yaw)<1.2 && Math.abs(f.roll)<2) {
     f.bankCommand=f.freeTurn=false
+    f.exitHeading28=0
+  }
   f.turnBlend=clamp(f.turnBlend+(f.freeTurn?dt:-2.4*dt))
   if (held || Math.abs(rudder) > .08) f.lastSteer = f.t
   // In rough seas a large cross-track correction used to demand up

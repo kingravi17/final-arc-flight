@@ -28,7 +28,7 @@ const profiles=[
   {
     id:'turn',name:'Monsoon turn',airport:'COK',type:'Departure',level:'Medium',duration:41,
     objective:'At 500 ft, hold the departure heading and level the wings.',
-    plan:['Set full power with W or the lever. At 136 kt pull down to lift off, then let go.','At 150 ft bank fully right. Release the stick at +16° and let the turn finish.','Aim for +20° from runway heading. Finish within 10° of target with less than 12° bank.'],
+    plan:['Set full power with W or the lever. At 136 kt pull down to lift off, then let go.','At 150 ft bank fully right. Centre the stick on LEVEL and let the turn finish.','Aim for +20° from runway heading. Finish within 10° of target with less than 12° bank.'],
     opts:{aircraft:2,time:'Dusk',wet:true,vis:'Rain',takeoff:true,cross:7,gust:1.4,seed:42},
   },
   {
@@ -223,15 +223,14 @@ function stripe(f,dx){
 export function sortieCue(c,f,keyTips=true){
   const id=c.sortie.id
   if(id==='glide'){
-    const alt=n(f.h*ft)
-    if(f.ground)return ['WHEEL BRAKES','HOLD BRAKE · SPACE']
+    if(f.ground)return ['WHEEL BRAKES',keyTips?'HOLD BRAKE · SPACE':'HOLD BRAKE']
     if(f.bounce)return ['BOUNCE','RELEASE STICK']
     if(f.h<15.24)return ['SINK · FLARE NOW',(f.pull26||0)>1.46?'RELEASE STICK':'PULL DOWN ↓']
-    return ['NO POWER · '+alt+' FT',f.h<26?'PULL AT 50 FT':'CENTRE STICK']
+    return ['NO POWER · GLIDE',f.h<26?'PULL AT 50 FT':'CENTRE STICK']
   }
   if(id==='turn'){
     const h=n(f.heading)
-    if(f.rolling)return ['ROTATE AT 136 KT',(f.lever??0)<95?'FULL POWER · W':f.v>=136?'PULL DOWN ↓':'HOLD STRAIGHT']
+    if(f.rolling)return ['ROTATE AT 136 KT',(f.lever??0)<95?(keyTips?'FULL POWER · W':'SLIDE THRUST UP'):f.v>=136?'PULL DOWN ↓':'HOLD STRAIGHT']
     // Leave time to climb clear of the low-altitude bank limit as roll builds.
     return ['TURN '+(h>=0?'+':'')+h+'° / +20°',f.h*ft<150?'RELEASE STICK':h>28?'← CORRECT':h>=15||f.roll>10&&h>13?'LEVEL · RELEASE':'FULL RIGHT →']
   }
@@ -269,20 +268,32 @@ function hud(c,f,set,alert,keyTips=!globalThis.matchMedia?.('(pointer: coarse)')
   const heading = String((Math.round(c.a.hdg + f.heading) + 360) % 360).padStart(3,'0')
   const bank = Math.round(Math.abs(f.roll))
   set('airCourse',c.a.id+' · '+heading+'° · '+(bank ? (f.roll < 0 ? 'L ' : 'R ')+bank+'°' : 'LEVEL'))
-  if(id==='glide') set('leverPct','ENG OFF')
+  // A deliberate turn rolls out on the new heading. Short taps have
+  // runway assist, which can briefly bank opposite the released stick.
+  if (!alert && !f.stickX && bank >= 3 && !f.ground && !f.rolling && id==='wave')
+    set('airWind', 'AUTO LEVEL')
   if(id==='turn') set('airWind','LEVEL AT 500 FT')
   if(id==='drop') set('airWind','WIND → 4 KT')
   if(!alert || id==='glide' && alert==='SINK RATE' && f.h<26)set('airPrompt',action)
 }
-function pause(c,f){
+function instructions(m,keys=!globalThis.matchMedia?.('(pointer:coarse)').matches){
+  if(keys)return m.plan
+  return m.plan.map(line=>line
+    .replace('Bank right briefly and centre the stick on RELEASE.', 'Drag right for about 2 seconds. Let go on RELEASE. AUTO LEVEL settles the wings.')
+    .replace(' or hold W.', '.')
+    .replace(' or press Space once.', ' once.')
+    .replace('with W or the lever', 'with the thrust slider')
+    .replace('BRAKE or Space', 'BRAKE'))
+}
+function pause(c,f,keys=!globalThis.matchMedia?.('(pointer:coarse)').matches){
   const m=c.sortie
-  return `<div class="pauseMeta">${m.name} · ${airframe(c).name}</div><h3>${sortieCue(c,f)[1]}</h3><p>${m.objective}</p><small>${m.plan.join(' ')}</small>`
+  return `<div class="pauseMeta">${m.name} · ${airframe(c).name}</div><h3>${sortieCue(c,f,keys)[1]}</h3><p>${m.objective}</p><small>${instructions(m,keys).join(' ')}</small>`
 }
 
 function failureTip(c,f){
   if(f.crash==='Stall'||f.hadStall26)return 'Release the pull earlier. Keep airspeed above the stall warning.'
   if(c.sortie.drop){
-    if(!f.package26)return 'Tap DROP or press Space when the timer reaches zero.'
+    if(!f.package26)return 'Tap DROP when the timer reaches zero.'
     const {dx,delta}=aim(f)
     if(abs(dx)>abs(delta))return 'The raft drifted '+n(abs(dx))+' m '+(dx>0?'left':'right')+'. Bank '+(dx>0?'right':'left')+' earlier.'
     return 'Release '+(delta>0?'later':'earlier')+'. The raft landed '+n(abs(delta))+' m '+(delta>0?'short of':'beyond')+' the boat.'
@@ -313,7 +324,7 @@ export function sortieReport(c,f){
       add('Power',400,Math.max(0,f.respond26-2.6),9,f.respond26.toFixed(1)+' s to 89%','Start increasing thrust as the jet crosses the ring.')
       add('Track',250,f.x,60,abs(f.x).toFixed(1)+' m · '+side(f.x),'Level the wings early to stay over the runway.')
     }else if(id==='turn'){
-      add('Heading',500,f.heading-20,16,f.heading.toFixed(1)+'° / +20°',f.heading>20?'Release earlier, near +16°.':'Hold the turn until about +16°.')
+      add('Heading',500,f.heading-20,16,f.heading.toFixed(1)+'° / +20°',f.heading>20?'Centre the stick as soon as LEVEL appears.':'Hold right until LEVEL, then let go.')
       add('Bank',300,f.roll,18,abs(f.roll).toFixed(1)+'° at 500 ft','Release and let the wings settle before 500 ft.')
       add('Liftoff',200,Math.max(0,f.liftoff-900),650,n(f.liftoff)+' m from start','Rotate promptly at 136 kt to use less runway.')
     }else if(id==='drop'){
@@ -487,7 +498,7 @@ export function flightOps(page,launch,get,save,replay,prepare){
       </div>
       <div class="op26-read">
         <div class="op26-head"><h3>${airframe(c).name}</h3><span>~${minutes(m.duration)}</span></div>
-        <ol>${m.plan.map(x=>`<li>${x}</li>`).join('')}</ol>
+        <ol>${instructions(m).map(x=>`<li>${x}</li>`).join('')}</ol>
         <div class="op26-go">
           <select aria-label="Starting view" id="op26View"><option>Chase</option><option>Cockpit</option></select>
           <button class="primary" id="launch26">Fly operation →</button>

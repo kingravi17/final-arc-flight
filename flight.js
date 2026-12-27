@@ -187,7 +187,7 @@ function ease01(n) {
 
 export function turnBank(f, x, dt, correction, maxBank, captureTime = 1.2) {
   if (f.ap) {
-    f.turnHold = f.retainCourse = 0
+    f.turnHold = f.retainCourse = f.rolloutCourse = 0
     return correction
   }
   const sign = Math.sign(x)
@@ -197,7 +197,10 @@ export function turnBank(f, x, dt, correction, maxBank, captureTime = 1.2) {
       // Estimate the residual turn while rolling out. Interpolating the
       // target (rather than the gain) prevents a delayed snap to runway.
       const lead = .42 * gravity * Math.tan(f.roll * rad) / (Math.max(60, f.v) * kt * rad)
-      f.rolloutCourse = (f.yaw + lead) * keep
+      // Repeated taps are relative to the last retained heading. Scaling
+      // the entire heading on every release steers back the wrong way.
+      const baseline = f.rolloutCourse || 0
+      f.rolloutCourse = wrapHeading(baseline + keep * wrapHeading(f.yaw + lead - baseline))
     }
     f.turnHold = 0
     if (!keep) return clamp(correction, -15, 15)
@@ -369,7 +372,7 @@ function physics(f, c, u, dt) {
   f.yaw = wrapHeading((track - bias) / rad)
   let bankDemand = c.manual || c.real
     ? u.x * (30 + 16 * u.x ** 2)
-    : turnBank(f, u.x, dt, clamp(wrapHeading(u.x * 9.6 - f.yaw) * 2.46, -24, 24),
+    : turnBank(f, u.x, dt, clamp(wrapHeading(u.x * 9.6 + (f.ap ? 0 : f.rolloutCourse || 0) - f.yaw) * 2.46, -24, 24),
         42, c.sortie?.drop ? 3.85 : c.gates ? 2.65 : 1.2)
   const turbulence = (wind.cross - c.cross) * 0.46 * Math.sin(f.t * 1.57)
   const authority = c.real
