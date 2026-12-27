@@ -354,11 +354,19 @@ export function failureFacts(c,f){
       'Offset '+Math.abs(f.contact?.offset??f.x).toFixed(1)+' m · Limit 16 m')
   }
   if(id==='engine'){
-    if(f.rejectAt32)rows.push('Abort at '+Math.round(f.rejectSpeed32)+' kt · '+(f.rejectDelay32==null?'No response':'Response '+f.rejectDelay32.toFixed(2)+' s'))
-    else if(f.engineAt32) rows.push('Peak drift '+f.drift32.toFixed(1)+' m · Limit 24 m',
-      'Bank '+Math.abs(f.roll).toFixed(1)+'° · Below 12° at 500 ft')
+    if(f.failed==='Early abort') rows.push('Aborted at '+Math.round(f.v)+' kt · No abort call')
+    else if(f.rejectAt32){
+      const reaction=f.rejectDelay32==null?'Idle and brake not coordinated':'Response '+f.rejectDelay32.toFixed(2)+' s'
+      rows.push('Abort call at '+Math.round(f.rejectSpeed32)+' kt · '+reaction)
+    }else if(f.engineAt32){
+      // Failures are detected on the first frame across the limit. One
+      // decimal place can make that excess look like a compliant flight.
+      const drift=f.drift32>24 && f.drift32<24.005?'over 24':f.drift32.toFixed(2)
+      rows.push('Peak drift '+drift+' m · Limit 24 m',
+        'Bank '+Math.abs(f.roll).toFixed(1)+'° · Below 12° at 500 ft')
+    }
   }
-  if(f.ground && f.z>=c.target)rows.push('Crossed '+c.target+' m at '+Math.round(f.v)+' kt')
+  if((f.ground || (f.rolling && f.rejectAt32)) && f.z>=c.target)rows.push('Crossed '+c.target+' m at '+Math.round(f.v)+' kt')
   return rows.length?'<div class="flightFacts33"><span>'+rows.join('</span><span>')+'</span></div>':''
 }
 

@@ -1,4 +1,4 @@
-const version = 'final-arc-v32.0.1'
+const version = 'final-arc-v32.0.2'
 const shell = [
   '/',
   '/index.html',

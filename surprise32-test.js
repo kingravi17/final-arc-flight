@@ -4,6 +4,19 @@ import { start,step } from './public/flight.js'
 import { checkLeg,checkOutcome,surprise as draw,stages } from './public/emergencyExam32.js'
 import { loadSite } from './public/geography.js'
 import { warning } from './public/alerts.js'
+import { failureFacts } from './public/sorties26.js'
+
+test('Sydney failures show pre-call aborts, rolling stop-line speed and sub-tenth drift',()=>{
+  const c={sortie:{id:'engine'},target:1320}
+  const f={rolling:true,ground:false,v:120.69,z:1320.3,rejectAt32:12,rejectSpeed32:109}
+  const late=failureFacts(c,f)
+  assert.match(late,/Abort call at 109 kt/)
+  assert.match(late,/Crossed 1320 m at 121 kt/)
+  assert.match(failureFacts(c,{rolling:true,v:73.2,failed:'Early abort'}),/Aborted at 73 kt · No abort call/)
+  for(const [metres,text] of [[24.001,'over 24 m'],[24.012,'24.01 m'],[24.019,'24.02 m']]){
+    assert.ok(failureFacts(c,{engineAt32:8,drift32:metres,roll:5}).includes(text))
+  }
+})
 
 // Exercise all six original orders separately from the expanded mixed checks.
 const surprise=seed=>draw(seed,stages)
