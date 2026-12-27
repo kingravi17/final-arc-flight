@@ -122,6 +122,29 @@ try {
     )
   const pressure = () => p.evaluate(() => window.f.brakePressure)
   const hint = () => p.innerText('#brake small')
+  // The ground brake and the handedness setting both influence this row.
+  // Check actual hit targets, including on the fallback cockpit.
+  for (const side of ['left', 'right']) {
+    await p.evaluate(side => localStorage.setItem('arc.stickLayout28', JSON.stringify({ side })), side)
+    await p.reload()
+    await p.waitForSelector('#play:visible')
+    await fly({ manual: true, takeoff: true })
+    await tick(300)
+    if (await p.innerText('#camera') !== 'Cockpit') await p.tap('#camera')
+    await resize(320, 568)
+    for (const selector of ['#rudL', '#rudR', '#gear', '#flaps', '#brake']) {
+      assert.ok(await p.locator(selector).evaluate(el => {
+        const r = el.getBoundingClientRect()
+        return r.width >= 44 && r.height >= 44 && r.left >= 0 && r.right <= innerWidth &&
+          el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2))
+      }), side + ' hand small phone ' + selector)
+    }
+    await resize(390, 844)
+  }
+  console.log('PASS both handedness settings in a 320 x 568 Advanced cockpit with brake')
+  await p.evaluate(() => localStorage.removeItem('arc.stickLayout28'))
+  await p.reload()
+  await p.waitForSelector('#play:visible')
   // A second finger must be able to change configuration during a turn.
   await fly({ takeoff: false, gust: 0 })
   await tick(200)

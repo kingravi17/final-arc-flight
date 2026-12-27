@@ -148,13 +148,15 @@ body #game.liveHud:not(.review,.impact) #brake.standby:not(:active) {
   body.basic #game.liveHud.cockpit:not(.real,.review,.impact) #advanced:not(.compactConfig,[hidden]) {
     display:flex;
     flex-wrap:nowrap;
-    width:auto;
+    /* Keep this row centred even when brake and handedness rules apply. */
+    width:max-content;
     gap:4px;
-    top:calc(61.5% + 16px);
-    bottom:auto;
-    left:50%;
-    right:auto;
-    transform:translateX(-50%);
+    top:calc(61.5% + 16px)!important;
+    bottom:auto!important;
+    left:0!important;
+    right:0!important;
+    margin-inline:auto;
+    transform:none!important;
     translate:none!important;
   }
   body.basic #game.liveHud.cockpit:not(.real,.review,.impact) #advanced:not(.compactConfig) button {
