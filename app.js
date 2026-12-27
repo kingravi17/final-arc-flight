@@ -36,8 +36,10 @@ async function installGame() {
 }
 import { pilots, portrait, pilotDesk } from './pilots.js'
 import { dailyTest27 } from './checkride27.js'
+import { examBoard } from './emergencyExam32.js'
 import { flightOps } from './sorties26.js'
-import { hangar, fleetOptions } from './dispatch.js'
+import { airframe } from './fleet.js'
+import { hangar, flightCard, fleetOptions } from './dispatch.js'
 import { prepare } from './earth.js'
 import { refreshWeather } from './live.js'
 import { initRoute, plan } from './route.js'
@@ -136,7 +138,7 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V30.1.4</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V31.0.1</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   $('#trainingButton').onclick = training
   const seatChoice = main.querySelector('select#seat,select#command')
   if (seatChoice) {
@@ -272,7 +274,8 @@ const ops = hangar(
   briefingAssets,
 )
 const exam27=dailyTest27(page,launch,get,save,(c,t)=>replay(c,t,draw),briefingAssets)
-const express = flightOps(page,launch,get,save,(c,t)=>replay(c,t,draw),briefingAssets)
+const exam32 = examBoard(page,launch,get,save,(c,t)=>replay(c,t,draw),id=>express.open(id))
+const express = flightOps(page,launch,get,save,(c,t)=>replay(c,t,draw),briefingAssets,exam32)
 function home() {
   const c = daily(),
     a = c.a
@@ -289,7 +292,10 @@ function home() {
  <div class="weatherLine">${c.time} &nbsp;·&nbsp; ${c.vis} &nbsp;·&nbsp; ${Math.abs(c.cross)} kt crosswind ${c.cross > 0 ? '→' : c.cross < 0 ? '←' : ''} &nbsp;·&nbsp; ${c.wet ? 'Wet' : 'Dry'}</div></div></div>
  <div class="launchRow"><div><small>Objective &nbsp; / &nbsp; 200 pts</small> <span class="dailyLevel20 ${difficulty}">${difficulty}</span><b>${goals[c.objective]}</b></div><button class="primary" id="play">${icon('play')} Fly challenge</button></div><div class="trainingRow20"><button id="firstLaunch20">${icon('logo')}<span>${newPilot?'<small>Start here · 30 s</small>':''}Easy takeoff ${newPilot?'→':'<small>30 s</small>'}</span></button><button id="guided"><strong>Guided landing →</strong></button></div></article>
  ${ops.carrierBoard()}
- ${express.home(exam27.tile(c))}
+ ${express.home(`<button type="button" id="emergency32">
+    <svg viewBox="0 0 42 42" width="38" height="38" aria-hidden="true"><path d="M18.4 6q2.6-4.6 5.2 0l15.8 27.5Q41 37 37 37H5q-4 0-2.4-3.5Z" stroke="currentColor" stroke-width="2.5" fill="none"/><path d="M21 15v9m0 6v.2" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
+    <span><strong>Emergency flights</strong><small>Gear jam · Engine out · Anti-skid loss</small></span>
+    <b>${express.emergencyCount()}/3 →</b></button>` + exam27.tile(c))}
  <button id="pilots">${portrait(0)}${portrait(1)}<span><strong>Pilot mode</strong><small>Fly with a captain · Mountain routes</small></span><b>→</b></button><aside class="operations"><div class="flightTitle">Free flight</div>
  <button id="full">${icon('logo')}<span>Full flight<small>Airport to airport</small></span></button>
  <button id="realistic">${icon('target')}<span>Realistic mode<small>Manual procedures</small></span></button>
@@ -310,6 +316,7 @@ function home() {
   }
   ops.bind()
   express.bind()
+  $('#emergency32').onclick = () => express.open('emergency')
   $('#energy27').onclick=()=>exam27.brief()
   $('#openRadar').onclick = () => hub()
   $('#openLog').onclick = () => hub('history')
@@ -378,7 +385,7 @@ function help() {
  <h3>Adjust the stick</h3><p>Open Controls to move or resize the joystick and tune how much it responds to small movements. You can change your layout while paused.</p>
  <h3>Takeoff</h3><p>Hold W or slide the throttle to full power. At ROTATE, hold ↓ or pull the stick down. Release gently after liftoff. Use S to reduce power. In Realistic mode, set half flaps (F) first, then full power. At 85% engine power release PARK (B). Hold the nose down until the rotation speed shown. Aim for 12° and raise the gear with G once climbing.</p><h3>1 &nbsp; Line up</h3><p>Drag the left stick sideways or tap ← → or A/D. Steer toward the centreline in short pulses. Release early as the turn takes time to settle. Follow the mint diamond until it centres. The amber tick predicts your position four seconds ahead. In manual practice you must counter-steer to align and correct the full crosswind. Wind arrows show drift. Daily mode helps point into wind and straightens in the flare. Advanced practice adds separate rudder control.</p>
  <h3>Gear and flaps</h3><p>Most approaches start with the wheels down and full flaps. Tap GEAR or press G to raise or lower the wheels. Wait for green DOWN before touchdown. Travel takes five seconds on transports and three on the fighter. The wheels lock on the ground. Tap FLAPS or press F to cycle through 0%, 50% and 100%. For a direct setting, hold FLAPS, slide to a percentage and release. Keys 4, 5 and 6 select these settings directly. More flap adds lift and drag. Use 50% for departure and 100% for landing. During a full flight, changing either lever returns time to 1× and overrides that automatic setting until you re-engage AP.</p>
- <h3>2 &nbsp; Follow the lights</h3><p>Two white and two red means on slope. More white means high, push up (↑). More red means low, pull down (↓). Use small taps. Keep 135–145 kt with the right slider or W/S. Watch for a stall near 114 kt, sooner with less flap or high angle of attack. Gusts change airspeed, ground speed and drift independently.</p>
+ <h3>2 &nbsp; Follow the lights</h3><p>Two white and two red means on slope. More white means high, push up (↑). More red means low, pull down (↓). Use small taps. Match the REF speed under the airspeed gauge. Kite 90 uses 128 kt, Arc 320 uses 140 kt and Atlas 76F uses 152 kt. Realistic mode adjusts for weight. Bank and retracted flaps raise stall speed. Gusts change airspeed, ground speed and drift independently.</p>
  <h3>3 &nbsp; Flare and stop</h3><p>At 25 ft, pull back gently for a second. Aim for the wide blocks 300 m in. Over 750 ft/min can bounce, over 1,050 crashes. In assisted flight spoilers deploy automatically. Coast until BRAKE NOW, then hold Brake or Space for wheel brakes and reverse. If the release cue appears, let go until BRAKE NOW returns. Stop on magenta.</p><p>In Realistic mode arm SPLR (B) on approach, idle the throttle at 30 ft and flare. On the runway hold Brake or Space and select reverse (V) above 52 kt.</p>
  <h3>Sustained turns and stalls</h3><p>In this simulator, tap left or right for fine alignment. A sustained input keeps turning. Release to level on the new heading. Gate and drop missions provide more alignment help on release. In Realistic mode centre the stick to hold bank and counter-steer to level. In a developed stall, push up on the stick (↑) to lower the nose, reduce bank and add thrust. Give the jet time to regain speed before easing out of the descent. At low altitude there may be too little room to recover.</p>
 <h3>Precision landings</h3><p>Choose Precision landings below the mission carousel. The cyan box marks where your first contact must happen. The gold stripe gives the most points. Stop at the magenta line. Your debrief shows the error for each limit.</p>
@@ -392,7 +399,7 @@ function practice(departure = false) {
   const full = departure === 'route'
   departure = departure === true
   const opts = (items) => items.map((x) => `<option>${x}</option>`).join('')
-  page(`<h2>Free flight</h2><p>Practice · unranked</p><form><label>Flight mode<select id="operation"><option>Landing</option><option>Takeoff</option><option>Full flight</option></select></label><p id="brief"></p><label>Aircraft<select id="craft">${fleetOptions()}</select></label><label>Airport<select id="airport">${ports.map((a, i) => `<option value="${i}">${a.id} · ${a.city} · RWY ${a.rwy}</option>`).join('')}</select></label>
+  page(`<h2>Free flight</h2><p>Practice · unranked</p><form><label>Flight mode<select id="operation"><option>Landing</option><option>Takeoff</option><option>Full flight</option></select></label><p id="brief"></p><label>Aircraft<select id="craft">${fleetOptions()}</select></label><div id="aircraft32"></div><label>Airport<select id="airport">${ports.map((a, i) => `<option value="${i}">${a.id} · ${a.city} · RWY ${a.rwy}</option>`).join('')}</select></label>
  <section id="planner" hidden><label>Destination<select id="dest"></select></label>
  <div id="planProfile"></div><div id="itinerary"></div><label>Weather source<select id="source"><option>Live · Open-Meteo</option><option>Manual weather</option></select></label><p id="sourceInfo">Current surface and upper winds along the route via Open-Meteo. Refreshes every 15 minutes. Manual conditions apply if offline. City markers use GeoNames. Elevation uses Mapzen Terrain Tiles and colors use Natural Earth.</p><label>Autopilot<select id="pilot"><option>On · takeoff through braking</option><option>Off · fly by hand</option></select></label></section>
  <label>Crosswind in kt (negative pushes left)<input id="wind" type="number" min="-25" max="25" value="0" required></label>
@@ -422,6 +429,7 @@ function practice(departure = false) {
   function compute() {
     const cfg = config(),
       d = data(cfg)
+    if (sim()) $('#aircraft32').innerHTML = flightCard(cfg.aircraft, Number.isFinite(d.vr) && d.vr > 0 ? d : null)
     $('#perfCard').innerHTML = Array.from(
       document.querySelectorAll('#perf input'),
     ).every((i) => i.validity.valid)
@@ -474,6 +482,7 @@ function practice(departure = false) {
     for (const id of ['wind', 'head', 'weather', 'wet', 'gusts'])
       $('#' + id).closest('label').hidden = live
   }
+  $('#craft').onchange = () => mode.onchange()
   mode.onchange = () => {
     $('#source').onchange()
     const trip = mode.selectedIndex === 2,
@@ -485,13 +494,15 @@ function practice(departure = false) {
       ? 'Full flight · standard model'
       : 'Full flight'
     if (trip) $('#manual').selectedIndex = 0
+    const index = $('#craft').selectedIndex, jet = airframe({aircraft:index})
+    if (!sim()) $('#aircraft32').innerHTML = flightCard(index)
     $('#brief').textContent = trip
       ? 'Choose your departure for a real-distance great-circle flight. Cruise follows mapped elevations and city locations.'
       : take
         ? 'Set 100% thrust. Stay centred, then pull back at ROTATE and release after liftoff. Climb to 500 ft. Assisted mode retracts the gear.'
-        : 'Join the 3° glide path at 140 kt, flare at 25 ft and brake for the magenta line.'
+        : 'Join the 3° glide path at ' + jet.ref + ' kt, flare at 25 ft and brake for the magenta line.'
     $('#advancedHint').textContent = trip
-      ? 'AP or P toggles automatic flight. Move the stick to take over. Tap NAV for the route. Tap 1× for 4× or 10×. With AP on, 60×, 300× and 1200× run during cruise. Airport operations stay at 10× or below. The rightmost panel knob switches AP. SET KT cycles the cruise target. Gear and flaps are automatic until you override GEAR (G) or FLAPS (F). An M marks your selection. Set full power and pull at 136 kt, then follow the altitude and speed cues.'
+      ? 'AP or P toggles automatic flight. Move the stick to take over. Tap NAV for the route. Tap 1× for 4× or 10×. With AP on, 60×, 300× and 1200× run during cruise. Airport operations stay at 10× or below. The rightmost panel knob switches AP. SET KT cycles the cruise target. Gear and flaps are automatic until you override GEAR (G) or FLAPS (F). An M marks your selection. Set full power and pull at ' + jet.vr + ' kt, then follow the altitude and speed cues.'
       : take
         ? 'Start with half flaps. In Advanced, raise the gear with G after liftoff. Use Q/E for rudder or the cockpit controls.'
         : 'Advanced mode holds your turn heading. Use Q/E for rudder, G for gear and F for flaps. Extend the gear and select full flaps before landing.'
@@ -512,7 +523,7 @@ function practice(departure = false) {
     if (matchMedia('(pointer:coarse)').matches) {
       const directions = $('#advancedHint')
       directions.textContent = trip
-        ? 'Tap AP for automatic flight, NAV for the map or 1× to speed up. Drag the stick to take over. Tap GEAR or FLAPS to take manual control of that lever. M means manual. Re-engage AP to restore both. For manual departure use full thrust and pull at 136 kt.'
+        ? 'Tap AP for automatic flight, NAV for the map or 1× to speed up. Drag the stick to take over. Tap GEAR or FLAPS to take manual control of that lever. M means manual. Re-engage AP to restore both. For manual departure use full thrust and pull at ' + jet.vr + ' kt.'
         : sim()
           ? 'The stick controls how fast the nose and wings move. Centre to hold your attitude. Bank the other way to level. Use the RUD buttons to align. Watch angle of attack and g load.'
           : take
@@ -719,7 +730,7 @@ async function launch(c) {
     c,
     home,
     (f, tape) => {
-      const outcome = c.sortie?.id==='energy' ? exam27.result(c,f,tape) : c.sortie ? express.result(c,f,tape) : c.real
+      const outcome = c.check32 ? exam32.result(c,f,tape) : c.sortie?.id==='energy' ? exam27.result(c,f,tape) : c.sortie ? express.result(c,f,tape) : c.real
         ? simResult(c, f, tape)
         : c.mission
           ? ops.result(c, f, tape)

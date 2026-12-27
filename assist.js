@@ -1,4 +1,5 @@
 import { clamp } from './flight.js'
+import { speeds } from './fleet.js'
 const ft = 1 / 0.3048
 const round = Math.round
 const number = (n) => round(n).toLocaleString('en-US')
@@ -109,7 +110,7 @@ export function director(c, f) {
     vs = f.vs || 0,
     roll = f.roll || 0,
     pitch = f.attitude || 0
-  const rotate = f.perf?.vr ?? 136
+  const { vr: rotate, ref } = speeds(c, f)
   const current = c.gates?.[f.passed || 0]
   const drift = f.vx || 0
   const altitude = round(f.h * ft)
@@ -160,7 +161,7 @@ export function director(c, f) {
     if (f.ap)
       return [
         'Takeoff roll',
-        'The captain is flying. Watch the takeoff speed and the pitch after rotation.',
+        `The captain will rotate at ${round(rotate)} kt. Watch the pitch after rotation.`,
       ]
     if (c.real && f.flaps !== 0.5)
       return [
@@ -230,7 +231,7 @@ export function director(c, f) {
   if (c.route && c.sector === 2 && f.ap)
     return [
       'Final approach',
-      'The captain is flying the approach. Watch the glide path and the speed. Autobrake will engage on touchdown.',
+      `The captain is flying the approach at ${round(ref)} kt. Autobrake will engage on touchdown.`,
     ]
   if (c.route && c.sector !== 2) {
     const remain = round((f.d ?? c.route.length) / 1000)
@@ -261,7 +262,6 @@ export function director(c, f) {
       'Level out',
       'Bring the wings level before making another correction.',
     ]
-  const ref = f.perf?.ref || 140
   if (Math.abs(speed - ref) > 7)
     return [
       'Airspeed',
@@ -308,7 +308,7 @@ export function director(c, f) {
     ]
   return [
     'Stable approach',
-    'Hold this path. At 25 ft, pull back gently to soften touchdown.',
+    `Hold ${round(ref)} kt on this path. At 25 ft, pull back gently to soften touchdown.`,
   ]
 }
 
@@ -362,11 +362,12 @@ export function approachInputs() {
       : { held: 0, sinceRelease: now-released }
   }
 }
-export function lessonCue(f, keys, steeringSeconds = 0, sinceRelease = Infinity) {
+export function lessonCue(f, keys, steeringSeconds = 0, sinceRelease = Infinity, c = {}) {
   const alt = round(f.h * ft)
   if (alt < 26) return ''
-  if (f.v < 132 || f.v > 148)
-    return f.v < 132
+  const ref = round(f.perf?.ref ?? f.speedBug ?? speeds(c, f).ref)
+  if (Math.abs(f.v - ref) > 8)
+    return f.v < ref
       ? keys
         ? 'W · ADD THRUST'
         : 'SLIDE THRUST UP'
@@ -382,7 +383,7 @@ export function lessonCue(f, keys, steeringSeconds = 0, sinceRelease = Infinity)
       !(f.x*f.vx > 0 && Math.abs(f.vx) > 1.4) &&
       Math.abs(f.h-(300-f.z)*.0524) < 14) {
     if (sinceRelease < 1 || Math.abs(f.roll || 0) > 4) return 'LET WINGS LEVEL'
-    if (Math.abs(f.x) < 4) return 'ON TRACK · HOLD 140 KT'
+    if (Math.abs(f.x) < 4) return `ON TRACK · HOLD ${ref} KT`
     return f.x*f.vx < -.8 ? 'CLOSING ON CENTRE' : 'WATCH CENTRELINE'
   }
   // A short pulse leaves time for the bank to settle. Stop asking for
@@ -413,5 +414,5 @@ export function lessonCue(f, keys, steeringSeconds = 0, sinceRelease = Infinity)
   if (alt <= 90) return keys ? 'AT 25 FT · TAP ↓' : 'AT 25 FT · PULL DOWN'
   if (alt <= 340) return 'FLARE AT 25 FT'
   if (f.t < 22) return 'ON TRACK · RELEASE'
-  return 'STEADY · HOLD 140 KT'
+  return `STEADY · HOLD ${ref} KT`
 }

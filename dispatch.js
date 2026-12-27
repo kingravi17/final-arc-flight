@@ -14,11 +14,25 @@ const paths = {
     'M3 29 H41 M6 5 L12 12 L37 20 Q44 25 37 25 L8 17 L3 6 Z M17 14 L26 6 L30 7 L24 17',
   Navigation: 'M21 3 L36 30 L21 23 L6 30 Z M21 3 V23',
 }
-export function fleetOptions(compact = false) {
+export function flightCard(aircraft, perf) {
+  const jet = fleet[aircraft] ?? fleet[0]
+  const {vr,ref,mass} = perf || jet
+  const notes = [
+    'Balanced roll and thrust. Make small corrections on final.',
+    'Quick roll response. Use short inputs and let the wings settle.',
+    'Engines spool slowly. Set power early and leave room to stop.'
+  ]
+  return `<section class="fleet32" aria-label="Aircraft targets" aria-live="polite">
+    <div><span>ROTATE</span><b>${Math.round(vr)} <small>kt</small></b></div>
+    <div><span>APPROACH</span><b>${Math.round(ref)} <small>kt</small></b></div>
+    <div><span>MASS</span><b>${+(mass/1000).toFixed(1)} <small>t</small></b></div>
+    <p>${notes[aircraft] || notes[0]}</p></section>`
+}
+export function fleetOptions() {
   return fleet
     .map(
       (p, i) =>
-        `<option value="${i}">${p.name} · ${compact ? p.role : p.role + ' · ' + p.desc}</option>`,
+        `<option value="${i}">${p.name} · ${p.role}</option>`,
     )
     .join('')
 }
@@ -319,7 +333,7 @@ export function hangar(page, launch, get, save, replay, preload) {
  ${coach(m.tip + (m.options.gates ? ' Put the small flight path symbol inside the ring. Amber means correct now.' : ''), guided ? 'Guided landing · Follow the prompts' : 'Flight plan')}
  <div class="goldBadge"><b>★ Optional gold</b> <span></span></div>
  </div>
- <div class="choices20"><h3>Flight setup</h3><form id="missionPlan20"><label>Aircraft<select id="craft"${m.options.carrier ? ' disabled' : ''}>${m.options.carrier ? '<option>Kestrel F7 · Fighter</option>' : fleetOptions(true)}</select></label><label>Camera<select id="seat"><option>Chase</option><option>Cockpit</option></select></label>
+ <div class="choices20"><h3>Flight setup</h3><form id="missionPlan20"><label>Aircraft<select id="craft"${m.options.carrier ? ' disabled' : ''}>${m.options.carrier ? '<option>Kestrel F7 · Fighter</option>' : fleetOptions()}</select></label>${m.options.carrier ? '' : '<div id="missionAircraft"></div>'}<label>Camera<select id="seat"><option>Chase</option><option>Cockpit</option></select></label>
  ${m.index === 1 ? instructions('<button type="button" id="flareDrill"><span>Flare drill · 18 s · Unranked</span><small>Start centred at 48% power. At 25 ft, pull down or hold ↓ for ½ second, then release.</small></button>') : ''}</form>
  ${m.options.carrier?`<label class="bankSelect28">Roll control<select id="bankSelect28"><option value="assist">Approach assist</option><option value="direct">Direct bank</option></select></label><p class="bankHint28" id="bankHint28"></p>`:''}
  ${m.options.carrier?'<button type="button" id="direct28" style="width:100%;min-height:46px;margin:4px 0 10px;color:#93f5da;border:1px solid #39766f;background:#10323f">Train Direct bank · Daylight →</button>':''}
@@ -367,6 +381,14 @@ export function hangar(page, launch, get, save, replay, preload) {
     $('#craft').selectedIndex = m.options.carrier ? 0 : selection?.aircraft ?? (get('craft6') || 0)
     if (selection?.pilotView) $('#seat').selectedIndex = 1
     const targets = () => {
+      if (!m.options.carrier) {
+        const index = $('#craft').selectedIndex, jet = fleet[index] ?? fleet[0]
+        $('#missionAircraft').innerHTML = flightCard(index)
+        const diagram = $('.plan20 .briefMap20')
+        if (diagram) diagram.outerHTML = briefingDiagram(m, index)
+        const tip = m.tip.replaceAll('136 kt', jet.vr + ' kt').replaceAll('140 kt', jet.ref + ' kt')
+        $('.plan20 .coach').outerHTML = coach(tip + (m.options.gates ? ' Put the small flight path symbol inside the ring. Amber means correct now.' : ''), guided ? 'Guided landing · Follow the prompts' : 'Flight plan')
+      }
       $('.goldBadge span').textContent = instructions(goldGoal(m, $('#craft').selectedIndex))
       $('.scoringGuide p').textContent = missionTargets(
         m,

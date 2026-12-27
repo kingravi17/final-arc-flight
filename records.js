@@ -1,3 +1,4 @@
+import { airframe } from './fleet.js'
 import { clamp, daily, day, grade } from './flight.js'
 import { carrierGrade, centreError } from './carrier.js'
 import { dispatch, evaluate, missions, ship } from './missions.js'
@@ -55,9 +56,9 @@ export function bounds(period, d) {
 // Score fractional components first. Allocate rounding points by remainder
 // so every displayed breakdown matches the single rounded total on the server.
 export function liftoffTarget(c) {
-  // Keyboard throttle ramp at 30%/s, rotate at the taught 136 kt. Allow
+  // Keyboard throttle ramp at 30%/s, rotate at each airframe’s VR. Allow
   // roughly 0.45 s reaction time from the simulated reference liftoff.
-  return (c.mission.index === 6 ? [800, 690, 860] : [770, 690, 880])[
+  return (c.mission.index === 6 ? [800, 580, 1020] : [770, 590, 1025])[
     c.aircraft ?? 0
   ]
 }
@@ -72,7 +73,7 @@ export function missionTargets(m, craft) {
     return (
       'Runway tracking earns 300 points. Lift off by ' +
       liftoffTarget({ mission: m, aircraft: craft }) +
-      ' m from the threshold for 280 points. Climb on the centreline for 180 points. Rotate at 136 kt. Hold peak pitch at or below 14° for 120 points. Reach 500 ft at 160–166 kt for the last 120.'
+      ' m from the threshold for 280 points. Climb on the centreline for 180 points. Rotate at ' + airframe({aircraft:craft}).vr + ' kt. Hold peak pitch at or below 14° for 120 points. Reach 500 ft at ' + airframe({aircraft:craft}).goldBand + ' kt for the last 120.'
     )
   return 'Aim for 110 ft/min or softer for 350 points. Centreline accuracy earns 300, stopping on the line earns 250 and touching down 300 m from the threshold earns 100.'
 }
@@ -142,8 +143,8 @@ export function missionBreakdown(c, f) {
       [
         'Speed at 500 ft',
         120,
-        1 - clamp(Math.max(0, 160 - speed, speed - 166) / 18),
-        speed + ' kt · Aim for 160–166 kt',
+        1 - clamp(Math.max(0, Math.abs(speed - airframe(c).climb) - 3) / 18),
+        speed + ' kt · Aim for ' + airframe(c).goldBand + ' kt',
       ],
       [
         'Peak pitch',
@@ -230,7 +231,7 @@ export function getScore(record) {
         (1 -
           0.4 * lift -
           0.4 * clamp(Math.abs(m.x) / 80) -
-          0.2 * clamp(Math.abs(m.v - 165) / 75)),
+          0.2 * clamp(Math.abs(m.v - (airframe({aircraft:record.craft}).ref + 25)) / 75)),
     )
   }
   return null

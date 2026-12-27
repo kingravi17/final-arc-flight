@@ -1,3 +1,4 @@
+import { speeds } from './fleet.js'
 // Each clip is cut from a timed mono sprite. Boundaries (s) include a short lead-in.
 const intervals = [
   [0.49, 1.37],
@@ -116,7 +117,7 @@ export function radio() {
       return
     }
     if (rate > 4) return
-    if (f.rolling && !rotated && f.v >= (f.perf?.vr ?? 136)) {
+    if (f.rolling && !rotated && f.v >= speeds(c,f).vr) {
       rotated = true
       say(ctx, 13, 1)
     }

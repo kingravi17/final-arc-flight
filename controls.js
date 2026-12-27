@@ -566,6 +566,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     ctx?.suspend()
   }
   function reset() {
+    if (c.check32) c.check32.restarted = true
     recording?.end('Restarted')
     cleanup()
     fly(c, exit, finish, journal)
@@ -601,6 +602,7 @@ export function fly(c, exit, finish, journal, held = {}) {
         headline.textContent = alert
         headline.classList.add('priority31')
         const advice = /PULL UP|OBSTACLE|TERRAIN/.test(alert) ? 'Level the wings, add power and pull up smoothly. Clear the hazard before returning to the mission.'
+          : /GEAR/.test(alert) && c.sortie?.id === 'gear' ? (c.check32 ? 'Gear must be down and locked by 200 ft.' : f.gearJam32 ? 'Retract the jammed gear fully before extending it again.' : f.reset32 ? 'Extend the gear fully after reset.' : 'Select DOWN to begin the gear cycle.')
           : /GEAR/.test(alert) && c.sortie?.id === 'wave' ? (u.gear ? 'Wait for green DOWN. Fly through the ring and climb away.' : 'Tap GEAR to lower the wheels. Keep flying through the ring.')
           : /GEAR/.test(alert) ? (u.gear ? 'Wait for green DOWN. Go around if the wheels cannot lock before touchdown.' : 'Tap GEAR to lower the wheels. Confirm green DOWN before touchdown.')
           : /STALL/.test(alert) ? 'Ease the pull, lower the nose, level the wings and add power.'
@@ -911,7 +913,7 @@ export function fly(c, exit, finish, journal, held = {}) {
       cue = f.rolling
         ? u.throttle < 88 || (f.v < 48 && u.throttle < 99.5)
           ? 'SET FULL POWER'
-          : f.v >= (f.perf?.vr ?? 136)
+          : f.v >= (f.perf?.vr ?? profile.vr)
             ? 'ROTATE · PULL BACK'
             : Math.abs(f.x) > 4
               ? f.x > 0
@@ -994,7 +996,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     // Retain the pitch target through liftoff. Never let a coaching cue
     // suppress a warning or the instruction to retract the gear.
     if (c.takeoff && !c.abort && !trip && !f.ground) {
-      const target = f.perf?.vr ?? 136
+      const target = f.perf?.vr ?? profile.vr
       const pitch = f.attitude || 0
       if (
         f.rolling &&
@@ -1026,7 +1028,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     comms?.tick(enabled ? ctx : null, f, alert, rate)
     $('#hud').classList.toggle('warning', !!alert)
     if (f.ground && f.ap) cue = 'AUTOBRAKE'
-    if (f.ground && !f.ap && !c.real) {
+    if (f.ground && !f.ap && !c.real && !c.sortie?.emergency) {
       let braking = 0,
         v = f.v * 0.514444,
         b = f.brakePressure,
@@ -1069,7 +1071,7 @@ export function fly(c, exit, finish, journal, held = {}) {
       !f.shear &&
       f.t >= until
     )
-      cue = lessonCue(f, keyTips, steering.held, steering.sinceRelease) || cue
+      cue = lessonCue(f, keyTips, steering.held, steering.sinceRelease, c) || cue
     const climbGoal =
       c.mission?.type === 'Takeoff' && !c.abort && !f.rolling && !f.ground
     const climb = climbGoal && climbReadout(f, windLabel(f.wind, f.headwind))
@@ -1077,9 +1079,9 @@ export function fly(c, exit, finish, journal, held = {}) {
     if (climbGoal && cue === 'CLIMB TO 500 FT') {
       if ((f.attitude ?? 0) > 13.7)
         cue = keyTips ? 'TAP ↑ · LOWER NOSE' : 'EASE NOSE DOWN'
-      else if (f.v > 166 || (f.v > 157 && f.accel > 0.75 && u.throttle > 69))
+      else if (f.v > profile.climb + 3 || (f.v > profile.climb - 6 && f.accel > 0.75 && u.throttle > 69))
         cue = keyTips ? 'S · EASE POWER' : 'EASE POWER'
-      else if (f.v < 158 && f.accel < 0.2 && u.throttle < 85)
+      else if (f.v < profile.climb - 5 && f.accel < 0.2 && u.throttle < 85)
         cue = keyTips ? 'W · ADD POWER' : 'ADD POWER'
     }
     if (cue === 'GEAR NOT DOWN' && u.gear === 1) cue = 'GEAR EXTENDING'
@@ -1115,7 +1117,7 @@ export function fly(c, exit, finish, journal, held = {}) {
           ? f.rolling
             ? c.abort
               ? 'REJECTED TAKEOFF'
-              : 'TAKEOFF · VR ' + round(f.perf?.vr ?? 136) + ' KT'
+              : 'TAKEOFF · VR ' + round(f.perf?.vr ?? profile.vr) + ' KT'
             : c.mission && !c.abort && !trip
               ? climb ? climb.phase : 'PITCH ' + (f.attitude ?? f.pitch).toFixed(1) + '° / 14°'
               : 'DEPARTURE'
@@ -1147,7 +1149,7 @@ export function fly(c, exit, finish, journal, held = {}) {
       set(
         'airCourse',
         climbGoal
-          ? hdg + (lostGold ? ' · 160–166 KT' : ' · ★ 160–166 KT')
+          ? hdg + (lostGold ? ' · ' : ' · ★ ') + profile.goldBand + ' KT'
           : c.a.id + ' ' + c.a.rwy + ' · ' + hdg + ' · ' + distance,
       )
       set('airWind', climb ? climb.secondary : windLabel(f.wind, f.headwind))
@@ -1160,7 +1162,10 @@ export function fly(c, exit, finish, journal, held = {}) {
     set('airPhase', gate || phase, !gate && phase === lightsText[lights])
     set('airPrompt', cue)
     set('airKt', round(f.v) + telemetry)
-    set('airGs', f.ground ? 'GROUND' : 'GS ' + round(f.groundSpeed))
+    set('airGs', f.ground ? 'GROUND' : f.rolling && !c.abort ? 'VR ' + round(f.perf?.vr ?? profile.vr)
+      : !c.takeoff && !c.gates && !c.sortie?.gearUp && !c.sortie?.powerOut && (!trip || c.sector === 2) && alt > 30
+        ? 'REF ' + round(f.perf?.ref ?? profile.ref)
+        : 'GS ' + round(f.groundSpeed))
     set('airAgl', String(height))
     set('airVs', round(f.vs * 196.85) + ' fpm')
     if (c.sortie) c.sortie.hud(c,f,set,alert,keyTips)
@@ -1191,14 +1196,15 @@ export function fly(c, exit, finish, journal, held = {}) {
     // Show force buildup from the wheel model, never a timer that suggests
     // the player can release after a fixed delay. Let go to release pressure.
     brake.style.setProperty('--pressure', String(clamp(f.brakePressure || 0)))
-    const wait = f.ground && !c.real && !f.brakeCue
-    const due = f.brakeCue || f.abortNow ||
+    const wait = f.ground && !c.real && !f.brakeCue && !c.check32
+    const due = !c.check32 && f.brakeCue || f.abortNow ||
       (c.real && f.ground && f.lever <= 3 && f.armed && (f.revOn || f.v <= 52))
     brake.classList.toggle('now', !!due && !drop && !f.ap && !pressed)
     const standby = f.rolling && !due && !f.parking && !pressed && !f.ap
     brake.classList.toggle('standby', !!standby)
     if (drop) return
     const hint = f.ap ? 'AUTO' : f.parking ? 'PARKED'
+      : c.check32 && f.ground ? round(100 * (f.brakePressure || 0)) + '%'
       : standby ? 'HOLD TO STOP'
       : wait ? (pressed ? 'RELEASE' : 'WAIT')
       : pressed ? 'HELD' : 'HOLD'
@@ -1214,11 +1220,13 @@ export function fly(c, exit, finish, journal, held = {}) {
     $('#power i').style.top = 94 - u.throttle * 0.88 + '%'
     const lever = round(u.throttle),
       actual = round(f.power)
+    const failedLeft = !!f.engineAt32
+    $('#power').classList.toggle('powerLoss', failedLeft || !!c.sortie?.powerOut)
     const idle = f.ground && !c.real && (!c.carrier || f.wire)
     const engine = $('#engineLevel')
     $('#power b').textContent = lever + '%'
-    engine.classList.toggle('synced', !c.sortie?.powerOut && !idle && actual === lever)
-    engine.textContent = c.sortie?.powerOut ? 'ENG OFF' : idle ? 'AUTO IDLE' : 'ENG ' + actual + '%'
+    engine.classList.toggle('synced', !c.sortie?.powerOut && !failedLeft && !idle && actual === lever)
+    engine.textContent = failedLeft ? 'L0 R'+actual+'%' : c.sortie?.powerOut ? 'ENG OFF' : idle ? 'AUTO IDLE' : 'ENG ' + actual + '%'
     engine.style.setProperty('--engine', actual + '%')
   }
   function frame(t) {

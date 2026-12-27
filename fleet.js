@@ -1,9 +1,21 @@
-// Fictional jets share a wing loading so the approach reference remains 140 kt.
+// Design-point data for the fictional fleet. Mass in kg, area in m²,
+// thrust in N, IAS in knots, lift slope per degree. VREF is the
+// landing target at design mass. Runtime trim is calculated in SI.
+function calibrate(jet) {
+  const qS = 0.5 * 1.225 * (jet.ref * .514444) ** 2 * jet.area
+  jet.trimCL = jet.mass * 9.80665 * Math.cos(Math.PI / 60) / qS
+  jet.trimDrag = qS * (.039 + .019 + .029 + jet.induced * jet.trimCL ** 2)
+  jet.climb = jet.ref + 23
+  jet.goldBand = (jet.climb - 3) + '–' + (jet.climb + 3)
+  return jet
+}
 export const fleet = [
   {
     name: 'Arc 320',
     role: 'Passenger',
     mass: 54000,
+    area: 122.6, ref: 140, vr: 136, stall: 114,
+    slope: .094, induced: .047, groundLift: .213, flapLift: .32, pitch: 1,
     thrust: 225000,
     spool: 1,
     roll: 1,
@@ -18,6 +30,8 @@ export const fleet = [
     name: 'Kite 90',
     role: 'Regional',
     mass: 34000,
+    area: 92, ref: 128, vr: 124, stall: 104,
+    slope: .098, induced: .044, groundLift: .195, flapLift: .30, pitch: 1.19,
     thrust: 160000,
     spool: 1.36,
     roll: 1.26,
@@ -32,6 +46,8 @@ export const fleet = [
     name: 'Atlas 76F',
     role: 'Cargo',
     mass: 76000,
+    area: 146, ref: 152, vr: 148, stall: 124,
+    slope: .090, induced: .050, groundLift: .228, flapLift: .35, pitch: .79,
     thrust: 275000,
     spool: 0.69,
     roll: 0.76,
@@ -42,12 +58,15 @@ export const fleet = [
     brakes: 0.91,
     desc: 'Slow spool and longer stops · 76 t',
   },
-]
+].map(calibrate)
 // The naval airframe has its own dynamics and is restricted to ship missions.
-export const navalJet = { name: 'Kestrel F7', role: 'Deck fighter', span: .36, length: .45 }
+export const navalJet = { name: 'Kestrel F7', role: 'Deck fighter', ref: 145, span: .36, length: .45 }
 export function airframe(c) {
   if (c.carrier) return navalJet
   return fleet[c.aircraft] || fleet[0]
+}
+export function speeds(c, f) {
+  return f?.perf ?? airframe(c)
 }
 export function monitor(f, c) {
   const aircraft = airframe(c)

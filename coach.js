@@ -1,11 +1,12 @@
 import { papi } from './flight.js'
+import { speeds } from './fleet.js'
 
 // Flight reviews use the 30 Hz recording, never wall time or score inputs.
 const abs = Math.abs
 const round = Math.round
 const ft = (m) => round(abs(m) * 3.28084)
 const side = (x) => (x < 0 ? 'left' : 'right')
-const rotate = (s) => s.rolling && s.v >= (s.perf?.vr ?? 136)
+const rotate = (c) => (s) => s.rolling && s.v >= speeds(c, s).vr
 const pitch = (s) => s.attitude ?? s.pitch ?? 0
 const first = (tape, condition) => tape.findIndex(condition)
 const key = (touch, keyboard) =>
@@ -53,7 +54,7 @@ export function landingFocus(c, tape) {
       c.takeoff || c.real || c.abort || c.flareDrill || tape.length < 2) return null
   const end=tape.length-1, f=tape[end], td=f.contact
   if (!f.done || !Number.isFinite(f.t)) return null
-  const ref=round(f.perf?.ref ?? 140)
+  const ref=round(speeds(c, f).ref)
   const at=(label,index,fact,action,detail)=>{
     if(index<0)return null
     const s=tape[index]
@@ -191,7 +192,7 @@ export function replayMarker(c, tape) {
   if (c.takeoff) {
     if (c.mission?.index === 6 && f.drift > 6)
       return mark('Drift', (s) => s.drift > 6)
-    return mark('Rotate', rotate) || mark('Liftoff', (s) => s.liftoff)
+    return mark('Rotate', rotate(c)) || mark('Liftoff', (s) => s.liftoff)
   }
   if (c.mission && f.ground && !f.crash && abs(f.z - c.target) > 40) {
     const braking =
@@ -248,7 +249,7 @@ export function replayMarkers(c, tape) {
       first(tape, (s) => s.abortNow && s.brakePressure > 0.1),
     )
   } else if (c.takeoff) {
-    add('Rotate', first(tape, rotate))
+    add('Rotate', first(tape, rotate(c)))
     add(
       'Liftoff',
       first(tape, (s) => s.liftoff),
@@ -366,7 +367,7 @@ function gates(c, f, tape) {
 
 // The same 1° pitch threshold is used by the takeoff facts panel.
 function climbReview(c, f, tape) {
-  const vr = round(f.perf?.vr ?? 136)
+  const vr = round(speeds(c, f).vr)
   const rise = tape.find((s) => s.rolling && s.pitch >= 1)
   const peak = tape[peakIndex(tape)]
   const max = peak ? pitch(peak) : pitch(f)
@@ -444,7 +445,7 @@ function climbReview(c, f, tape) {
 }
 function landingReview(c, f, tape) {
   const td = f.contact
-  const ref = round(f.perf?.ref ?? 140)
+  const ref = round(speeds(c, f).ref)
   const stall = tape.find((s) => s.stall)
   const brake = tape.find((s) => s.ground && s.brakePressure > 0.1)
   const cue = tape.find((s) => s.brakeCue)
@@ -536,9 +537,9 @@ export function flightReview(c, f, tape = [], focus = null) {
 }
 
 function takeoff(c, f, tape) {
-  const at = tape.find(rotate)
+  const at = tape.find(rotate(c))
   const control =
-    'At 136 kt, pull the stick down or hold ↓ until the wheels lift.'
+    `At ${round(speeds(c, f).vr)} kt, pull the stick down or hold ↓ until the wheels lift.`
   if (f.crash === 'Rotation missed') {
     if (!at) return control
     const pull = tape.find((s) => s.rolling && s.t >= at.t && s.stickY > 0.1)
@@ -590,6 +591,7 @@ export function flightTip(c, f, tape = []) {
   }
   if (c.gates && !f.crash) return gates(c, f, tape)
   if (c.takeoff) return takeoff(c, f, tape)
+  const ref = round(speeds(c, f).ref)
   if (f.crash === 'Runway excursion')
     return `You reached the runway end at ${round(f.groundSpeed)} kt. Aim for the first large blocks, then brake sooner.`
   if (f.crash === 'Wing strike')
@@ -605,7 +607,7 @@ export function flightTip(c, f, tape = []) {
       if (f.z < c.target)
         return 'You stopped short. Release the brake when prompted and coast until BRAKE NOW appears.'
       if (td.td > 550)
-        return `You floated ${round(td.td)} m beyond the threshold. Hold 140 kt and flare briefly over the aiming blocks.`
+        return `You floated ${round(td.td)} m beyond the threshold. Hold ${ref} kt and flare briefly over the aiming blocks.`
       const cue = tape.find((s) => s.ground && s.brakeCue)
       const brake = tape.find((s) => s.ground && s.brakePressure > 0.1)
       const delay = brake && cue ? brake.t - cue.t : 0
@@ -624,8 +626,8 @@ export function flightTip(c, f, tape = []) {
     f.z < 0 &&
     ['Water impact', 'Off runway', 'Terrain strike'].includes(f.crash)
   )
-    return `You came down ${round(-f.z)} m short of the runway. Hold 140 kt and aim for two white and two red lights.`
+    return `You came down ${round(-f.z)} m short of the runway. Hold ${ref} kt and aim for two white and two red lights.`
   if (abs(f.x) > 25)
     return `You were ${round(abs(f.x))} m ${side(f.x)} of centre. Bank ${side(-f.x)} earlier and level out before the threshold.`
-  return 'Fly at 140 kt. Use small pitch corrections to hold two white and two red lights until the flare.'
+  return `Fly at ${ref} kt. Use small pitch corrections to hold two white and two red lights until the flare.`
 }

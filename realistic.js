@@ -14,24 +14,24 @@ export function density(c, h = 0) {
 export function data(c) {
   const jet = airframe(c),
     mass = (jet.mass * c.load) / 100,
-    area = [122.6, 83, 158][c.aircraft ?? 0]
+    area = jet.area
   const rho = density(c)
   const vs = (flap) =>
-    Math.sqrt((2 * mass * g) / (1.225 * area * maxLift(flap))) / kt
+    Math.sqrt((2 * mass * g) / (1.225 * area * maxLift(flap, jet))) / kt
   const vr = 1.12 * vs(0.5),
     ref = 1.27 * vs(1)
   const da = (44330 * (1 - (rho / 1.225) ** (1 / 4.256))) / 0.3048
   return { mass, area, vr, ref, da }
 }
-export const maxLift = (flap) =>
-  0.47 + 0.32 * flap + 0.094 * (12.8 + 1.3 * flap)
+export const maxLift = (flap, jet) =>
+  0.47 + (jet?.flapLift ?? .32) * flap + (jet?.slope ?? .094) * (12.8 + 1.3 * flap)
 export function rated(c, rho, trueSpeed = 0) {
   // Approximate ram drag on a turbofan at subsonic approach/climb speeds.
   const lapse = 1 - Math.min(0.25, 0.00145 * Math.max(0, trueSpeed))
   return airframe(c).thrust * (rho / 1.225) ** 0.78 * lapse
 }
 export function initial(c) {
-  const perf = data(c),
+  const jet = airframe(c), perf = data(c),
     { mass, area, vr, ref } = perf
   if (c.takeoff) return { perf, parking: true, flaps: 0, speedBug: vr }
   const h = 4850 * Math.tan(Math.PI / 60),
@@ -55,9 +55,9 @@ export function initial(c) {
     alpha = 0
   // Balance thrust normal to the flight path as well as along it.
   for (let i = 0; i < 4; i++) {
-    alpha = (cl - 0.79) / 0.094
+    alpha = (cl - .47 - jet.flapLift) / jet.slope
     thrust =
-      (qS * (0.087 + 0.047 * cl ** 2) + mass * g * Math.sin(gamma)) /
+      (qS * (0.087 + jet.induced * cl ** 2) + mass * g * Math.sin(gamma)) /
       Math.cos(alpha * rad)
     cl = (mass * g * Math.cos(gamma) - thrust * Math.sin(alpha * rad)) / qS
   }
@@ -141,8 +141,8 @@ export function runwayMotion(f, c, u, wind, dt) {
   f.alpha = f.pitch
   const dump = departure ? 0 : f.spoiler
   const cl =
-    (0.47 + 0.32 * f.flaps + 0.094 * f.pitch + 0.08) * (1 - 0.87 * dump)
-  const cd = 0.058 + 0.029 * f.flaps + 0.047 * cl * cl * 0.64 + 0.135 * dump
+    (0.47 + jet.flapLift * f.flaps + jet.slope * f.pitch + 0.08) * (1 - 0.87 * dump)
+  const cd = 0.058 + 0.029 * f.flaps + jet.induced * cl * cl * 0.64 + 0.135 * dump
   const thrust =
     rated(c, rho, airflow) * ((f.power / 100) ** 1.5 - 0.24 * f.reverse)
   const support = qS * cl + thrust * Math.sin(f.pitch * rad)
