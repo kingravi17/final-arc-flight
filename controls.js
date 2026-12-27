@@ -1220,13 +1220,14 @@ export function fly(c, exit, finish, journal, held = {}) {
     $('#power i').style.top = 94 - u.throttle * 0.88 + '%'
     const lever = round(u.throttle),
       actual = round(f.power)
-    const failedLeft = !!f.engineAt32
-    $('#power').classList.toggle('powerLoss', failedLeft || !!c.sortie?.powerOut)
+    const engineFault = !!f.engineAt32
+    $('#power').classList.toggle('powerLoss', engineFault || !!c.sortie?.powerOut)
     const idle = f.ground && !c.real && (!c.carrier || f.wire)
     const engine = $('#engineLevel')
     $('#power b').textContent = lever + '%'
-    engine.classList.toggle('synced', !c.sortie?.powerOut && !failedLeft && !idle && actual === lever)
-    engine.textContent = failedLeft ? 'L0 R'+actual+'%' : c.sortie?.powerOut ? 'ENG OFF' : idle ? 'AUTO IDLE' : 'ENG ' + actual + '%'
+    engine.classList.toggle('split32',engineFault)
+    engine.classList.toggle('synced', !c.sortie?.powerOut && !engineFault && !idle && actual === lever)
+    engine.textContent = engineFault ? (f.rightOut32 ? 'L '+actual+'% · R 0' : 'L 0 · R '+actual+'%') : c.sortie?.powerOut ? 'ENG OFF' : idle ? 'AUTO IDLE' : 'ENG ' + actual + '%'
     engine.style.setProperty('--engine', actual + '%')
   }
   function frame(t) {

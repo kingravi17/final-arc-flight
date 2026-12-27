@@ -47,14 +47,15 @@ export const emergencies = [
   },
 ].map(m => ({...m, emergency:true, art:'op32-'+m.id+'.webp'}))
 
-// First extension sticks at the halfway stop. Moving the lever back and
+// First extension sticks halfway in practice, at a variable point in Surprise check. Moving the lever back and
 // forth early cannot bypass it. The latch only resets at full retraction.
 function moveGear(f, u, dt) {
   if (f.ground || f.contact) return
   if (u.gear != null) f.gearDown32 = u.gear > .5
   if (f.gearDown32) {
-    f.gear = min(f.reset32 ? 1 : .5, f.gear + dt / 5)
-    if (!f.reset32 && f.gear === .5) {
+    const stop = f.jamPoint32 ?? .5
+    f.gear = min(f.reset32 ? 1 : stop, f.gear + dt / 5)
+    if (!f.reset32 && f.gear === stop) {
       f.gearJam32 = true
       f.jamAt32 ??= f.t
     }
@@ -71,13 +72,33 @@ function moveGear(f, u, dt) {
 // Approximate the effect of offset thrust in the assisted point-mass
 // model. Losing the left engine halves available thrust and bends the track
 // to the left. The live engine's spool also changes the required correction.
-function engineProgress(f) {
+function engineProgress(f,u) {
+  // In the surprise departure, a warning BEFORE rotation means a rejected
+  // takeoff. The player must close the throttles and build brake pressure.
+  if (f.rejectSpeed32) {
+    if (!f.rejectAt32 && f.v >= f.rejectSpeed32) f.rejectAt32=f.t
+    if (!f.rejectAt32) {
+      if (u.brake || u.throttle<92) return 'Early abort'
+      return
+    }
+    if (!f.rolling) return 'Took off after abort call'
+    if (f.z>1320) return 'Abort line crossed'
+    // Score the decision, not throttle travel (keyboard takes 3.3 s).
+    if (u.brake && u.throttle<98) f.rejectDelay32 ??= f.t-f.rejectAt32
+    f.drift32=max(f.drift32||0,abs(f.x))
+    if (f.groundSpeed<.5) return f.rejectDelay32!=null && u.throttle<5 ? '' : 'Thrust above idle'
+    return
+  }
+  if (f.decision32 && !f.engineAt32 && f.rolling && (u.brake || u.throttle<92)) return 'Early abort'
   f.drift32 = max(f.drift32 || 0, abs(f.x))
   if (f.drift32 > 24) return 'Outside 24 m corridor'
-  if (f.h*ft >= 100 && !f.engineAt32) f.engineAt32 = f.t
+  if (f.h*ft >= (f.failureFt32 ?? 100) && !f.engineAt32) {
+    f.engineAt32 = f.t
+    f.rightOut32 = !!f.failRight32
+  }
   if (!f.engineAt32) return
   f.thrustScale32 = .5
-  f.sideForce32 = -((f.power/100)**1.22)
+  f.sideForce32 = (f.rightOut32 ? 1 : -1) * (f.power/100)**1.22
   // Lead the release using lateral speed and the bank still to unwind.
   // The gap between start and release thresholds prevents cue chatter.
   const trend = f.x + f.vx*3.5 + f.roll*.39
@@ -98,7 +119,7 @@ function engineProgress(f) {
 // grip low until the pressure bleeds off, including below the risk band.
 function brakeProgress(f, dt) {
   const pressure = f.brakePressure
-  const rate = .25*pressure - .7*(1-pressure)
+  const rate = (f.slipRate32 ?? .25)*pressure - .7*(1-pressure)
   f.slipRisk32 = f.v < 65 && f.grip32 === 1
     ? 0 : min(1, max(0, f.slipRisk32 + rate*dt))
   if (f.slipRisk32 >= .73) f.release32 = true
@@ -112,7 +133,7 @@ function brakeProgress(f, dt) {
 }
 
 export function emergencyProgress(c, f, u, dt, updateBearing) {
-  if (c.sortie.id === 'engine') return engineProgress(f)
+  if (c.sortie.id === 'engine') return engineProgress(f,u)
   const gear = c.sortie.id === 'gear'
   if (gear) {
     // The radio altimeter reads terrain clearance over the harbour, not
@@ -123,7 +144,7 @@ export function emergencyProgress(c, f, u, dt, updateBearing) {
     if (f.lock32 && !f.contact) {
       // Finish the alignment high enough for the bank to settle before
       // the flare. A long held input on final would capture a new heading.
-      if (abs(f.turnHold) > .58 || f.h < 55) {
+      if (abs(f.turnHold) > .58 || agl < 155) {
         f.bearing26 = abs(f.roll) > 5 ? 'release' : 'hold'
         f.bearingAt26 = f.t
       } else updateBearing(f, -f.x, 2.7)
@@ -149,7 +170,7 @@ function engineCue(f, keys) {
   if (!f.engineAt32) return ['CLIMB · 500 FT', 'RELEASE STICK']
   const steer = f.correct32 === 1 ? 'BANK RIGHT →' : f.correct32 === -1 ? '← BANK LEFT'
     : abs(f.roll) > 7 || abs(f.stickX) > .05 ? 'RELEASE STICK' : 'STICK CENTRED'
-  return ['LEFT ENG OUT', steer]
+  return [f.rightOut32?'RIGHT ENG OUT':'LEFT ENG OUT', steer]
 }
 
 function gearCue(f, keys) {
@@ -183,6 +204,7 @@ export function emergencyCue(c, f, keys) {
 
 export function emergencyStatus(c, f) {
   const side = abs(f.x)<.5 ? 'CENTRED' : round(abs(f.x))+' M '+(f.x<0?'L':'R')
+  if (f.rejectAt32) return max(0,round(1320-f.z))+' M LEFT'
   if (c.sortie.id === 'engine') return side+' / 24 M'
   if (f.ground && f.skid32 > 0) {
     const time = min(3, f.skid32).toFixed(1)
@@ -195,12 +217,15 @@ export function emergencyStatus(c, f) {
 
 export function emergencyTip(c, f) {
   if (c.sortie.id === 'engine') {
+    if (f.failed==='Early abort') return 'Maintain full power until a red ABORT warning. If no warning appears by rotation, take off.'
+    if (f.rejectAt32) return 'On ABORT, cut thrust all the way to idle and hold the brake until stopped.'
     if (f.rolling || !f.engineAt32) return 'Keep full power and pull at 136 kt. Release as the aircraft leaves the ground.'
     if (f.failed === 'Bank above limit') return 'Still banked '+round(abs(f.roll))+'° at 500 ft. Release sooner and let the wings settle.'
-    return 'You drifted '+round(abs(f.x))+' m '+(f.x < 0 ? 'left. Bank right on cue to counter the live engine.' : 'right. Release the right bank sooner.')
+    if (f.rightOut32) return f.x>0 ? 'The right engine failed. Bank left to oppose the drift, then ease out before 500 ft.' : 'You crossed the centreline. Release the left bank earlier.'
+    return 'You drifted '+round(abs(f.x))+' m '+(f.x < 0 ? 'left. Bank right as the jet starts drifting left.' : 'right. Release the right bank sooner.')
   }
   if (c.sortie.id === 'gear') {
-    if (!f.lock32 || f.gear < 1-1e-8) return !f.jamAt32 ? 'Select DOWN as soon as the approach begins. Allow ten seconds for the full cycle.'
+    if (!f.lock32 || f.gear < 1-1e-8) return !f.jamAt32 ? 'Select DOWN as soon as the approach begins. Allow time for a complete reset.'
       : !f.reset32 ? 'On JAM select UP once. Wait for full retraction to reset this simulated fault.'
       : 'Select DOWN again as soon as RESET appears. The gear takes five seconds to lock.'
     if (abs(f.contact?.offset ?? f.x) > 16)
@@ -214,7 +239,13 @@ export function emergencyTip(c, f) {
 
 export function emergencyScore(c, f, add) {
   if (c.sortie.id === 'engine') {
-    add('Drift',450,f.drift32,32,f.drift32.toFixed(1)+' m peak','Bank right sooner to keep the track near centre.')
+    if (f.rejectAt32) {
+      add('Brake response',450,max(0,f.rejectDelay32-.6),2.8,f.rejectDelay32.toFixed(2)+' s','Close the throttles and brake together on ABORT.')
+      add('Stopping margin',350,max(0,f.z-1100),220,round(1320-f.z)+' m left','Apply full braking earlier and keep it held.')
+      add('Runway track',200,f.drift32,15,f.drift32.toFixed(1)+' m','Stay close to the centreline while braking.')
+      return
+    }
+    add('Drift',450,f.drift32,32,f.drift32.toFixed(1)+' m peak',f.rightOut32?'Bank left sooner to keep the track near centre.':'Bank right sooner to keep the track near centre.')
     add('Bank',300,f.roll,19,abs(f.roll).toFixed(1)+'° at 500 ft','Release earlier to level out by 500 ft.')
     add('Heading',250,f.heading,8,abs(f.heading).toFixed(1)+'° off track','Use short corrections to stay on runway heading.')
     return
