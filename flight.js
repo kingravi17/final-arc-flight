@@ -296,7 +296,7 @@ function physics(f, c, u, dt) {
     f.z += f.vz * dt
     f.x += f.vx * dt
     if (Math.abs(f.x) > 25 || f.z > c.a.len) return fail('Runway excursion')
-    if (f.v > profile.vr + 52) return fail('Rotation missed')
+    if (f.v > profile.vr + 52) return fail(f.rejectAt32 ? 'Abort missed' : 'Rotation missed')
     if (f.t - (f.parkTime || 0) > 130) return fail('Departure timed out')
     if (f.parking) f.parkTime = f.t
     if (lift > mass * gravity * 1.015 && f.v >= profile.vr - 4) {

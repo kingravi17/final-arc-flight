@@ -217,7 +217,7 @@ export function emergencyStatus(c, f) {
 
 export function emergencyTip(c, f) {
   if (c.sortie.id === 'engine') {
-    if (f.failed==='Early abort') return 'Maintain full power until a red ABORT warning. If no warning appears by rotation, take off.'
+    if (f.failed==='Early abort') return 'Maintain full power unless you see ABORT. If the runway stays clear, rotate at 136 kt.'
     if (f.rejectAt32) return 'On ABORT, cut thrust all the way to idle and hold the brake until stopped.'
     if (f.rolling || !f.engineAt32) return 'Keep full power and pull at 136 kt. Release as the aircraft leaves the ground.'
     if (f.failed === 'Bank above limit') return 'Still banked '+round(abs(f.roll))+'° at 500 ft. Release sooner and let the wings settle.'
