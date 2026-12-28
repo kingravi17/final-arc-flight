@@ -22,6 +22,19 @@ class StageTests(unittest.TestCase):
                         for day,(code,(_,runway)) in enumerate(d.SITES.items(),29)]
         self.report = dict(status='ready for UTC rotation',action='prepare',utc='2026-12-28',flights=self.flights)
 
+    def test_same_input_on_a_fresh_runner(self):
+        raw_iter = Path.iterdir
+        flight = s.flight_for(self.report,'2026-12-30')
+        with patch.object(Path,'iterdir',lambda p:iter(sorted(raw_iter(p),reverse=True))):
+            s.stage(flight,self.base/'first')
+        with patch.object(Path,'iterdir',lambda p:iter(sorted(raw_iter(p)))):
+            s.stage(flight,self.base/'second')
+        a = self.base/'first'/'stage'/flight['date']
+        b = self.base/'second'/'stage'/flight['date']
+        self.assertEqual((a/'stage38.json').read_bytes(),(b/'stage38.json').read_bytes())
+        self.assertNotIn(b'\r',(b/'stage38.json').read_bytes())
+        self.assertNotIn(b'\r',(b/'detail38.json').read_bytes())
+
     def test_report_scope(self):
         self.assertEqual(s.flight_for(self.report,'2026-12-29')['airport'],'HYD')
         for date in ('2026-12-28','2027-01-01','../HYD'):

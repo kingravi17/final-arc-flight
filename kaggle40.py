@@ -120,10 +120,11 @@ def check_results(folder,record,digest,count):
     check({p.name for p in folder.iterdir()}==set(OUTPUT)|{REPORT},'Missing or unexpected result')
     report=json.loads(read(folder/REPORT,131072))
     info=record['imagery']
-    check(report['version']==40 and report['stageSha256']==digest and report['sourceSha256']==info['sha256']
-          and report.get('brokerSha256')==identity(digest,program())
-          and all(report[k]==record[k] for k in ('airport','runway','date','draw')),
-          'Mismatched GPU job or source')
+    check(report['version']==40 and all(report[k]==record[k] for k in ('airport','runway','date','draw')),
+          'Mismatched GPU mission or renderer version')
+    check(report['stageSha256']==digest, 'Mismatched GPU stage manifest')
+    check(report['sourceSha256']==info['sha256'], 'Mismatched GPU source imagery')
+    check(report.get('brokerSha256')==identity(digest,program()), 'Mismatched GPU worker receipt')
     check(report['gpu'] is True and report['device']=='cuda:0' and report['cuda']
           and report['peakCudaBytes']>0 and re.search(r'\bT4\b',report['deviceName'])
           and report['metrics']['buildings']==count and report['preview']['wallPixels']>0

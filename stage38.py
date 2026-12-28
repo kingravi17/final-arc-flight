@@ -300,7 +300,7 @@ def assemble(f, out, cache):
         require(data['buildings'], 'No mapped buildings')
         sources[0]['via']=data['source']['via']
         sources[1]['sha256']=sha(cache/'runways.csv')
-        vectors.write_text('export default '+json.dumps(data,separators=(',',':'))+'\n',encoding='utf-8')
+        vectors.write_text('export default '+json.dumps(data,separators=(',',':'))+'\n',encoding='utf-8',newline='\n')
     s = data['source']
     a = align(data,site,runway)
     if not local:
@@ -321,9 +321,14 @@ def assemble(f, out, cache):
                                'Retained cells are not a guarantee that every structure was mapped.')
     manifest.update(sources=sources,sites={code:dict(summary,file=vectors.name,count=len(data['buildings']),
                     taxiways=len(data['taxi']),aprons=len(data['apron']))})
-    (out/'detail38.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False),encoding='utf-8')
+    (out/'detail38.json').write_text(json.dumps(manifest,indent=2,ensure_ascii=False),encoding='utf-8',newline='\n')
+    # A second runner must reproduce the submitted manifest byte for byte.
+    # Filesystem enumeration order varies even between identically configured
+    # Linux runners. Keep related geometry and its optional inset together.
+    order = [vectors.name, f'detail38-{code}.webp', raster.name, 'detail38.json', 'CDLA-Permissive-2.0.txt']
+    entries = sorted(out.iterdir(), key=lambda p: order.index(p.name))
     return {**f,'ready':True,'year':int(imagery['acquired'][:4]),'status':'candidate only','icao':icao,'copiedPublished':local,
-            **({'inset':inset} if inset else {}),'imagery':imagery,'alignment':a,'files':{p.name:sha(p) for p in out.iterdir()}}
+            **({'inset':inset} if inset else {}),'imagery':imagery,'alignment':a,'files':{p.name:sha(p) for p in entries}}
 
 
 def stage(f, base=DAILY, verify_only=False):
@@ -347,7 +352,7 @@ def stage(f, base=DAILY, verify_only=False):
         out=Path(work)/'pack'
         out.mkdir()
         result=assemble(f,out,cache)
-        (out/'stage38.json').write_text(json.dumps(result,indent=2,ensure_ascii=False,allow_nan=False),encoding='utf-8')
+        (out/'stage38.json').write_text(json.dumps(result,indent=2,ensure_ascii=False,allow_nan=False),encoding='utf-8',newline='\n')
         validate(out,f)
         out.rename(target)
     print('Staged for local review',target)
