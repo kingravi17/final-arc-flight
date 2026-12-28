@@ -161,6 +161,25 @@ if(import.meta.main){
      assert.equal(renderer,bake==='kaggle'?'kaggle-cuda':'cpu')
      console.log('Verified '+renderer+' flight texture and 3D preview')
      await renderFlight(f,base,dir,join(temp,'browser','node_modules','playwright-core'))
+   }else if(command==='probe'){
+     // The all-zero digest and empty request cannot create a release.
+     const id='0'.repeat(64),token=await credential('stage',date,id)
+     const [h,c]=token.split('.').slice(0,2).map(s=>JSON.parse(Buffer.from(s,'base64url')))
+     const url=live+'/api/publish39',wf='kingravi17/final-arc-flight/.github/workflows/daily.yml@refs/heads/main'
+     const req=new Request(url,{method:'POST',headers:{Authorization:'Bearer '+token,
+       'X-Arc-Id':id,'X-Arc-Date':date,'X-Arc-Operation':'stage','Content-Type':'application/octet-stream'}})
+     const {github39}=await import('./functions/github40.js')
+     const ok=!!await github39(req)
+     console.log('Identity checks',JSON.stringify({ok,typ:h.typ==='JWT',rsa:h.alg==='RS256',
+       kid:/^[a-zA-Z0-9_-]+$/.test(h.kid),wf:c.workflow_ref===wf,job:!c.job_workflow_ref||c.job_workflow_ref===wf,
+       owner:c.repository_owner_id==='14358622',repo:c.repository_id==='1513329051',
+       aud:c.aud===live+'/publish/stage/'+date+'/'+id,sub:c.sub==='repo:kingravi17/final-arc-flight:ref:refs/heads/main',
+       immutable:c.sub==='repo:kingravi17@14358622/final-arc-flight@1513329051:ref:refs/heads/main',
+       branch:c.ref_type==='branch',github:c.runner_environment==='github-hosted',jti:!!c.jti,
+       noEnvironment:!c.environment,ttl:c.exp-c.iat,nbf:c.nbf-c.iat}))
+     const res=await fetch(req,{redirect:'error'})
+     console.log('Empty body status',res.status)
+     assert(ok&&res.status===413,'Release identity rejected')
    }else if(command==='publish'){
      await engineCheck()
      const release=readLocal(join(base,'release.bin'),16000000)
