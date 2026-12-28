@@ -70,10 +70,11 @@ async function signingKey(kid) {
   const timer = setTimeout(() => controller.abort(), 5000)
   try {
     const response = await fetch(jwks, {
-      redirect: 'error', credentials: 'omit', signal: controller.signal,
+      // Workers supports manual or follow. Reject redirects without following them.
+      redirect: 'manual', credentials: 'omit', signal: controller.signal,
       headers: {Accept: 'application/json'},
     })
-    if (!response.ok || response.redirected || Number(response.headers.get('content-length')) > 131072)
+    if (response.status !== 200 || !response.ok || response.redirected || Number(response.headers.get('content-length')) > 131072)
       return null
     const body = new Uint8Array(await response.arrayBuffer())
     if (body.length > 131072) return null

@@ -59,7 +59,7 @@ test('GitHub Actions can stage or activate only the named flight and digest',asy
   assert.equal(s.calls.length,1)
   const [[url,init]]=s.calls
   assert.equal(url,issuer+'/.well-known/jwks')
-  assert.equal(init.redirect,'error')
+  assert.equal(init.redirect,'manual')
   assert.equal(init.credentials,'omit')
   assert.equal(new Headers(init.headers).has('authorization'),false)
   for(const bad of [
