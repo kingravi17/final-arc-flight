@@ -70,6 +70,10 @@ test('Cloud publish verifies every byte and video range before activation and is
 test('Daily job does not share identity or secrets with the renderer',()=>{
  const s=readFileSync('.github/workflows/daily.yml','utf8')
  const [build,publish]=s.split('\n  publish:')
+ assert(build.includes("cron: '17 0,8,16 * * *'"))
+ assert(build.includes("cron: '27 0,4,8,12,16,20 * * *'"))
+ assert(build.includes("cancel-in-progress: false"))
+ assert(build.includes("needs.plan.outputs.date != ''"))
  assert(!build.includes('id-token: write')&&!publish.includes('KAGGLE_API_TOKEN'))
  assert.equal(s.match(/id-token: write/g).length,1)
  assert(build.includes("inputs.require_gpu || github.event_name == 'schedule'"))

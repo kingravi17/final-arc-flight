@@ -2,6 +2,9 @@ name: Daily airport and flyover
 on:
   schedule:
     - cron: '17 0,8,16 * * *'
+    # A second opportunity after each primary trigger, plus a check between
+    # windows. Concurrency serializes these before the planner reads the shelf.
+    - cron: '27 0,4,8,12,16,20 * * *'
   workflow_dispatch:
     inputs:
       identity_check:
@@ -57,7 +60,9 @@ jobs:
           if [[ "$CPU_CHECK" == true ]]; then
             [[ -n "$REQUESTED_DAY" && -z "$RESUME" && "$GPU_CHECK" != true ]] || exit 1
           fi
-          node cloud40.mjs plan
+          echo "Trigger: $GITHUB_EVENT_NAME at $(date -u +%FT%TZ)" >> "$GITHUB_STEP_SUMMARY"
+          node cloud40.mjs plan | tee -a "$GITHUB_STEP_SUMMARY"
+        shell: bash
   build:
     needs: plan
     if: needs.plan.outputs.date != '' && !inputs.identity_check
@@ -172,4 +177,6 @@ jobs:
         env:
           DAY: ${{ needs.plan.outputs.date }}
           BUNDLE_SHA256: ${{ needs.build.outputs.digest }}
-        run: node cloud40.mjs publish "$DAY"
+        run: |
+          node cloud40.mjs publish "$DAY"
+          echo "Activated and verified $DAY on Final Arc." >> "$GITHUB_STEP_SUMMARY"
