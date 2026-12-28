@@ -28,6 +28,7 @@ REPORT = 'gpu40.json'
 PATTERN = r'\A(?:ground\.webp|preview\.webp|gpu40\.json)\Z'
 SESSION_SECONDS = 600
 BROKER_SECONDS = 2700
+RECHECK_SECONDS = 7500
 
 
 class Rejected(Exception):
@@ -348,12 +349,14 @@ def run(stage,out,remote=None,resume=None):
             version=resume
         else:
             version=launch(remote,data,work/'script',key[1],worker(key[1]))
-        for _ in range(144):
+        # Manual reconnection checks an existing version only. Poll less often
+        # on long queues and never charge the accelerator for time waiting.
+        for cycle in range(131 if resume else 47):
             state=lookup(lambda:remote.status(version),missing=True)
             if state=='COMPLETE':
                 break
             check(state in (None,'QUEUED','RUNNING','NEW_SCRIPT'),'GPU job failed or unavailable')
-            time.sleep(15)
+            time.sleep(15 if cycle<12 else (55 if resume else 56))
         else:
             raise Rejected('GPU job timeout')
         out.parent.mkdir(parents=True,exist_ok=True)
@@ -389,7 +392,7 @@ def main():
         def expired(*_):
             raise Deadline
         signal.signal(signal.SIGALRM,expired)
-        signal.alarm(BROKER_SECONDS)
+        signal.alarm(RECHECK_SECONDS if args.resume else BROKER_SECONDS)
     try:
         with open(os.devnull,'w') as sink,redirect_stdout(sink),redirect_stderr(sink):
             run(args.stage,args.out,resume=args.resume)

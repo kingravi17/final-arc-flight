@@ -51,6 +51,9 @@ jobs:
           GPU_CHECK: ${{ inputs.require_gpu }}
           RESUME: ${{ inputs.resume_version }}
         run: |
+          if [[ -n "$RESUME" ]]; then
+            [[ -n "$REQUESTED_DAY" && "$GPU_CHECK" == true ]] || exit 1
+          fi
           if [[ "$CPU_CHECK" == true ]]; then
             [[ -n "$REQUESTED_DAY" && -z "$RESUME" && "$GPU_CHECK" != true ]] || exit 1
           fi
@@ -59,7 +62,7 @@ jobs:
     needs: plan
     if: needs.plan.outputs.date != '' && !inputs.identity_check
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 195
     outputs:
       digest: ${{ steps.verify.outputs.digest }}
     env:
@@ -95,7 +98,7 @@ jobs:
         id: cuda
         if: steps.client.outcome == 'success'
         continue-on-error: true
-        timeout-minutes: 47
+        timeout-minutes: 128
         env:
           RESUME_VERSION: ${{ inputs.resume_version }}
           KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}

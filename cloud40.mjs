@@ -137,8 +137,8 @@ if(import.meta.main){
  if(command==='plan'){
    const requested=process.env.REQUESTED_DAY
    const next=pending(plan).find(f=>!requested||f.date===requested)
-   assert(!requested||next,'Requested date must be in the pending three-day outlook')
-   console.log(next?'Next '+next.date+' '+next.airport:'All three days already verified.')
+   assert(!requested||next||plan.cloudDates.includes(requested),'Requested date must be in the pending three-day outlook')
+   console.log(next?'Next '+next.date+' '+next.airport:requested?'Requested date already verified.':'All three days already verified.')
    if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,'date='+(next?.date||'')+'\n')
  }else{
    const f=report.flights.find(x=>x.date===date)
