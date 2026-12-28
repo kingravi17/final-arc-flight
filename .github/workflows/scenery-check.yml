@@ -1,0 +1,49 @@
+name: Check fresh airport data
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  fresh:
+    if: github.repository == 'kingravi17/final-arc-flight' && github.ref == 'refs/heads/main' && github.event.repository.private == false
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+      PYTHONUTF8: '1'
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with:
+          node-version: '24.15.0'
+          package-manager-cache: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Stage an unbundled Goa fixture on an empty runner
+        run: |
+          python -m pip install -r scenery39-requirements.txt
+          mkdir -p "$RUNNER_TEMP/check"
+          node --input-type=module <<'JS'
+          import {writeFileSync} from 'node:fs'
+          import {schedule} from './cloud40.mjs'
+          import {initial38} from './public/rotation38.js'
+          const utc='2026-12-29'
+          const fixture=schedule({utc,rows:[...Object.entries(initial38),['2027-01-01',1]],packs:[],cloudDates:[]},utc)
+          writeFileSync(process.env.RUNNER_TEMP+'/check/next-three.json',JSON.stringify(fixture))
+          JS
+          python -B stage38.py 2027-01-01 --base-dir="$RUNNER_TEMP/check"
+          python -B stage38.py 2027-01-01 --base-dir="$RUNNER_TEMP/check" --verify-only
+          node --input-type=module <<'JS'
+          import {validateStage} from './render39.mjs'
+          import {register38} from './public/rotation38.js'
+          import {inspect37} from './dispatch37.mjs'
+          import assert from 'node:assert/strict'
+          register38([['2027-01-01',1]])
+          const stage=validateStage(process.env.RUNNER_TEMP+'/check/stage/2027-01-01','2027-01-01','1')
+          const flight=await inspect37(stage.date)
+          assert(stage.airport==='GOI'&&stage.airport===flight.airport&&stage.count>0&&flight.qa.serverValidated)
+          console.log('Cold download verified',stage.airport,stage.count,'buildings, imagery year',stage.year,'flight score',flight.qa.score)
+          JS
