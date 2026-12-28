@@ -1,4 +1,4 @@
-// Final Arc's river livery. Coordinates below are aircraft stations (metres)
+// Final Arc's fleet. Coordinates below are aircraft stations (metres)
 // and arc lengths around the pressure shell. No remote image or font needed.
 export const hudsonInk42 = { navy: 0x082749, aqua: 0x15cfcb, pearl: 0xe7f2f6 }
 export function hudsonSize42(
@@ -10,10 +10,36 @@ export function hudsonSize42(
   return [width,width*43/128]
 }
 
-export function riverSkin42(ctx,w,h){
+const liveries42={
+  hudson:{...hudsonInk42,name:'River Pearl',upper:'#144c73',lower:'#06162e',highlight:'#91f7eb',
+    title:'H U D S O N',line:'R I V E R   E D I T I O N',reg:'FA  042',code:'ARC 320'},
+  passenger:{navy:0x102849,aqua:0xfa5023,pearl:0xf6f7f9,name:'Solstice',upper:'#355783',lower:'#081528',
+    highlight:'#ffd16a',title:'A R C   3 2 0',line:'S O L S T I C E',reg:'FA  320',code:'ARC 320'},
+  regional:{navy:0x073846,aqua:0x00bb9f,pearl:0xe9f8f7,name:'Verdant',upper:'#16717c',lower:'#032635',
+    highlight:'#c6fa89',title:'K I T E   9 0',line:'R E G I O N A L',reg:'FA  090',code:'KITE 90'},
+  cargo:{navy:0x312254,aqua:0xffae16,pearl:0xe1e7f1,name:'Vector Freight',upper:'#694d91',lower:'#180f30',
+    highlight:'#ffe5a2',title:'A T L A S   7 6 F',line:'H E A V Y   L I F T',reg:'FA  076',code:'ATLAS 76F'},
+}
+const hex42=n=>'#'+n.toString(16).padStart(6,'0')
+
+// A single atlas for the player. A 4K sheet budgets 1376 rows for the
+// fuselage and the remaining 672 for the two faces of the swept fin.
+export function fleetPaint42(profile,c,preset='auto',
+  memory=globalThis.navigator?.deviceMemory??8,
+  touch=!!globalThis.matchMedia?.('(pointer: coarse)')?.matches,
+  short=Math.min(globalThis.innerWidth||1280,globalThis.innerHeight||720)){
+  const kind=c.hudson?'hudson':profile.role==='Cargo'?'cargo':profile.role==='Regional'?'regional':'passenger'
+  const high=['high','cinema','uhd'].includes(preset)
+  const width=memory<=2||preset==='eco'?1024:
+    high&&memory>4?4096:hudsonSize42(short,touch,memory)[0]
+  return {...liveries42[kind],kind,width,height:width/2,bodyHeight:width*43/128}
+}
+
+export function riverSkin42(ctx,w,h,kit=liveries42.hudson){
   // Reflect the text about each side's station zero, but never the seams.
   const xScale=w/38.3, yScale=h*.496/(Math.PI*2)
-  const navy='#082749',aqua='#11c3c3',ice='#91f7eb',pearl='#f0f8ff'
+  const navy=hex42(kit.navy),aqua=hex42(kit.aqua),ice=kit.highlight,pearl='#f0f8ff'
+  const cargo=kit.kind==='cargo',regional=kit.kind==='regional',sunset=kit.kind==='passenger'
   function gradient(top,bottom,...stops){
     const g=ctx.createLinearGradient(0,top,0,bottom)
     for(const [t,c] of stops)g.addColorStop(t,c)
@@ -49,23 +75,40 @@ export function riverSkin42(ctx,w,h){
       [0,'#ffffff'],[.15,'#f7fcfd'],[.36,'#eef5fa'],[.53,'#dae8f1'],[1,'#97b4ca'])
     box(-20,-3.18,38.3,6.36,paint)
     // Swept-up waterlines. Keep the two halves precisely aligned under the keel.
-    const enamel=gradient(-3,3,[0,'#144c73'],[.38,'#123955'],[.68,navy],[1,'#06162e'])
-    const tide=gradient(-3,2,[0,'#048baa'],[.55,aqua],[1,'#08a1b0'])
-    for(const [dz,color] of [[-.35,'#0f6989'],[-.31,pearl],[-.245,tide],[-.048,ice],[0,enamel]]){
+    const enamel=gradient(-3,3,[0,kit.upper],[.52,navy],[1,kit.lower])
+    const tide=gradient(-3,2,[0,kit.highlight],[.42,aqua],[1,aqua])
+    const ribbons=cargo?[[-.31,aqua],[-.13,pearl],[-.095,navy],[0,enamel]]:
+      sunset?[[-.49,aqua],[-.44,pearl],[-.37,tide],[-.061,ice],[0,enamel]]:
+      regional?[[-.74,tide],[-.33,ice],[-.25,pearl],[-.18,aqua],[0,enamel]]:
+      [[-.35,kit.upper],[-.31,pearl],[-.245,tide],[-.048,ice],[0,enamel]]
+    for(const [dz,color] of ribbons){
       ctx.save()
       ctx.translate(0,dz)
       ctx.beginPath()
-      ctx.moveTo(-19.83,3.8)
-      ctx.bezierCurveTo(-18.9,1.03,-12.3,.96,-2.2,1.22)
-      ctx.bezierCurveTo(6.6,1.48,9.71,.86,16.24,-3.9)
+      ctx.moveTo(-19.83,4.36)
+      if(cargo){
+        ctx.bezierCurveTo(-17.2,1.19,-15,.94,-11,.94)
+        ctx.lineTo(8.62,.94);ctx.lineTo(12.41,-2.85);ctx.lineTo(13.6,-3.85)
+      }else if(regional){
+        ctx.bezierCurveTo(-19,1.72,-13.4,1.41,-5,1.85)
+        ctx.bezierCurveTo(9,2.81,9.35,-.09,15.28,-4.13)
+      }else if(sunset){
+        ctx.bezierCurveTo(-18.48,1.85,-12,1.06,-3,1.09)
+        ctx.bezierCurveTo(7.4,1.1,12.85,1.46,16.64,-4.17)
+      }else{
+        ctx.bezierCurveTo(-18.9,1.03,-12.3,.96,-2.2,1.22)
+        ctx.bezierCurveTo(6.6,1.48,9.71,.86,16.24,-3.9)
+      }
       ctx.lineTo(18.31,-3.9);ctx.lineTo(18.31,4.5);ctx.lineTo(-20,4.5)
       ctx.closePath()
       ctx.fillStyle=color;ctx.fill();ctx.restore()
     }
     // Satin window band, tapered at the first and last rows.
-    box(-13.7,-.571,20.16,.502,'#5c7a93',.232)
-    box(-13.66,-.54,20.08,.44,'#27455e',.215)
-    box(-13.38,-.603,19.47,.018,aqua)
+    if(!cargo){
+      box(-13.7,-.571,20.16,.502,'#5c7a93',.232)
+      box(-13.66,-.54,20.08,.44,regional?navy:'#27455e',.215)
+      box(-13.38,-.603,19.47,.018,aqua)
+    }
     // Alclad frame laps, doublers, counter-sunk fasteners. Dashed round
     // strokes batch each row of heads; no geometry or per-frame CPU work.
     function row(x,y,x1,y1,color,weight,dash=[]){
@@ -110,13 +153,33 @@ export function riverSkin42(ctx,w,h){
       }
     }
     // Lettering is deliberately clear of cockpit glass, portals and exits.
-    type('FINAL ARC',-9.35,-.85,1.19,navy,'900',.17,1.11)
-    type('H U D S O N',3.39,-.893,.455,navy,'bold',.08,1.07)
-    type('R I V E R   E D I T I O N',3.39,-1.405,.175,'#006677')
-    type('FA  042',8.9,-.288,.333,navy,'bold',.075)
-    type('A R C   3 2 0',-15.85,.42,.145,navy)
-    type('HUDSON',-8.95,1.995,.34,pearl,'bold',.12,1.4)
-    for(const z of [-14.28,-4.15,-2.86,7.13]){
+    if(cargo){
+      // The freighter has one crew door, a large main-deck cargo hatch on
+      // port, a closure rail, pallet latches and no passenger windows.
+      if(side<0){
+        box(-13.06,-1.96,3.62,2.54,'#e3eaf0',.176,'#586677',.042)
+        box(-13,-1.9,3.5,2.42,'#f3f8fd',.15,'#a0b1bf',.017)
+        for(let i=0;i<9;i++){
+          box(-12.89+i*.385,-1.99,.2,.069,'#546d83')
+          box(-12.89+i*.385,.396,.201,.068,navy)
+        }
+        box(-12.79,.16,3.06,.064,aqua)
+        type('MAIN DECK',-11.24,-.81,.24,navy)
+        type('CARGO ACCESS',-11.24,-.57,.16,navy)
+      }
+      type('FINAL ARC',-4.41,-.54,1.42,navy,'900',.14,1.13)
+      type('C A R G O',-4.51,.26,.63,navy,'900',.16,1.22)
+      for(let i=0;i<3;i++)box(.98+i*.26,-1.58,.161,1.76,aqua)
+    }else{
+      type('FINAL ARC',-9.35,-.85,regional ? 1.06 : sunset ? 1.13 : 1.19,navy,'900',regional ? .06 : .17,sunset ? 1.045 : 1.11)
+      if(sunset)for(let i=0;i<3;i++)box(-5.42+i*.163,-1.61,.102,.711,i===0?navy:aqua)
+    }
+    type(kit.title,3.98,-.893,.419,navy,'bold',.08,1.07)
+    type(kit.line,3.98,-1.405,.175,kit.upper)
+    type(kit.reg,8.9,-.288,.333,navy,'bold',.075)
+    type(kit.code,-15.85,.42,.17,navy)
+    type(kit.kind==='hudson'?'HUDSON':kit.name.toUpperCase(),-8.95,2.024,.28,pearl,'bold',.12,1.31)
+    for(const z of cargo?[-14.28]:[-14.28,-4.15,-2.86,7.13]){
       const exit=z>-5&&z<0
       const w=exit?.638:.942, h=exit?1.172:1.932, x=z-w/2, y=-1.16
       box(x-.041,y-.041,w+.082,h+.082,'#eff8fc',.153,'#7294ac',.016)
@@ -145,17 +208,32 @@ export function riverSkin42(ctx,w,h){
 
 // Keep the scene's actual prefiltered sky, directional lights and aircraft
 // shadow pass. The pearl response reuses the standard BRDF's reflected sky.
-export function pearl42(material, body){
+export function pearl42(material, body, width=4096, kind='hudson'){
+  // The sun's specular lobe, environment Fresnel and shadowed clear layer
+  // are evaluated by the engine's physical BRDF. Pigmented paint is a
+  // dielectric even when the substrate below it is aluminium.
+  if(material.isMeshPhysicalMaterial){
+    material.clearcoat=body ? .62 : .48
+    material.clearcoatRoughness=body ? .185 : .22
+    material.ior=body?1.49:1.51
+    material.specularIntensity=body ? .78 : .86
+  }
+  const riverReturn=kind==='hudson' && width>=4096
+  const cargoShell=kind==='cargo' && body
   const coat=material.onBeforeCompile
   const key=material.customProgramCacheKey()
-  material.name=body?'River Pearl • pressure shell':'River Pearl • airfoil and alloy'
-  material.customProgramCacheKey=()=>key+(body?':pearl42':':metal42')
+  material.name=liveries42[kind].name+(body?' • pressure shell':' • airfoil and alloy')
+  material.customProgramCacheKey=()=>key+(body?':pearlPBR42':':metalPBR42')+(riverReturn?':mirror':'')+(cargoShell?':freight':'')
   material.onBeforeCompile=function(shader,renderer){
     coat.call(this,shader,renderer)
     shader.vertexShader='varying vec3 station42,axis42;\n'+shader.vertexShader.replace(
       '#include <project_vertex>','station42=transformed;axis42=normalize(normalMatrix[2]);\n#include <project_vertex>')
-    shader.fragmentShader='varying vec3 station42,axis42;\n'+shader.fragmentShader
+    shader.fragmentShader=(cargoShell?'#define FREIGHT42\n':'')+'varying vec3 station42,axis42;\n'+shader.fragmentShader
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(body?finish42:alloy42))
+      .replace('#include <clearcoat_normal_fragment_maps>',
+        '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\nclearcoatNormal=normalize(mix(clearcoatNormal,normal,.61));\n#endif')
+      .replace('#include <lights_physical_fragment>',(body?'':reveal42)+'#include <lights_physical_fragment>\n'+clearFilm42)
+      .replace('#include <aomap_fragment>','#include <aomap_fragment>\n'+(riverReturn?waterReturn42:'')+contact42)
       .replace('#include <opaque_fragment>',iridescence42+(body?'':glass42)+'\n#include <opaque_fragment>')
   }
   return material
@@ -171,13 +249,25 @@ const finish42=`
    normal=normalize(normal+stationFade42*(vec3(rivet42*.14,0.)+
       axis42*(hoop42*.012)));
    float pearlMask42=smoothstep(.11,.54,grain42);
-   roughnessFactor=clamp(.255+.036*pearlMask42+.012*stationFade42*hoop42,.18,.33);
-   metalnessFactor=.15-.059*pearlMask42;
+   float joint42=stationFade42*length(rivet42);
+   roughnessFactor=clamp(.242+.071*pearlMask42+.014*stationFade42*hoop42+.16*joint42,.2,.36);
+   metalnessFactor=.023;
+   float coatMask42=.82+.18*pearlMask42-.27*joint42;
    // Soft contact occlusion under the wing fillet and stabiliser root.
    vec2 root42=(station42.yz-vec2(2.96,-.52))/vec2(.72,5.52);
    vec2 tail42=(station42.yz-vec2(5.02,13.61))/vec2(.49,2.39);
    float wrap42=min(dot(root42,root42),dot(tail42,tail42));
-   diffuseColor.rgb*=mix(.81,1.,smoothstep(.26,1.37,wrap42));
+   float wingAO42=mix(.5,1.,smoothstep(.18,1.84,wrap42));
+   #ifndef FREIGHT42
+   // Shadow under the gaskets wraps along the cabin band.
+   float sash42=(1.-smoothstep(.20,.31,abs(station42.y-4.33)))*
+       (1.-smoothstep(9.7,10.24,abs(station42.z+3.62)));
+   wingAO42*=1.-.28*sash42;
+   roughnessFactor+=.043*sash42;
+   #endif
+   vec2 dorsal42=(station42.xy-vec2(0.,5.96))/vec2(.63,.59);
+   float dorsalFoot42=(1.-smoothstep(.6,1.95,abs(station42.z-2.)));
+   wingAO42*=1.-.38*dorsalFoot42*(1.-smoothstep(.07,1.1,dot(dorsal42,dorsal42)));
 `
 
 const alloy42=`
@@ -206,18 +296,99 @@ const alloy42=`
      diffuseColor.rgb*=mix(.91,1.14,clamp((station42.y-6.1)*.17,0.,1.))-.23*joint42;
      roughnessFactor+=.12*joint42;
    }
-   float pearlMask42=1.-smoothstep(.27,.46,roughnessFactor);
+   float enamel42=1.-smoothstep(.31,.37,arcFinish.x);
+   float glassMask42=1.-smoothstep(.096,.113,arcFinish.x);
+   float litPane42=step(.2,arcFinish.z);
+   float aluminium42=smoothstep(.51,.66,arcFinish.y);
+   float coatMask42=enamel42*(1.-aluminium42)*(1.-glassMask42)*(1.-litPane42);
+   float pearlMask42=coatMask42;
+   // Bare and polished lips, tinted glazing, and the dielectric enamel
+   // meet within a single draw. Keep painted aluminium separate from metal.
+   metalnessFactor=mix(metalnessFactor,.026,coatMask42);
+   metalnessFactor=mix(metalnessFactor,.92,aluminium42);
+   metalnessFactor=mix(metalnessFactor,.025,glassMask42);
+   roughnessFactor+=.04*aluminium42*slot42*scale42;
+   // Local part occlusion at nacelle hangers, wing roots and core outlets.
+   vec2 pylon42=(vec2(span42,station42.y)-vec2(5.78,3.11))/vec2(1.14,.98);
+   float wingAO42=1.-.34*(1.-smoothstep(.07,1.38,dot(pylon42,pylon42)))*
+     (1.-smoothstep(1.22,3.,abs(station42.z+3.1)));
+   wingAO42*=1.-.22*(1.-smoothstep(1.91,3.4,span42))*
+     (1.-smoothstep(.34,.9,abs(station42.y-3.01)))*
+     (1.-smoothstep(3.2,5.42,abs(station42.z)));
+   float radial42=length(vec2(span42-5.78,station42.y-1.96));
+   wingAO42*=1.-.57*(1.-smoothstep(.91,1.18,radial42))*
+     (1.-smoothstep(.23,.75,abs(station42.z+2.13)));
+`
+
+// Window surrounds sit above the seal on the actual fuselage. Modulate
+// only the passenger light, never the landing lamps or navigation lights.
+const reveal42=`
+   if(station42.y>4.13 && station42.y<4.54 && span42>1.89 && span42<2.1 &&
+      station42.z>-13.53 && station42.z<6.31 && (litPane42>.5||glassMask42>.5)){
+     float index42=(station42.z+13.36)/.59;
+     float seat42=floor(index42+.5);
+     vec2 uv42=vec2((index42-seat42)*4.68,(station42.y-4.33)*5.57);
+     float oval42=dot(uv42,uv42);
+     float shade42=fract(seat42*.381966+sign(station42.x)*.283);
+     float blind42=smoothstep(.28+shade42,.43+shade42,uv42.y);
+     float reveal42=1.-.75*smoothstep(.53,1.06,oval42);
+     float lamp42=(.65+.29*shade42)*(1.-.77*blind42)*reveal42;
+     totalEmissiveRadiance*=vec3(1.03,.96,.86)*lamp42;
+     diffuseColor.rgb*=mix(.26,.7,reveal42)*(1.-.45*blind42);
+     wingAO42*=.53+.47*reveal42;
+   }
+`
+
+const clearFilm42=`
+ #ifdef USE_CLEARCOAT
+   material.clearcoat*=coatMask42;
+ #endif
+`
+
+// The default IBL probe has a neutral ground hemisphere. At low levels the
+// river reflects a blurred slice of the live sky back onto the underside.
+// Use a second probe lookup only on desktops and only for downward rays.
+const waterReturn42=`
+ #ifdef USE_ENVMAP
+   vec3 eye42=normalize(vViewPosition);
+   vec3 up42=viewMatrix[1].xyz;
+   vec3 ray42=reflect(-eye42,normal);
+   float down42=-dot(ray42,up42);
+   float alt42=cameraPosition.y-dot(vViewPosition,up42);
+   if(down42>.025 && alt42<143.){
+     vec3 bounced42=normalize(reflect(ray42,up42)+eye42+.00001*up42);
+     vec3 water42=getIBLRadiance(eye42,bounced42,clamp(.26+roughnessFactor,.32,.82));
+     float crossing42=smoothstep(.025,.26,down42)*(1.-smoothstep(19.,143.,alt42));
+     float waterFresnel42=.025+.82*pow(1.-min(1.,down42),5.);
+     vec3 bounce42=water42*vec3(.52,.74,.92)*crossing42*waterFresnel42;
+     reflectedLight.indirectSpecular+=bounce42*mix(vec3(.065),diffuseColor.rgb,metalnessFactor);
+   }
+ #endif
+`
+
+// Keep light from the sun on the renderer's actual shadow map. Crevices
+// reduce the ambient and specular return only, leaving lamps independent.
+const contact42=`
+   reflectedLight.indirectDiffuse*=wingAO42;
+   reflectedLight.indirectSpecular*=computeSpecularOcclusion(
+     saturate(dot(geometryNormal,geometryViewDir)),wingAO42,material.roughness);
+ #ifdef USE_CLEARCOAT
+   clearcoatSpecularIndirect*=wingAO42;
+ #endif
 `
 
 const glass42=`
  #ifdef USE_ENVMAP
    // The low-roughness cabin and cockpit panes catch a sharper reflection
    // than the painted pressure shell; the flight deck has a blue-green tint.
-   if(arcFinish.x<.10){
+   if(arcFinish.x<.10 || (litPane42>.5 && station42.y>4.13)){
      vec3 reflected42=getIBLRadiance(normalize(vViewPosition),normal,.067);
      vec3 film42=mix(vec3(.38,.68,.89),vec3(.64,.95,1.),rim42);
      float canopy42=1.-smoothstep(-16.6,-16.4,station42.z);
-     outgoingLight+=reflected42*film42*(.092+.105*canopy42+.26*rim42);
+     // A blue anti-reflective coating retains stronger highlights on a
+     // grazing view while a near-normal view sees the dimmer cabin.
+     float glazing42=.069+.14*canopy42+.32*rim42;
+     outgoingLight=mix(outgoingLight,reflected42*film42,glazing42);
    }
  #endif
 `
@@ -228,14 +399,14 @@ const iridescence42=`
    float view42=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
    float rim42=view42*view42;
    vec3 pearl42=mix(vec3(1.06,1.015,.98),vec3(.73,1.12,1.27),rim42);
-   outgoingLight+=totalSpecular*pearl42*(.15+.36*rim42)*pearlMask42;
-   outgoingLight+=totalDiffuse*vec3(-.067,.033,.094)*rim42*pearlMask42;
+   outgoingLight+=totalSpecular*(pearl42-1.)*.31*rim42*pearlMask42;
+   outgoingLight+=totalDiffuse*vec3(-.042,.017,.051)*rim42*pearlMask42;
 `
 
 // These fittings are folded into the existing static mesh. Only flap,
 // elevator and rudder surfaces need their pre-existing separate draws.
-export function riverWing42(s,at,skin,steel){
-  const {navy,aqua,pearl}=hudsonInk42
+export function riverWing42(s,at,skin,steel,kit=hudsonInk42){
+  const {navy,aqua,pearl}=kit
   const p=(x,t)=>at(x,t,.04-.03*t)
   for(const [x0,x1,col] of [[15.80,15.86,navy],[15.96,16.13,aqua],[16.16,17.44,navy]]){
     skin(col,p(x0+.22,.067),p(Math.min(17.44,x1+.22),.067),p(x1,.61),p(x0,.61))
@@ -270,7 +441,7 @@ export function riverWing42(s,at,skin,steel){
   }
 }
 
-export function riverCowl42(ex,skin,shell){
+export function riverCowl42(ex,skin,shell,kit=hudsonInk42){
   // Metallic inner nozzle and a ring of dark serrated acoustic liners.
   // The exhaust stays unlit during the engine-out glide.
   const p=(a,r,z)=>[ex+Math.cos(a)*r,1.96+Math.sin(a)*r,z]
@@ -282,11 +453,11 @@ export function riverCowl42(ex,skin,shell){
   shell(ex,1.96,[[-2.11,1.146],[-2.078,1.124],[-2.059,1.08],[-2.132,.996]],
     [0x8395a9,0xbac9d9,0x304055])
   shell(ex,1.96,[[-3.696,1.408],[-3.655,1.406],[-3.455,1.399],[-3.431,1.398]],
-    [0xd6eff0,0x12cccb,0x94ebee])
+    [kit.pearl,kit.aqua,kit.pearl])
   for(const d of [-1,1]){
     const a=d===1?0:Math.PI
     // Wrap the emblem around the actual cowling arc.
-    skin(0x12cccb,p(a-.18*d,1.45,-5.32),p(a+.26*d,1.44,-4.46),p(a-.21*d,1.447,-4.972))
+    skin(kit.aqua,p(a-.18*d,1.45,-5.32),p(a+.26*d,1.44,-4.46),p(a-.21*d,1.447,-4.972))
     for(const z of [-4.137,-2.932]){
       const r=z<-4?1.425:1.37
       skin(0x9eafba,p(a+.065*d,r,z),p(a+.065*d,r,z+.21),p(a+.12*d,r,z+.21),p(a+.12*d,r,z))
@@ -318,7 +489,7 @@ export function riverMount42(ex,skin){
   }
 }
 
-export function riverTail42(s,skin,fin){
+export function riverTail42(s,skin,fin,kit=hudsonInk42){
   // A narrow brushed titanium cap and rudder hinge fasteners.
   function mark(q,amount,col){
     for(let i=0;i<4;i++){
@@ -328,7 +499,7 @@ export function riverTail42(s,skin,fin){
   }
   mark(.977,.016,0x93b4c8)
   // Two enamel waterlines lift toward the rudder without crossing the logo.
-  for(const [offset,width,colour] of [[.11,.019,0x0daeb7],[.146,.007,0xacf3f2]]){
+  if(!kit.kind || kit.kind==='hudson')for(const [offset,width,colour] of [[.11,.019,0x0daeb7],[.146,.007,0xacf3f2]]){
     const wave=(a,q)=>fin(a,offset+q+.041*a+.119*a*a*a,.024)
     for(let i=0;i<12;i++){
       const a=.057+.075*i,b=a+.075
@@ -341,7 +512,7 @@ export function riverTail42(s,skin,fin){
   }
   // De-icing trim follows the same swept geometry as the tailplane.
   const t=(a,b)=>[s*6.9*a,5.18+.85*a+b*(.01-.06*a)+.011,11.84+4.32*a+b*(2.54-1.90*a)]
-  for(const [a,b,color] of [[.81,.832,0x14ced0],[.853,.997,0x0d3456]]){
+  for(const [a,b,color] of [[.81,.832,kit.aqua],[.853,.997,kit.navy]]){
     skin(color,t(a,0),t(b,0),t(b,.89),t(a,.89))
   }
 }
@@ -373,8 +544,8 @@ export function riverGlass42(geometry){
 
 // The painted index spiral moves with the fan, never with the fixed inlet.
 // Fan rotation still comes from the simulator in an engine-out glide.
-export function riverFan42(material){
-  material.name='Hudson • fan and spinner'
+export function riverFan42(material,kit){
+  material.name=(kit && kit.kind!=='hudson' ? kit.code : 'Hudson')+' • fan and spinner'
   material.customProgramCacheKey=()=> 'hudson-turbofan42'
   material.onBeforeCompile=shader=>{
     shader.vertexShader='varying vec2 rotor42;\n'+shader.vertexShader.replace(
@@ -388,5 +559,107 @@ export function riverFan42(material){
        vec3 blade42=diffuseColor.rgb*(.27+.71*smoothstep(.27,1.19,radius42));
        blade42+=vec3(.036,.045,.058)*smoothstep(1.06,1.088,radius42);
        diffuseColor.rgb=mix(cap42,blade42,smoothstep(.306,.326,radius42));`)
+  }
+}
+
+// Paint the vertical stabiliser into the two bottom panels of the same
+// atlas. Drawing in aircraft coordinates preserves roundels on a swept fin.
+export function finPoint42(s,a,q,offset=0){
+  return [s*((.27-.195*q)*(1-.45*a)+offset),5.24+q*6.82,
+    (8.32+q*6.58)*(1-a)+(14.13+q*2.25)*a]
+}
+export function tailSkin42(g,kit){
+  const dark=hex42(kit.navy),colour=hex42(kit.aqua),white=hex42(kit.pearl)
+  for(const side of [-1,1]){
+    g.save()
+    g.translate(side<0?0:kit.width/2,kit.bodyHeight)
+    const w=kit.width/2,h=kit.height-kit.bodyHeight
+    // Leave an eight-pixel bleed gutter around each fin.
+    g.beginPath();g.rect(0,0,w,h);g.clip()
+    g.translate(w/128,h/80)
+    g.scale(w*63/64/8.06,h*.975/6.82)
+    const grad=g.createLinearGradient(0,0,0,6.82)
+    grad.addColorStop(0,kit.upper);grad.addColorStop(.51,dark);grad.addColorStop(1,kit.lower)
+    g.fillStyle=grad;g.fillRect(-.1,-.12,8.26,7.08)
+    const at=(a,q)=>[6.58*q+(5.81-4.33*q)*a,6.82*(1-q)]
+    function polygon(c,...points){
+      g.fillStyle=c;g.beginPath()
+      g.moveTo(...points[0])
+      for(let i=1;i<points.length;i++)g.lineTo(...points[i])
+      g.closePath();g.fill()
+    }
+    function band(c,base,tip,bow=0){
+      const lower=[]
+      for(let i=0;i<=24;i++){
+        const a=(i-1)/22
+        lower.push(at(a,base+(tip-base)*a+bow*4*a*(1-a)))
+      }
+      polygon(c,...lower,at(1.4,1.07),at(-.5,1.07),at(-.65,.6))
+    }
+    band(white,.636,.461,kit.kind==='regional'?-.083:0)
+    band(dark,.71,.516,kit.kind==='regional'?-.094:0)
+    band(colour,.736,.548,kit.kind==='regional'?-.093:0)
+    if(kit.kind==='passenger'){
+      // A segmented amber sun above a broad rising white arc.
+      const center=at(.49,.35)
+      g.fillStyle=colour;g.beginPath();g.arc(...center,.985,0,Math.PI*2);g.fill()
+      g.fillStyle=kit.highlight;g.beginPath();g.arc(...center,.82,0,Math.PI*2);g.fill()
+      for(let i=0;i<3;i++){
+        g.fillStyle=dark;g.fillRect(center[0]-1.03,center[1]+.21+i*.214,2.12,.07+i*.034)
+      }
+      g.fillStyle=white;g.beginPath();g.moveTo(...at(-.03,.175))
+      g.bezierCurveTo(...at(.32,.23),...at(.75,.275),...at(.98,.43))
+      g.bezierCurveTo(...at(.69,.193),...at(.45,.178),...at(-.03,.149))
+      g.closePath();g.fill()
+    }else if(kit.kind==='regional'){
+      polygon(kit.highlight,at(.11,.32),at(.33,.488),at(.51,.336))
+      polygon(white,at(.345,.488),at(.857,.361),at(.526,.337))
+      polygon(colour,at(.12,.308),at(.517,.327),at(.70,.142))
+      polygon('#74dcce',at(.533,.324),at(.857,.352),at(.713,.142))
+    }else if(kit.kind==='cargo'){
+      for(let i=0;i<3;i++){
+        const x=i*.213+.09
+        polygon([white,kit.highlight,colour][i],at(x,.205),at(x+.15,.205),
+          at(x+.392,.364),at(x+.124,.467),at(x-.036,.467),at(x+.23,.364))
+      }
+    }else{
+      polygon(white,at(.19,.372),at(.77,.457),at(.438,.19),at(.41,.317))
+      polygon(colour,at(.25,.30),at(.38,.312),at(.418,.186))
+    }
+    // Ribs, bolts, leading-edge erosion shield and a recessed service door.
+    g.lineCap='round'
+    for(let j=0;j<10;j++){
+      const q=.087+j*.096
+      for(const [dy,tone,thick,dashes] of [[0,'#010e2549',.012,[]],[.007,'#fefefe69',.014,[.001,.096]]]){
+        g.beginPath();g.moveTo(...at(-.1,q+dy));g.lineTo(...at(1.1,q+dy))
+        g.strokeStyle=tone;g.lineWidth=thick;g.setLineDash(dashes);g.stroke()
+      }
+    }
+    g.setLineDash([])
+    const [x,y]=at(.68,.153)
+    g.beginPath();g.roundRect(x,y,.49,.221,.04);g.lineWidth=.014;g.strokeStyle='#91a9bc';g.stroke()
+    g.fillStyle='#8294ab';g.fillRect(x+.32,y+.08,.107,.044)
+    g.restore()
+  }
+}
+
+export function finMesh42(pos,norm,uv,index){
+  const N=14
+  for(const s of [-1,1]){
+    const start=pos.length/3
+    for(let j=0;j<=N;j++)for(let i=0;i<=N;i++){
+      const a=i/N,q=j/N,p=finPoint42(s,a,q)
+      pos.push(...p)
+      const dz=(.27-.195*q)*.45/(5.81-4.33*q)
+      const dy=(.195*(1-.45*a)-dz*(6.58-4.33*a))/6.82
+      const k=1/Math.hypot(1,dy,dz)
+      norm.push(s*k,dy*k,dz*k)
+      uv.push((s<0?0:.5)+.5*(1/128+63/64*(p[2]-8.32)/8.06),21/64*(.0125+.975*q))
+      if(i<N&&j<N){
+        const a=start+j*(N+1)+i,b=a+1,c=a+N+1,d=c+1
+        if(s<0)index.push(a,b,c,c,b,d)
+        else index.push(a,c,b,c,d,b)
+      }
+    }
   }
 }

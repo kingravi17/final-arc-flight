@@ -29,7 +29,7 @@ export function materialQuality42(preset){
 }
 export function materialMap42(name){
   if(typeof document==='undefined'||typeof Image==='undefined')return null
-  if(!['facade','paving','riverNormals','splash'].includes(name))throw Error('Unknown surface')
+  if(!['facade','paving','riverNormals','splash','erosion','canopy'].includes(name))throw Error('Unknown surface')
   let texture=materials.get(name)
   const tier=textureTier42(globalThis.innerWidth||800,globalThis.matchMedia?.('(pointer:coarse)')?.matches,
     globalThis.navigator?.deviceMemory,globalThis.navigator?.connection?.saveData,preference)
@@ -37,11 +37,13 @@ export function materialMap42(name){
     const canvas=document.createElement('canvas')
     canvas.width=canvas.height=2
     const g=canvas.getContext('2d')
-    g.fillStyle='#808080'
-    g.fillRect(0,0,2,2)
+    if(name!=='canopy'){
+      g.fillStyle='#808080'
+      g.fillRect(0,0,2,2)
+    }
     texture=new T.CanvasTexture(canvas)
     texture.name=name+'42'
-    if(name==='riverNormals')texture.wrapS=texture.wrapT=T.RepeatWrapping
+    if(name==='riverNormals'||name==='erosion')texture.wrapS=texture.wrapT=T.RepeatWrapping
     else if(name!=='splash')texture.colorSpace=T.SRGBColorSpace
     texture.anisotropy=4
     texture.needsUpdate=true

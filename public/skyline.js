@@ -6,6 +6,7 @@ import { farmland, terrainSource, cityPlates24, terraces25, scrub26, parcelImage
 import * as T from './three.js'
 import {airportLight37} from './daylight37.js'
 import {materialMap42} from './material42.js'
+import {glazing42} from './erosion42.js'
 import {close41} from './facades41.js'
 import {registerDetails} from './collision41.js'
 import { random } from './flight.js'
@@ -154,7 +155,9 @@ export function facade(c, detailed = false, sky = null) {
   const id = c.a.id,
     night = c.time === 'Night',
     warm = /Dusk|Dawn/.test(c.time)
-  const mat = night ? new T.MeshBasicMaterial() : new T.MeshLambertMaterial()
+  const mat = night ? new T.MeshBasicMaterial() :
+    (c.hudson || detailed) && c.erosion42!==false ? new T.MeshStandardMaterial({roughness:.73,metalness:0}) :
+    new T.MeshLambertMaterial()
   const kit = cityKit(id)
   const styles = kit.roofs.map((col) => new T.Color(col))
   const maps =
@@ -884,6 +887,10 @@ export function facade(c, detailed = false, sky = null) {
       #endif
       `,
       )
+  }
+  if(mat.isMeshStandardMaterial&&!c.hudson){
+    const build=mat.onBeforeCompile
+    mat.onBeforeCompile=s=>{build(s);glazing42(s)}
   }
   return mat
 }

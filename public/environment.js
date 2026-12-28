@@ -3,7 +3,7 @@ import {finishPaving42} from './optics16.js'
 import { runwayPaint } from './field14.js'
 import { airside, rubber } from './airside18.js'
 import { skyFor, skyPainter, hasSky, solarVector } from './sky14.js'
-import { woodland, oceanMap } from './relief.js'
+import { woodland, oceanMap, groundFinish42 } from './relief.js'
 import { skyline } from './skyline.js'
 import { atmosphere, valley } from './weather.js'
 import { landscape } from './landscape.js'
@@ -258,6 +258,7 @@ export function buildWorld(c, scene) {
     !c.geo && mat(0xffffff, tile(ground, sea ? 2 : 18, sea ? 5 : 18))
   let ocean
   if (!c.geo) {
+    groundFinish42(c, landMat)
     if (sea) {
       tile(water, 45, 68)
       ocean = flat(
@@ -347,10 +348,10 @@ export function buildWorld(c, scene) {
     scene.add(
       new T.Mesh(
         hills,
-        new T.MeshLambertMaterial({
+        groundFinish42(c, new T.MeshLambertMaterial({
           color: desert ? 0xb08768 : 0x435e60,
           side: T.DoubleSide,
-        }),
+        })),
       ),
     )
   }
@@ -624,6 +625,7 @@ export function buildWorld(c, scene) {
       `,
     )
   }
+  groundFinish42(c, surface.material, true)
   // Rubber accumulation near the touchdown zone. The wet surface shader
   // computes moving reflections from the real lamp rows in field14.
   const wear = texture(512, 1024, (g, w, h) =>

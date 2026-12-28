@@ -4,6 +4,7 @@ import {
   moraine19,
   terrainSource,
 } from './surface15.js'
+import {materialMap42} from './material42.js'
 import {shadowSlopes37} from './daylight37.js'
 import { noiseSource, reliefData } from './terrain.js'
 import { ruralTile } from './skyline.js'
@@ -230,6 +231,58 @@ export function erosionMap(material, fallback) {
   }
 }
 
+// Project a small metric displacement onto the existing normal. Derivatives
+// fade at grazing angles, leaving the mesh and its collision surface intact.
+const cuts42 = `
+  #include <normal_fragment_maps>
+  vec3 pxE42=dFdx(-vViewPosition), pyE42=dFdy(-vViewPosition);
+  vec3 sxE42=cross(pyE42,normal), syE42=cross(normal,pxE42);
+  float detE42=dot(pxE42,sxE42);
+  vec3 tiltE42=dFdx(heightE42)*sxE42+dFdy(heightE42)*syE42;
+  normal=normalize(normal-sign(detE42)*strengthE42*tiltE42/max(abs(detE42),.000001));`
+
+// Used by the runway and the terrain fallback when no height survey exists.
+// The runway only picks up millimetre-scale weathering on the bare surface.
+// Paint, rubber deposits and lights use their own unmodified materials.
+export function groundFinish42(c, material, runway = false, load = materialMap42) {
+  if (c.erosion42 === false) return material
+  const atlas = load('erosion')
+  if (!atlas) return material
+  const compile = material.onBeforeCompile
+  const key = material.customProgramCacheKey()
+  material.customProgramCacheKey = () => key + (runway ? ':drain42' : ':soil42')
+  material.onBeforeCompile = function(shader, renderer) {
+    compile.call(this, shader, renderer)
+    shader.uniforms.earth42 = {value:atlas}
+    shader.uniforms.rainE42 = {value:c.wet ? 1 : 0}
+    shader.vertexShader = 'varying vec3 soilPos42;\n' + shader.vertexShader.replace(
+      '#include <project_vertex>', `#include <project_vertex>
+      soilPos42=(modelMatrix*vec4(transformed,1.)).xyz;`)
+    shader.fragmentShader = 'varying vec3 soilPos42;uniform sampler2D earth42;uniform float rainE42;\n' +
+      shader.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+      vec2 uvE42=${runway ? 'soilPos42.xz*vec2(.029,.008)' :
+        '(soilPos42.xz+soilPos42.y*vec2(.7,.41))/689.'};
+      vec3 soilE42=texture2D(earth42,uvE42).rgb;
+      float strengthE42=step(4.,float(textureSize(earth42,0).x));
+      float flowE42=soilE42.g-.49, sandE42=soilE42.b-.17;
+      float heightE42=soilE42.r-.39-.19*flowE42+.12*sandE42;
+      ${runway ? `
+      float edgeE42=abs(soilPos42.x);
+      strengthE42*=smoothstep(.8,3.,edgeE42)*(1.-smoothstep(22.,24.,edgeE42))
+        *(1.-smoothstep(.09,1.3,length(fwidth(soilPos42.xz))));
+      diffuseColor.rgb*=1.+strengthE42*(.106*heightE42-(.076+.095*rainE42)*flowE42+.068*sandE42);
+      heightE42*=.003;` : `
+      strengthE42*=smoothstep(33.,88.,abs(soilPos42.x))*(1.-smoothstep(3.,18.,length(fwidth(soilPos42.xz))));
+      diffuseColor.rgb*=1.+strengthE42*(.45*heightE42-.19*flowE42+sandE42*vec3(.24,.14,.05));
+      heightE42*=.61;`}`)
+        .replace('#include <normal_fragment_maps>', cuts42)
+    if (runway) shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <roughnessmap_fragment>',`#include <roughnessmap_fragment>
+      roughnessFactor=clamp(roughnessFactor+strengthE42*(.036*sandE42-(.025+.078*rainE42)*flowE42),.085,.99);`)
+  }
+  return material
+}
+
 let grainImage
 export function geology(c, material, texture, cruise = false, skyMap) {
   const grit = grainImage
@@ -277,6 +330,10 @@ export function geology(c, material, texture, cruise = false, skyMap) {
     material.map.anisotropy = 6
   }
   const maps = materialMaps(material, grit)
+  // Reuse the four limestone reads and the rock sampler. The mapped airport
+  // program already reaches the mobile texture unit limit with shadows.
+  const atlas42 = c.erosion42 !== false && materialMap42('erosion')
+  if (atlas42) material.defines = {...material.defines, FA_GEO42: 1}
   const strataMap = erosionMap(material, grit)
   const detailMap = cruise ? null : grassSurface(material, grit, c)
   const agriculture = cruise ? ruralTile(texture) : null
@@ -302,7 +359,10 @@ export function geology(c, material, texture, cruise = false, skyMap) {
     }
     if (cruise) shader.uniforms.arcCrops = { value: agriculture }
     shader.uniforms.arcRelief = { value: maps.relief }
-    shader.uniforms.arcRock = maps.stone
+    shader.uniforms.arcRock = atlas42 ? {
+      get value() { return atlas42.image.width > 2 ? atlas42 : maps.stone.value }
+    } : maps.stone
+    shader.uniforms.cutGain42 = {get value() { return atlas42 && atlas42.image.width > 2 ? 1 : 0 }}
     shader.uniforms.arcOrigin = { value: climate(c.route?.from.id) }
     shader.uniforms.arcClimate = {
       value: climate(cruise ? c.route.to.id : c.a.id),
@@ -325,7 +385,7 @@ export function geology(c, material, texture, cruise = false, skyMap) {
       arcAxis=normal; arcSurface=vec4(position,normal.y);`,
       )
     shader.fragmentShader =
-      'uniform sampler2D arcMoraine;uniform float arcMoraineGain;uniform sampler2D arcInfield; uniform float arcInfieldReady;uniform sampler2D arcGrass;uniform float arcGrassReady,arcGrassPack,arcArid;uniform sampler2D arcCrops;uniform sampler2D arcGrain; uniform sampler2D arcRock; uniform sampler2D arcRelief; uniform vec3 arcOrigin,arcClimate; uniform vec4 arcParams; varying vec4 arcSurface; varying vec3 arcAxis;\n' +
+      'uniform sampler2D arcMoraine;uniform float arcMoraineGain;uniform sampler2D arcInfield; uniform float arcInfieldReady;uniform sampler2D arcGrass;uniform float arcGrassReady,arcGrassPack,arcArid;uniform sampler2D arcCrops;uniform sampler2D arcGrain; uniform sampler2D arcRock; uniform float cutGain42; uniform sampler2D arcRelief; uniform vec3 arcOrigin,arcClimate; uniform vec4 arcParams; varying vec4 arcSurface; varying vec3 arcAxis;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -378,11 +438,12 @@ export function geology(c, material, texture, cruise = false, skyMap) {
       // in metres. Two scales of limestone retain cracks at grazing angles.
       vec3 p=vec3(st.x,alt,st.y)+vec3(coarse.r,coarse.g,coarse.r)*83.;
       vec3 weight=n*n;
-      float cliff=dot(weight,vec3(
-        texture2D(arcRock,p.zy/970.).r,
-        texture2D(arcRock,mat2(.78,.63,-.63,.78)*p.xz/1470.).r,
-        texture2D(arcRock,p.xy/1030.).r));
-      float rubble=texture2D(arcRock,(uv1+vec2(.24,.77)*alt+stone.rg*12.)/267.).r;
+      vec3 bedE42=weight.x*texture2D(arcRock,p.zy/970.).rgb
+        +weight.y*texture2D(arcRock,mat2(.78,.63,-.63,.78)*p.xz/1470.).rgb
+        +weight.z*texture2D(arcRock,p.xy/1030.).rgb;
+      vec3 soilE42=texture2D(arcRock,(uv1+vec2(.24,.77)*alt+stone.rg*12.)/267.).rgb;
+      // Centre the packed relief around the original limestone median.
+      float cliff=bedE42.r+.086*cutGain42,rubble=soilE42.r+.086*cutGain42;
       float crack=(cliff-.5)*.73+(rubble-.5)*.44+.27*erosion+.24*flecks;
       float ridge=uplift+.56*crack+.33*weathering;
       float exposure=steepness+ridge*.57+.22*high;
@@ -527,8 +588,26 @@ export function geology(c, material, texture, cruise = false, skyMap) {
         stream*=.98+.38*(ripples.r-.5)+.12*(ripples.b-.5)+.14*(sod.b-.5);
         surface=mix(surface,stream,waterBand);
       #endif
+      #ifdef FA_GEO42
+        vec3 soilMix42=mix(soilE42,bedE42,.48+.28*exposed);
+        float runoffE42=soilMix42.g-.49;
+        float heightE42=soilMix42.r-.39-.22*runoffE42+.12*(soilMix42.b-.17);
+        float strengthE42=cutGain42*(1.-ocean)*(1.-ice)*(1.-.73*forest)
+          *(1.-smoothstep(4.,32.,subpixel))*(.58+.42*mountain);
+        #ifdef ARC_AIRFIELD
+          strengthE42*=offRunway*(1.-max(max(roadside,artery),max(taxi,cityMask)))
+            *(1.-max(river,waterBand));
+          #ifdef FA_PHOTO38
+            strengthE42*=.25*(1.-paving38);
+          #endif
+        #endif
+        surface*=1.+strengthE42*(.27*heightE42-.21*runoffE42+
+          vec3(.29,.17,.057)*(soilMix42.b-.17)*(1.-.78*steepness));
+        heightE42*=mix(.18,.83,exposed);
+      #endif
       diffuseColor.rgb=clamp(mix(surface,diffuseColor.rgb,ocean),.0001,1.);`,
       )
+    if (atlas42) shader.fragmentShader = shader.fragmentShader.replace('#include <normal_fragment_maps>', cuts42)
     // In rain a constant exponential fog reaches full opacity several
     // kilometres before the mountains. Keep the valley in rain, but let
     // higher slopes emerge through patchy mist beneath the cloud base.

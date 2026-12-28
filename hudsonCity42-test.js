@@ -4,9 +4,9 @@ import * as T from './public/three.js'
 import {hudsonCity42} from './public/hudsonCity42.js'
 import {hudsonBoats42} from './public/hudsonBoats42.js'
 
-function build(time='Dusk',seed=42){
+function build(time='Dusk',seed=42,erosion42=true){
   const scene=new T.Scene()
-  const update=hudsonCity42(scene,{seed,time,date:'2026-12-15',a:{id:'JFK',hdg:210}})
+  const update=hudsonCity42(scene,{seed,time,erosion42,date:'2026-12-15',a:{id:'JFK',hdg:210}})
   const group=scene.getObjectByName('Hudson waterfront')
   return {scene,group,update,buildings:scene.userData.hudsonSkyline42}
 }
@@ -129,4 +129,78 @@ test('The bank snapshot is independent of rendering metadata, and scene teardown
   assert.equal(next.update.hit42(...query),true)
   next.scene.dispatchEvent({type:'dispose'})
   assert.equal(next.update.hit42(...query),false)
+})
+
+test('Hydraulic erosion changes surface response without changing simulation or skyline',()=>{
+  const full=build(),lite=build('Dusk',42,false)
+  assert.deepEqual(full.buildings,lite.buildings)
+  const tidal=full.group.getObjectByName('Hudson tidal')
+  const gables=full.group.getObjectByName('Hudson sawRoof')
+  assert.ok(tidal.count>=700 && gables.count>=6)
+  assert.ok(tidal.material.isMeshStandardMaterial)
+  assert.ok(lite.group.getObjectByName('Hudson tidal').material.isMeshLambertMaterial)
+  const shader={uniforms:{},vertexShader:'#include <project_vertex>',
+    fragmentShader:'#include <color_fragment>\n#include <roughnessmap_fragment>\n#include <normal_fragment_maps>'}
+  tidal.material.onBeforeCompile(shader)
+  assert.match(shader.fragmentShader,/wet42/)
+  assert.match(shader.fragmentShader,/roughnessFactor=mix/)
+  assert.match(shader.fragmentShader,/dFdx\(relief42\)/)
+  assert.match(shader.vertexShader,/modelMatrix\*instanceMatrix/)
+  const glass=full.group.getObjectByName('Hudson slab').material
+  assert.ok(glass.isMeshStandardMaterial)
+  glass.onBeforeCompile(shader)
+  assert.match(shader.fragmentShader,/glazing42/)
+  for(const x of [0,537,594,624,660,805]){
+    for(const z of [-1200,0,772,2920,2980,3040,5800])
+      for(const y of [0,4,11,23,60])assert.equal(full.update.hit42(x,y,z),lite.update.hit42(x,y,z))
+  }
+})
+test('Visible lantern, gables and piles on the three ferry berths match the collision grid',()=>{
+  const {update}=build()
+  for(const z of [2920,2980,3040]){
+    assert.equal(update.hit42(641,17,z),true)
+    assert.equal(update.hit42(641,55,z),false)
+    assert.equal(update.hit42(593,1,z),true)
+  }
+  assert.equal(update.hit42(641,22,2980),true)
+})
+
+test('Crossed crown cutouts keep park trees distinct from the distant ridgeline',()=>{
+  const {group}=build()
+  const trees=group.children.filter(o=>o.name.startsWith('Hudson tree'))
+  assert.equal(trees.length,4)
+  assert.ok(trees.every(o=>o.count>50&&o.material.alphaTest>.2&&o.geometry.attributes.uv.count===18))
+  assert.equal(new Set(trees.map(o=>o.geometry.attributes.uv.array.slice(0,2).join(','))).size,4)
+  assert.equal(build('Night',1,false).group.getObjectByName('Hudson tree0'),undefined)
+})
+
+test('Exhaust follows each live core and stops in an unpowered, crashed, or fuel-out flight',async()=>{
+  const {exhaustPower42,plumeProjector42,hotSection42}=await import('./public/exhaust42.js')
+  const c={cross:18},f={power:100},alive=exhaustPower42(c,f,1)
+  assert.equal(alive,1)
+  assert.ok(exhaustPower42(c,{power:35},1)<alive*.35)
+  assert.equal(exhaustPower42(c,{power:0},1),0)
+  for(const side of [-1,1]){
+    const fail={...f,engineAt32:14,rightOut32:side>0}
+    assert.equal(exhaustPower42(c,fail,side),0)
+    assert.equal(exhaustPower42(c,fail,-side),1)
+    for(const flags of [{hudson:true},{sortie:{powerOut:true}},{sortie:{id:'energy'}}])
+      assert.equal(exhaustPower42(flags,f,side),0)
+    for(const flags of [{fuelOut:true},{impact:true},{crash:'ground'}])
+      assert.equal(exhaustPower42(c,{...f,...flags},side),0)
+  }
+  const jet=new T.Group()
+  hotSection42(jet)
+  assert.equal(jet.children.length,1)
+  assert.ok(jet.children[0].material.isMeshStandardMaterial)
+  const a=new T.Vector4(), b=new T.Vector4(), cam=new T.PerspectiveCamera(50,1.6,.1,2000)
+  cam.position.set(0,8,60)
+  cam.lookAt(0,1,0)
+  cam.updateMatrixWorld()
+  const clip=new T.Matrix4().multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse)
+  const project=plumeProjector42()
+  project(jet,cam,clip,c,f,1,a,b)
+  assert.ok(a.x>.5&&a.w===1&&a.z>b.z&&b.w>0)
+  project(jet,cam,clip,c,{...f,fuelOut:true},1,a,b)
+  assert.equal(a.w,0)
 })

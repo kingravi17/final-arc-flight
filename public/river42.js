@@ -41,6 +41,84 @@ export function banks42(buildings){
   return texture
 }
 
+// Rasterise the waterfront once. Columns run along world Z; rows span
+// -672..+672 m across the channel. Each row clips a ray against the actual
+// box footprint. This projects towers, sloped sun shadows under raised
+// piers, quay walls, individual piles and ferry silhouettes in one lookup.
+// RGBA = sunlight blocked, ambient occlusion, breaking edge, dock light.
+export function shoreline42(scene,sun,compact=false){
+  const width=compact?2048:4096,height=width/16
+  const data=new Uint8Array(width*height*4)
+  const xm=height/1344,zm=width/20000
+  const sx=-sun[0]/Math.max(.05,sun[1])
+  const sz=-sun[2]/Math.max(.05,sun[1])
+  function sweep(x,z,w,d,base,top,channel,level){
+    const lx=channel===0?sx:0,lz=channel===0?sz:0
+    const left=x-w*.5,right=x+w*.5
+    const lo=left+Math.min(lx*base,lx*top)
+    const hi=right+Math.max(lx*base,lx*top)
+    if(lo>672||hi< -672)return
+    const start=Math.max(0,Math.floor((lo+672)*xm))
+    const end=Math.min(height,Math.ceil((hi+672)*xm))
+    for(let row=start;row<end;row++){
+      let a=base,b=top
+      if(Math.abs(lx)>.00001){
+        const u=row/xm-672,v=u+1/xm
+        const t0=(u-right)/lx,t1=(v-left)/lx
+        a=Math.max(a,Math.min(t0,t1))
+        b=Math.min(b,Math.max(t0,t1))
+      }
+      const z0=z-d*.5+Math.min(lz*a,lz*b)
+      const z1=z+d*.5+Math.max(lz*a,lz*b)
+      const first=Math.max(0,Math.floor((z0+11000)*zm))
+      const last=Math.min(width,Math.ceil((z1+11000)*zm))
+      for(let i=first;i<last;i++){
+        const p=(row*width+i)*4+channel
+        if(level>data[p])data[p]=level
+      }
+    }
+  }
+  for(const b of scene.userData.hudsonSkyline42||[])
+    sweep(b.x,b.z,b.w,b.d,Math.abs(b.x)<650?4:0,b.h,0,235)
+  // Read these transforms after hudsonCity42 builds the instanced docks.
+  // The piers do not share fixed spacing. Floating decks cast a shadow
+  // above water, while only immersed piles disturb the surface.
+  for(const name of ['Hudson works','Hudson tidal']){
+    const works=scene.getObjectByName(name)
+    if(!works?.isInstancedMesh)continue
+    const m=works.instanceMatrix.array
+    for(let n=0;n<works.count*16;n+=16){
+      const x=m[n+12],y=m[n+13],z=m[n+14]
+      const w=Math.abs(m[n])+Math.abs(m[n+8])
+      if(Math.abs(x)-w*.5>675||w>1500)continue
+      const d=Math.abs(m[n+2])+Math.abs(m[n+10])
+      const h=Math.abs(m[n+5])
+      const base=Math.max(0,y-.5*h),top=y+.5*h
+      if(top<=0||h<.36)continue
+      sweep(x,z,w,d,base,top,0,244)
+      if(base<4){
+        sweep(x,z,w+1,d+1,0,0,1,base>0?179:255)
+        if(base===0&&d<300)sweep(x,z,w+4,d+4,0,0,2,228)
+      }
+    }
+  }
+  for(const b of scene.userData.hudsonBoats42||[]){
+    sweep(b.x,b.z,b.w,b.d,0,b.h*.56,0,212)
+    sweep(b.x,b.z,b.w+2,b.d+2,0,0,1,213)
+    sweep(b.x,b.z,b.w+4,b.d+3,0,0,2,128)
+  }
+  const lamps=scene.getObjectByName('Hudson beacons')?.geometry?.attributes.position.array
+  if(lamps)for(let i=0;i<lamps.length;i+=3){
+    if(Math.abs(lamps[i])<650&&lamps[i+1]<9)
+      sweep(lamps[i],lamps[i+2],4,5,0,0,3,255)
+  }
+  const texture=new T.DataTexture(data,width,height)
+  texture.magFilter=texture.minFilter=T.LinearFilter
+  texture.needsUpdate=true
+  texture.name='Projected riverbank'
+  return texture
+}
+
 const inputs=`
 uniform vec4 season42, sun42, wave42, craft42, speed42, touch42, quality42;
 `
@@ -73,8 +151,33 @@ void main(){
 
 const riverFragment=inputs+reflectedJet42+`
 varying vec3 swell42;
-uniform sampler2D sky42, banks42, waves42;
+uniform sampler2D sky42, banks42, waves42, shore42;
 uniform vec3 haze42;
+// Schlick water Fresnel (n = 1.333), GGX normal distribution and
+// height-correlated Smith masking. A finite solar disc and the projected
+// pixel footprint bound very narrow highlights on distant unresolved water.
+float dielectric42(float cosine){
+  float f=1.-clamp(cosine,0.,1.);
+  return .02037+.97963*f*f*f*f*f;
+}
+float solarLobe42(vec3 normal,vec3 eye,float roughness){
+  float nl=max(0.,dot(normal,sun42.xyz));
+  float nv=max(.025,dot(eye,normal));
+  vec3 h=normalize(eye+sun42.xyz+vec3(.0,.00001,.0));
+  float nh=clamp(dot(normal,h),0.,1.);
+  float alpha=roughness*roughness;
+  float a2=alpha*alpha+.000021;
+  float den=(1.-nh*nh)+nh*nh*a2;
+  float D=a2/(3.141593*den*den);
+  float G=.5/max(.0001,nl*sqrt(nv*nv*(1.-a2)+a2)+nv*sqrt(nl*nl*(1.-a2)+a2));
+  float F=dielectric42(dot(eye,h));
+  float energy=D*G*nl*F*(.031+.53*smoothstep(.13,.79,sun42.y));
+  return 1.64*energy/(1.64+energy);
+}
+vec2 shorelineUV42(vec2 point){
+  return (point+vec2(11000.,672.))/vec2(20000.,1344.);
+}
+
 vec3 bankReflection42(vec3 p,vec3 d,vec3 sky){
   float rx=abs(d.x);
   if(rx<.035)return sky;
@@ -123,6 +226,16 @@ void main(){
     vec2 cap=spin*(met-wind*season42.x*.33)/12.6+.073*fine;
     small=(textureGrad(waves42,cap,spin*dx/12.6,spin*dy/12.6).rg*2.-1.)*spin;
   }
+  if(quality42.w<.5){
+    // While the optional normal sheet decodes, break up the aligned
+    // procedural ripples with deterministic slopes fixed to moving water.
+    vec2 cell42=floor((met-wind*season42.x*.48)/max(.42,.9*span));
+    vec3 hash=fract(cell42.xyx*vec3(.1091,.1193,.1379));
+    hash+=dot(hash,hash.zyx+19.17);
+    vec2 cap=fract((hash.xy+hash.yz)*hash.zx)-.5;
+    longWave=.113*sin(met*.247+.6*cos(met.yx*.144));
+    fine=.213*cap+.076*sin(met*1.53+4.14*longWave);
+  }
   vec2 tilt=fine*resolved+small*(.45*closeUp)+longWave*.51;
   float surfaceNoise=clamp(.5+dot(tilt,vec2(1.45,1.1)),0.,1.);
   // A small analytic ripple remains available before the texture decodes.
@@ -150,31 +263,50 @@ void main(){
     foam=gate*clamp(fringe*(.54+.68*churn)+core*(.39+.57*churn)+.56*spray,0.,1.);
     slopes+=gate*(fringe*.16*sin(1.38*rim)*vec2(sign(lateral),.18)+.17*core*micro);
   }
+  vec4 edge=textureLod(shore42,shorelineUV42(point.zx),0.);
+  float wall=650.-abs(point.x);
+  float bank=1.-smoothstep(.34,6.7,wall);
+  float daylight=1.-edge.r*sun42.w;
+  float ambient=1.-.52*edge.g-.24*bank;
+  // Sheltered patches between the docks are calmer. The wind lane moves
+  // with the current. The wake agitates the short waves locally.
+  float agitation=clamp(.27+dot(longWave,vec2(.76,-.41))+.39*length(small)+
+    .54*bow+.17*edge.b-.21*edge.g+.23*wave42.z,0.,1.);
+  float roughness=.115+.103*agitation+.139*(1.-resolved)+.036*(1.-closeUp);
+  slopes*=.73+.52*agitation;
   vec3 N=normalize(vec3(slopes.x,1.,slopes.y));
   vec3 reflected=reflect(ray,N);
   float rise=clamp(abs(reflected.y),.007,.999);
   vec2 dome=vec2(fract(atan(reflected.z,-reflected.x)*.159155),.5+.31831*asin(rise));
-  vec3 sky=textureLod(sky42,dome,2.43+1.8*(1.-resolved)).rgb;
+  vec3 sky=textureLod(sky42,dome,1.59+4.6*roughness+1.2*(1.-resolved)).rgb;
   if(rise<.7&&range42<7200.)sky=bankReflection42(point,reflected,sky);
   float facing=clamp(abs(dot(N,ray)),0.,1.);
-  float fresnel=.042+.73*pow(1.-facing,4.4);
-  vec3 water=mix(vec3(.009,.062,.078),vec3(.019,.119,.137),surfaceNoise);
-  water*=mix(1.,.21,season42.z)*(1.-.36*season42.y);
-  float sparkle=clamp(dot(reflected,sun42.xyz),0.,1.);
-  vec3 sunTint=mix(vec3(1.,.94,.82),vec3(1.,.48,.174),season42.y);
+  float fresnel=dielectric42(facing)*(1.-.81*roughness);
+  vec3 water=mix(vec3(.008,.051,.069),vec3(.026,.129,.145),surfaceNoise);
+  water*=mix(1.,.21,season42.z)*(1.-.32*season42.y)*(.63+.37*daylight);
+  vec3 sunTint=mix(vec3(1.,.94,.82),vec3(1.,.57,.268),season42.y);
   sunTint=mix(sunTint,vec3(.53,.73,1.),season42.z);
-  vec3 glint=sunTint*sun42.w*(.091*pow(sparkle,55.)+.65*pow(sparkle,604.)
-    +3.4*resolved*pow(sparkle,2810.));
-  vec3 colour=mix(water,sky,fresnel)+glint;
+  float visibility=(1.-edge.r)*sun42.w;
+  float sparkle=solarLobe42(N,-ray,roughness);
+  vec3 colour=mix(water,sky,fresnel)*ambient+sunTint*visibility*sparkle;
+  if(quality42.y>.5 && abs(point.x)>284. && range42<1450.){
+    // Reflected pier-end lamps use actual beacon sites at 5.5 metres.
+    vec2 beacon=point.zx+reflected.zx*5.5/max(.07,rise);
+    float bulb=textureLod(shore42,shorelineUV42(beacon),0.).a;
+    vec3 tint=point.x>0.?vec3(.36,.86,.55):vec3(1.,.34,.095);
+    colour+=tint*bulb*bulb*fresnel*(.075+.41*season42.y+.85*season42.z);
+  }
   if(arcTrace>.5&&range42<330.){
-    float visibility=traceJet(point,sun42.xyz,vec3(1.),1.).g;
-    colour*=1.-(1.-visibility)*.59*sun42.w;
+    float jetShadow=traceJet(point,sun42.xyz,vec3(1.),1.).g;
+    colour*=1.-(1.-jetShadow)*.59*visibility;
     colour=traceJet(point,reflected,colour,.21+.60*fresnel);
   }
-  float bankFoam=(1.-smoothstep(1.4,6.,abs(abs(point.x)-650.)))*
-    smoothstep(.4,.92,surfaceNoise)*.6;
+  float runUp=.59+.25*micro.x+.31*longWave.y;
+  float foamWidth=1.-smoothstep(.29,1.6+1.85*runUp,wall);
+  float bankFoam=max(foamWidth*.51,edge.b*.72)*resolved*
+    smoothstep(.34,.91,surfaceNoise+.19*micro.y);
   vec3 foamTint=mix(vec3(.71,.84,.89),vec3(.79,.71,.66),season42.y);
-  foamTint*=mix(1.,.27,season42.z)*(.73+.27*surfaceNoise);
+  foamTint*=mix(1.,.27,season42.z)*(.73+.27*surfaceNoise)*ambient*(.78+.22*daylight);
   colour=mix(colour,foamTint,clamp(foam+bankFoam+.07*bow,0.,.98));
   float fog=1.-exp(-pow(range42*season42.w,2.));
   gl_FragColor=vec4(mix(colour,haze42,fog),1.);
@@ -305,6 +437,7 @@ export function river42(scene,c){
   const night=c.time==='Night'
   const gust=Math.hypot(c.cross||0,c.head||0)
   const sun=airportLight37(c).direction
+  const shoreline=shoreline42(scene,sun,dense<100||atlas?.userData?.tier===1024||globalThis.navigator?.deviceMemory<=4)
   const shade=night?.16:c.vis==='Storm'?.11:c.vis==='Rain'?.24:c.vis==='Fog'?.22:1
   const uniforms={
     season42:{value:new T.Vector4(0,dawn?1:0,night?1:0,scene.fog?.density||.000138)},
@@ -315,6 +448,7 @@ export function river42(scene,c){
     craft42:{value:new T.Vector4()},speed42:{value:new T.Vector4()},
     touch42:{value:new T.Vector4(-1,0,0,0)},
     haze42:{value:scene.fog?.color??new T.Color(dawn?0xfac796:0xb5cde3)},
+    shore42:{value:shoreline},
     sky42:{value:sky||null},banks42:{value:banks},waves42:{value:atlas},
     arcToAircraft:{value:new T.Matrix4()},arcPaint:{value:new T.Color(0x057f90)},
     arcGear:{value:0},arcTrace:{value:0},arcDay:{value:night?.125:dawn?.72:1},
@@ -327,6 +461,7 @@ export function river42(scene,c){
   scene.add(mesh,spray)
   material.addEventListener('dispose',()=>{
     banks.dispose()
+    shoreline.dispose()
     // releaseScene() owns the geometry currently in use and the sky texture.
     const spare=mesh.geometry===high?low:high
     spare.dispose()
@@ -338,7 +473,7 @@ export function river42(scene,c){
     const detail=scale?sat((190-altitude)/132):0
     mesh.geometry=detail>0?high:low
     u.season42.value.x=f.t
-    u.quality42.value.set(detail,scale?1:0,reduced?.61:1,0)
+    u.quality42.value.set(detail,scale?1:0,reduced?.61:1,atlas?.image?.width>2?1:0)
     const yaw=(f.heading||0)*Math.PI/180
     const vx=Math.sin(yaw),vz=-Math.cos(yaw)
     const speed=Math.max(0,f.v||0)*knot

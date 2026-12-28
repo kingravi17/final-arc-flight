@@ -38,9 +38,17 @@ export function cloudSlice42(out,seed,index,storm,sun){
     const i=x+y*X+z*stride
     const k=4*(x+X*(z&7)+width*(y+(z>>3)*Y))
     // The third channel is a continuous tile, independent of the light slices.
-    const tu=16*((x+X*(z&7))+.5)/width,tv=16*((y+(z>>3)*Y)+.5)/height
-    out[k+2]=255*(.53*noise(tu,tv,1.7)+.29*noise(tu*2,tv*2,3)+.18*noise(tu*4,tv*4,9))
-    out[k+3]=255
+    const row=y+(z>>3)*Y
+    const tu=16*((x+X*(z&7))+.5)/width,tv=16*(row-1)/(height-3)
+    // Distort the fine bands with the parent eddy. The noise lattice
+    // repeats every 16 cells, so matching edges stay continuous as it drifts.
+    const curl=noise(tu,tv,1.7)
+    const wisp=noise(tu*2+.81*curl,tv*2-.57*curl,3)
+    out[k+2]=255*(.49*curl+.33*wisp+.18*noise(tu*4-wisp,tv*4+wisp,9))
+    // The outer rows feather to zero. Noise repeats between the two
+    // neighbouring opaque rows, where a canvas upload preserves its RGB.
+    out[k]=0
+    out[k+3]=row===0||row===height-1?0:255
     const limit=.494-Math.sqrt(a*a+b*b+d*d)
     if(limit<=.025||b<-.395)continue
     const u=a*6.6,v=b*3.2,w=d*6.6
@@ -53,23 +61,42 @@ export function cloudSlice42(out,seed,index,storm,sun){
       lump=Math.max(lump,.096*(1-r))
     }
     const edge=Math.min(lump+(n-.56)*(storm?.42:.57),b+(storm?.33:.25)+.16*(n-.5),limit-.032-.063*grain)
-    const vapor=smooth(edge*9+.31)*(.37+.63*n)
+    // A cross-axis octave removes pockets of dry air from exposed faces.
+    // Dense cores keep their original mass and continue to cast shadows.
+    if(edge<-.075)continue
+    const fringe=1-smooth(edge*8+.12)
+    const dry=noise(w*1.54+.65*grain,v*1.88-.4*grain,u*1.69+4.2)
+    const carve=fringe*((dry-.44)*1.14+(.5-grain)*.41)
+    const vapor=smooth(edge*9+.31-carve)*(.37+.63*n)
     density[i]=vapor
     out[k]=255*vapor
   }
   // Each ray is sampled in world distance and projected back into the
   // stretched local bank. The side facing the sun has the least attenuation.
+  // Filter only the shadow casters. Softening the extinction field reduces
+  // voxel stair-steps at grazing sun angles without blurring the outline.
+  // A single six-neighbour stencil is reused on all 15 light samples.
+  const caster=new Float32Array(density.length)
+  for(let i=stride;i<density.length-stride;i++){
+    caster[i]=.58*density[i]+.07*(density[i-1]+density[i+1]+density[i-X]+density[i+X]+density[i-stride]+density[i+stride])
+  }
   const sx=sun[0]*X,sy=sun[1]*Y/aspect,sz=sun[2]*Z/depth
   const scale=1/Math.max(1,Math.abs(sx),Math.abs(sy),Math.abs(sz))
+  // A directional sun has one light path for the entire bank. Quantize its
+  // offsets just once, instead of rounding each axis for every voxel.
+  const rayX=new Int8Array(16),rayY=new Int8Array(16),rayZ=new Int8Array(16)
+  for(let j=1;j<=15;j++){
+    rayX[j]=Math.round(sx*scale*j)
+    rayY[j]=Math.round(sy*scale*j)
+    rayZ[j]=Math.round(sz*scale*j)
+  }
   for(let z=0;z<Z;z++)for(let y=0;y<Y;y++)for(let x=0;x<X;x++){
     const row=y+(z>>3)*Y,k=4*(x+X*(z&7)+width*row)
-    if(row===0||row===height-1){out[k+3]=0;continue}
-    let tau=.42*density[x+y*X+z*stride]
+    let tau=.42*caster[x+y*X+z*stride]
     for(let step=1;step<=15;step++){
-      const t=scale*step
-      const a=Math.round(x+sx*t),b=Math.round(y+sy*t),d=Math.round(z+sz*t)
+      const a=x+rayX[step],b=y+rayY[step],d=z+rayZ[step]
       if(a<0||a>=X||b<0||b>=Y||d<0||d>=Z)break
-      tau+=density[a+b*X+d*stride]
+      tau+=caster[a+b*X+d*stride]
     }
     out[k+1]=255*Math.exp(-tau*scale*(storm?24:17))
   }
@@ -97,6 +124,9 @@ uniform sampler2D volume42;
 uniform vec3 sun42,sky42,light42,haze42;
 uniform float opacity42,extinction42,phase42,storm42,flash42;
 uniform int steps42;
+vec2 eddyUV42(vec2 p){
+  return vec2(p.x,(1.5+85.*fract(p.y))/88.);
+}
 vec2 sample42(vec3 p){
   // Bilinear interpolation never strays across adjacent atlas tiles.
   vec3 voxel=(p+.5)*vec3(27.,21.,31.);
@@ -123,11 +153,13 @@ void main(){
   float visible=exp(-fog*fog);
   float low=1.-smoothstep(1.45,2.15,fog);
   float facing=clamp(dot(normalize(vWorld),sun42),0.,1.);
-  float glow=.74+.87*pow(facing,7.)+1.34*pow(facing,27.);
+  float forward=pow(facing,7.);
+  float glow=.74+.87*forward+1.34*pow(facing,27.);
+  float rim=.11+.37*forward*(1.-.68*storm42);
   float tau=(storm42*3.5+7.)*metres/max(vScale.y,.1);
   float st=(end-begin)/float(steps42);
   // Anchor ray offsets in the volume so they follow the bank through turns.
-  float jitter=texture2D(volume42,fract(nearest.xz*1.4+nearest.y*vec2(.61,-.38))).b;
+  float jitter=texture2D(volume42,eddyUV42(nearest.xz*1.4+nearest.y*vec2(.61,-.38))).b;
   vec3 at=vEye+ray*(begin+st*(.395+.21*jitter));
   float pass=1.;
   vec3 scatter=vec3(0.);
@@ -135,18 +167,25 @@ void main(){
     if(i>=steps42||pass<.026)break;
     vec3 p=at;
     vec2 scaleUV=p.xz*vec2(.85,.71)+p.y*vec2(.59,-.15)+vec2(.006,-.004)*phase42;
-    float roll=texture2D(volume42,fract(scaleUV)).b-.5;
+    float roll=texture2D(volume42,eddyUV42(scaleUV)).b-.5;
     p.y+=.021*sin(phase42+8.*p.x-5.*p.z)+.118*roll;
     p.x+=.078*roll;
     vec2 volume=sample42(clamp(p,vec3(-.499),vec3(.499)));
     if(volume.r>.006){
       // Erode the surface in three dimensions with a second noise octave.
       vec2 q=p.xz*vec2(2.35,1.5)+p.y*vec2(.27,.68)+vec2(.012,-.005)*phase42;
-      float small=texture2D(volume42,fract(q)).b;
-      float vapor=max(0.,volume.r*(.73+small*.61)+min(.54,3.*volume.r)*(small-.53+roll*.8));
+      q+=vec2(-.13,.11)*roll;
+      float small=texture2D(volume42,eddyUV42(q)).b;
+      // The existing detail lookup carves thin wisps, not the dense core.
+      // Direct light follows the baked transmittance; forward scatter is
+      // strongest on the exposed rim and subdued on overcast banks.
+      float edge=1.-smoothstep(.068,.59,volume.r);
+      float eddy=small-.5+.72*roll;
+      float vapor=volume.r*max(0.,1.+.22*eddy+edge*(2.71*eddy-.077));
       float alpha=1.-exp(-vapor*tau*st);
-      vec3 ambient=sky42*(.85+.45*p.y+.32*roll);
-      vec3 direct=light42*glow*max(.02,volume.g+.32*(small-.5)+.32*roll);
+      float sunPass=clamp(volume.g*(1.+.39*eddy),.014,1.);
+      vec3 ambient=sky42*(.69+.47*p.y+.19*roll+.19*sunPass+.076*edge);
+      vec3 direct=light42*glow*sunPass*(.95+rim*edge);
       scatter+=pass*alpha*(ambient+direct);
       pass*=1.-alpha;
     }
@@ -191,6 +230,7 @@ export function cloudField42(c,scene,texture){
       g.putImageData(im,0,0)
     })
     volume.colorSpace=T.NoColorSpace
+    volume.wrapS=volume.wrapT=T.RepeatWrapping
     volume.flipY=volume.generateMipmaps=false
     volume.anisotropy=1
     volume.magFilter=volume.minFilter=T.LinearFilter

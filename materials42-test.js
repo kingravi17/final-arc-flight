@@ -1,3 +1,4 @@
+import {groundFinish42} from './public/relief.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -6,8 +7,8 @@ import {shadowIndices42,shadowBudget42,surveyedDepth42} from './public/shadows42
 import {pixelBudget,meter} from './public/performance15.js'
 import {textureTier42} from './public/material42.js'
 
-test('the eight Blender swatches ship in full and mobile texture atlases',()=>{
-  for(const name of ['paving','facade'])for(const n of [4096,1024]){
+test('Blender swatches and the hydraulic erosion field ship in UHD and mobile sizes',()=>{
+  for(const name of ['paving','facade','erosion'])for(const n of [4096,1024]){
     const bytes=readFileSync('public/'+name+'42'+(n===1024?'-lite':'')+'.webp')
     assert.equal(bytes.toString('ascii',8,16),'WEBPVP8 ')
     assert.equal(bytes.readUInt16LE(26)&16383,n)
@@ -72,4 +73,32 @@ test('mapped shadow caster shares the city position buffer and sleeps off course
   assert.equal(proxy.visible,false)
   cull(false,new T.Vector3())
   assert.equal(proxy.visible,false)
+})
+
+test('soil and runway erosion are opt-out, share one linear atlas and preserve paint and optics hooks',()=>{
+  const atlas=new T.CanvasTexture({width:1024,height:1024})
+  for(const runway of [false,true])for(const wet of [false,true]) {
+    const mat=runway?new T.MeshStandardMaterial():new T.MeshLambertMaterial()
+    const base=mat.onBeforeCompile=function(shader){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <opaque_fragment>','paint22;\n#include <opaque_fragment>')
+    }
+    const old=mat.customProgramCacheKey()
+    assert.equal(groundFinish42({erosion42:false},mat,runway,()=>assert.fail('disabled atlas requested')),mat)
+    assert.equal(mat.onBeforeCompile,base)
+    groundFinish42({wet},mat,runway,()=>null)
+    assert.equal(mat.customProgramCacheKey(),old)
+    groundFinish42({wet},mat,runway,name=>{assert.equal(name,'erosion');return atlas})
+    assert.notEqual(mat.customProgramCacheKey(),old)
+    const shader={uniforms:{},vertexShader:'#include <project_vertex>',fragmentShader:
+      ['color','roughnessmap','normal_fragment_maps','opaque'].map(i=>'#include <'+i+(i==='normal_fragment_maps'?'':'_fragment')+'>').join('\n')}
+    mat.onBeforeCompile(shader)
+    assert.equal(shader.uniforms.earth42.value,atlas)
+    assert.equal(shader.uniforms.rainE42.value,+wet)
+    assert.match(shader.vertexShader,/modelMatrix\*vec4\(transformed/)
+    assert.equal(shader.fragmentShader.match(/texture2D\(earth42/g).length,1)
+    assert.match(shader.fragmentShader,/paint22;\n#include <opaque_fragment>/)
+    assert.match(shader.fragmentShader,/#include <roughnessmap_fragment>/)
+    assert.match(shader.fragmentShader,/#include <normal_fragment_maps>/)
+    assert.equal(shader.fragmentShader.includes('roughnessFactor='),runway)
+  }
 })

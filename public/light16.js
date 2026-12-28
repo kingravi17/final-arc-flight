@@ -242,6 +242,13 @@ export function lightRig(scene, c, engine, terrain, jet, preset) {
             ? 0x689499
             : 0x997e64,
   )
+  if(c.hudson && low){
+    // Low sun, cool sky fill and water bounce. The light direction also
+    // drives the wet surface, cloud occlusion and directional shadow map.
+    sun.color.setHex(0xffbf84)
+    hemi.color.setHex(0xcddffa)
+    hemi.groundColor.setHex(0x748798)
+  }
   scene.add(sun.target)
   let lamp = null
   if (!cruise && (night || low || fog || rain)) {
@@ -250,8 +257,8 @@ export function lightRig(scene, c, engine, terrain, jet, preset) {
     lamp = new T.SpotLight(0xfff2d5, 0, 210, 0.26, 0.79, 2)
     scene.add(lamp, lamp.target)
   }
-  const daylight = night ? 0.72 : low ? 2.45 : 2.58
-  const skyPower = night ? 1.08 : rain ? 1.92 : low ? 1.82 : 1.59
+  const daylight = night ? 0.72 : low ? (c.hudson ? 2.26 : 2.45) : 2.58
+  const skyPower = night ? 1.08 : rain ? 1.92 : low ? (c.hudson ? 1.74 : 1.82) : 1.59
   const cover = storm
     ? 0.68
     : rain

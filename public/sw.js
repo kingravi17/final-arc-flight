@@ -1,4 +1,4 @@
-const version = 'final-arc-v33.8.0'
+const version = 'final-arc-v33.8.1'
 const shell = [
   '/',
   '/index.html',
@@ -97,7 +97,7 @@ const shell = [
   '/rock14.webp',
   '/render.js',
   '/hudson42.js','/hudsonUI42.js','/hudson42.css','/hudson42.webp','/hudsonCity42.js','/hudsonJet42.js','/hudsonBoats42.js','/hudsonScene42.js','/river42.js',
-  '/material42.js','/clouds42.js','/water42.js','/shadows42.js',
+  '/erosion42.js','/exhaust42.js','/fighterFinish42.js','/material42.js','/clouds42.js','/water42.js','/shadows42.js',
   '/corridor41.js', '/wind41.js', '/facades41.js', '/collision41.js', '/impact41.js', '/flight.js',
   '/flare17.js',
   '/ports.js',
@@ -165,7 +165,7 @@ self.addEventListener('fetch', (e) => {
     return
   }
   const site =
-    /^\/(facade|paving|splash|riverNormals)42(-lite)?\.webp$/.test(u.pathname) ||
+    /^\/(canopy|erosion|facade|paving|splash|riverNormals)42(-lite)?\.webp$/.test(u.pathname) ||
     /^\/(?:aerial|detail)38-(?:HYD|SFO|ZRH)\.(?:js|webp)$/.test(u.pathname) ||
     /^\/still38-(?:HYD|SFO|ZRH)\.webp$/.test(u.pathname) ||
     ['/aerial38.json','/detail38.json','/CDLA-Permissive-2.0.txt'].includes(u.pathname) ||

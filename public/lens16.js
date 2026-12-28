@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import { solarVector } from './sky14.js'
+import {plumeProjector42,refraction42} from './exhaust42.js'
 
 // A low-resolution scattering and glare buffer followed by a single
 // depth-aware camera pass. No history images are kept between flights.
@@ -74,7 +75,7 @@ void main(){
 }
 `
 const finish =
-  common +
+  common + refraction42 +
   `
 uniform sampler2D air;
 uniform vec3 horizon, aircraft;
@@ -88,7 +89,8 @@ void main(){
  vec3 world=pointAt(coord,z);
  float range=length(world-eye);
  vec3 ray=normalize(world-eye);
- vec3 center=exterior(coord);
+ vec2 ripple42=hotAir42(coreL42,tipsL42,range)+hotAir42(coreR42,tipsR42,range);
+ vec3 center=exterior(coord+ripple42);
  vec3 col=center;
  // Hardware derivatives identify colour boundaries without another read.
  // Retain all contour samples on the aircraft and on high quality modes.
@@ -217,6 +219,8 @@ export function makeLens(renderer) {
     zbuffer: v(null),
     detail: v(1),
     aperture: v(1),
+    coreL42:v(new T.Vector4()),tipsL42:v(new T.Vector4()),
+    coreR42:v(new T.Vector4()),tipsR42:v(new T.Vector4()),
     eye: v(new T.Vector3()),
     aircraft: v(new T.Vector3()),
     solar: v(new T.Vector3()),
@@ -253,6 +257,7 @@ export function makeLens(renderer) {
   quad.frustumCulled = false
   scene.add(quad)
   const clip = new T.Matrix4()
+  const project42=plumeProjector42()
   let beauty,
     air,
     lastT,
@@ -379,6 +384,12 @@ export function makeLens(renderer) {
         renderer.render(level.scene, cam)
       } finally {
         if (fog) fog.density = previous
+      }
+      u.coreL42.value.w=u.coreR42.value.w=0
+      if(view!==1 && !media?.matches && c.erosion42!==false && quality>.6 &&
+         !c.carrier && !hero && level.jet.visible && level.jet.matrixWorld){
+        project42(level.jet,cam,clip,c,f,-1,u.coreL42.value,u.tipsL42.value)
+        project42(level.jet,cam,clip,c,f, 1,u.coreR42.value,u.tipsR42.value)
       }
       quad.material = haze
       renderer.setRenderTarget(air)

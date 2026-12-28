@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {fighterWidth42,fighterPower42,turbine42} from './public/fighterFinish42.js'
 import assert from 'node:assert/strict'
 import { engineEnvelope, carrierSight } from './public/carrierView.js'
 import { carrierStart, deckHeight, deckRoll } from './public/carrier.js'
@@ -75,4 +76,42 @@ test('Visual deck and moving tyre contact heights agree to two centimetres', () 
         }
     }
   }
+})
+
+test('F7 atlas respects phone, memory, quality, network and texture budgets',()=>{
+  assert.equal(fighterWidth42(1920,false,8,8192,'uhd',false),4096)
+  assert.equal(fighterWidth42(1440,true,8,8192,'high',false),2048)
+  assert.equal(fighterWidth42(1366,false,4,4096,'auto',false),2048)
+  assert.equal(fighterWidth42(1440,false,8,2048,'high',false),2048)
+  assert.equal(fighterWidth42(1024,true,2,8192,'auto',false),1024)
+  assert.equal(fighterWidth42(1920,false,8,4096,'eco',false),1024)
+  assert.equal(fighterWidth42(1920,false,8,4096,'uhd',true),1024)
+})
+
+test('Jet nozzles and plumes follow spool, failed engine side, fuel and impact',()=>{
+  const frame={power:71,throttle:100}
+  const output=(patch,c=storm)=>[-1,1].map(side=>fighterPower42({...frame,...patch},c,side))
+  assert.deepEqual(output({}),[.71,.71])
+  assert.deepEqual(output({power:0}),[0,0])
+  assert.deepEqual(output({power:119}),[1,1])
+  for(const patch of [{fuelOut:true},{crash:'Water impact'},{impact:.39},{engineOut:true}])
+    assert.deepEqual(output(patch),[-1,-1])
+  assert.deepEqual(output({},{sortie:{powerOut:true}}),[-1,-1])
+  assert.deepEqual(output({engineAt32:8,rightOut32:false}),[-1,.71])
+  assert.deepEqual(output({engineAt32:8,rightOut32:true}),[.71,-1])
+  assert.deepEqual(output({failed:'Wave-off - safe climb'}),[.71,.71])
+})
+
+test('Fighter nozzle has eighteen tapered overlapping petals and recessed flameholder',()=>{
+  let quads=0,strokes=0
+  turbine42({
+    quad(a,b,c,d){
+      quads++
+      for(const point of [a,b,c,d])assert.ok(point.every(Number.isFinite))
+      assert.ok(Math.min(a[2],b[2],c[2],d[2])>=4.5)
+    },
+    rod(){strokes++},
+  },.904)
+  assert.equal(quads,54)
+  assert.equal(strokes,56)
 })

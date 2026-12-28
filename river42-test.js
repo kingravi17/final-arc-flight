@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import * as T from './public/three.js'
-import {banks42,river42,wake42} from './public/river42.js'
+import {banks42,river42,wake42,shoreline42} from './public/river42.js'
 import {airportLight37} from './public/daylight37.js'
 import {hudsonFlight} from './public/hudson42.js'
 
@@ -87,9 +87,57 @@ test('Eco, reduced motion and altitude reuse a coarse grid and release spare GPU
   camera.position.y=40
   update(dry,camera,1.2,false,jet)
   assert.equal(water.geometry,dense)
-  let spare=false,atlas=false
+  let spare=false,atlas=false,shore=false
+  update.uniforms.shore42.value.addEventListener('dispose',()=>{shore=true})
   coarse.addEventListener('dispose',()=>{spare=true})
   update.uniforms.banks42.value.addEventListener('dispose',()=>{atlas=true})
   water.material.dispose()
-  assert.ok(spare&&atlas)
+  assert.ok(spare&&atlas&&shore)
+})
+
+function readShore42(texture,x,z){
+  const {width,height,data}=texture.image
+  const i=Math.floor((z+11000)*width/20000)
+  const j=Math.floor((x+672)*height/1344)
+  return Array.from(data.subarray((j*width+i)*4,(j*width+i+1)*4))
+}
+
+test('The sunset shadow crosses the channel from the sunward bank only',()=>{
+  const scene=new T.Scene()
+  scene.userData.hudsonSkyline42=[{x:800,z:-120,w:80,d:42,h:275}]
+  const west=shoreline42(scene,[1,1,0])
+  const east=shoreline42(scene,[-1,1,0])
+  assert.ok(readShore42(west,531,-120)[0]>200)
+  assert.equal(readShore42(west,421,-120)[0],0)
+  assert.equal(readShore42(west,531,40)[0],0)
+  assert.equal(readShore42(east,531,-120)[0],0)
+  west.dispose()
+  east.dispose()
+})
+
+test('Works and tidal meshes contribute deck shade, pile foam and wet dock lights',()=>{
+  const scene=new T.Scene()
+  for(const [name,x,y,w,h] of [['Hudson works',-593,3,44,1],['Hudson tidal',575,1.6,3.4,6]]){
+    const dock=new T.InstancedMesh(new T.BoxGeometry(),new T.MeshBasicMaterial(),1)
+    dock.name=name
+    dock.setMatrixAt(0,new T.Matrix4().makeScale(w,h,17).setPosition(x,y,250))
+    scene.add(dock)
+  }
+  const lamps=new T.Points(new T.BufferGeometry(),new T.PointsMaterial())
+  lamps.name='Hudson beacons'
+  lamps.geometry.setAttribute('position',new T.Float32BufferAttribute([575,5.5,250],3))
+  scene.add(lamps)
+  scene.userData.hudsonBoats42=[{x:398,z:660,h:16,w:12,d:39}]
+  for(const compact of [true,false]){
+    const shore=shoreline42(scene,[0,1,0],compact)
+    assert.equal(shore.image.data.byteLength,compact?1048576:4194304)
+    const [light,occlusion,foam,lamp]=readShore42(shore,575,250)
+    assert.ok(light>0&&occlusion>0&&foam>0&&lamp>0)
+    const deck=readShore42(shore,-593,250)
+    assert.ok(deck[0]&&deck[1])
+    assert.equal(deck[2],0)
+    assert.ok(readShore42(shore,398,660)[0]>0)
+    assert.deepEqual(readShore42(shore,0,250),[0,0,0,0])
+    shore.dispose()
+  }
 })

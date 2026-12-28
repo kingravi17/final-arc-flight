@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import {
-  hudsonInk42, hudsonSize42, pearl42, riverSkin42, riverWing42, riverCowl42,
+  fleetPaint42, tailSkin42, finMesh42, finPoint42, pearl42, riverSkin42, riverWing42, riverCowl42,
   riverMount42, riverTail42, riverApu42, riverGlass42, riverFan42,
 } from './hudsonJet42.js'
 import { mergeGeometries } from './three.js'
@@ -11,19 +11,18 @@ import { mergeGeometries } from './three.js'
 // are retained. Each flight owns and disposes its own GPU upload.
 let cachedSheet
 const enamel = (value) => '#' + value.toString(16).padStart(6, '0')
-function livery(profile, full, river) {
+function livery(profile, kit) {
   if (typeof document === 'undefined') return null
-  const desktop =
-    typeof window === 'undefined' || Math.min(innerWidth, innerHeight) > 560
-  const width = river ? river[0] : full ? (desktop ? 3072 : 1536) : 768
-  const key = [profile.name, profile.color, profile.tail, width, !!river].join('/')
-  if (full && cachedSheet?.key === key) return uploadLivery(cachedSheet.sheet)
+  const width = kit ? kit.width : 768
+  const key = [profile.name, profile.color, profile.tail, width, kit?.kind].join('/')
+  if (kit && cachedSheet?.key === key) return uploadLivery(cachedSheet.sheet)
   const sheet = document.createElement('canvas')
   sheet.width = width
-  sheet.height = river ? river[1] : sheet.width / 3
+  sheet.height = kit ? kit.height : sheet.width / 3
   const ink = sheet.getContext('2d')
-  if (river) {
-    riverSkin42(ink, width, sheet.height)
+  if (kit) {
+    riverSkin42(ink, width, kit.bodyHeight, kit)
+    tailSkin42(ink, kit)
     cachedSheet = { sheet, key }
     return uploadLivery(sheet)
   }
@@ -62,33 +61,6 @@ function livery(profile, full, river) {
       ink.fillStyle = color
       ink.fill()
       ink.restore()
-    }
-    if (full) {
-      // Skin joints, maintenance hatches, static ports and fuselage frames.
-      ink.fillStyle = 'rgba(34,55,75,.24)'
-      for (let z = -18.6; z < 17.9; z += 0.655) {
-        ink.fillRect(z, -3.15, 0.008, 6.3)
-        if (Math.round((z + 18.6) / 0.655) % 5 === 0)
-          ink.fillRect(z, -3.15, 0.024, 6.3)
-      }
-      for (const y of [-2.52, -1.52, 0.41, 1.47, 2.56])
-        ink.fillRect(-19.4, y, 37.4, 0.009)
-      ink.fillStyle = '#798896'
-      ink.fillRect(-18.97, -Math.PI, 0.026, Math.PI * 2)
-      ink.fillRect(16.8, -Math.PI, 0.022, Math.PI * 2)
-      ink.fillStyle = '#435962'
-      for (const y of [0.13, 0.27]) ink.fillRect(-17.45, y, 0.17, 0.035)
-      if (side > 0 || cargo) {
-        ink.strokeStyle = '#a5b4c3'
-        ink.lineWidth = 0.027
-        for (const z of [-12, 4]) {
-          ink.beginPath()
-          ink.roundRect(z, 0.79, 2.16, 1.42, 0.19)
-          ink.stroke()
-          ink.fillStyle = '#9aa4b2'
-          ink.fillRect(z + 0.92, 1.88, 0.23, 0.09)
-        }
-      }
     }
     const text = (title, font, color, z, y) => {
       ink.save()
@@ -150,7 +122,6 @@ function livery(profile, full, river) {
     }
     ink.restore()
   }
-  if (full) cachedSheet = { sheet, key }
   return uploadLivery(sheet)
 }
 function uploadLivery(sheet) {
@@ -191,12 +162,12 @@ function hullPoint(side, z, a, lift = 0) {
   const r = ar + t * (br - ar) + lift
   return [side * r * Math.cos(a), 4 + ah + t * (bh - ah) + r * Math.sin(a), z]
 }
-function hull(profile, full, river) {
+function hull(profile, full, kit) {
   const pos = [],
     norm = [],
     uv = [],
     index = []
-  const N = river && river[0] >= 4096 ? 60 : full ? 36 : 18
+  const N = kit && kit.width >= 4096 ? 60 : full ? 36 : 18
   for (const side of [-1, 1]) {
     const start = pos.length / 3
     for (let j = 0; j < stations.length; j++) {
@@ -223,6 +194,11 @@ function hull(profile, full, river) {
       }
     }
   }
+  if (kit) {
+    // The pressure shell occupies the upper 43/64 of the shared sheet.
+    for (let i = 1; i < uv.length; i += 2) uv[i] = 1 - (1 - uv[i]) * 43 / 64
+    finMesh42(pos, norm, uv, index)
+  }
   const g = new T.BufferGeometry()
   for (const [name, values, size] of [
     ['position', pos, 3],
@@ -231,20 +207,22 @@ function hull(profile, full, river) {
   ])
     g.setAttribute(name, new T.Float32BufferAttribute(values, size))
   g.setIndex(index)
-  const coat = new T.MeshStandardMaterial({
-    map: livery(profile, full, river),
-    color: river ? 0xf6faff : full ? 0xe6eaec : 0xf4f8fa,
+  const Paint = kit && kit.width >= 2048 ? T.MeshPhysicalMaterial : T.MeshStandardMaterial
+  const coat = new Paint({
+    map: livery(profile, kit),
+    color: kit ? 0xf6faff : full ? 0xe6eaec : 0xf4f8fa,
     roughness: 0.265,
     metalness: 0.09,
-    envMapIntensity: river ? 0.94 : 0.58,
+    envMapIntensity: kit ? 0.94 : 0.58,
   })
-  return new T.Mesh(g, river ? pearl42(coat, true) : coat)
+  return new T.Mesh(g, kit ? pearl42(coat, true, kit.width, kit.kind) : coat)
 }
 
 // Keep glass, alloy, lacquer, rubber and interior glow in one draw. The surface
 // attributes modify Three's standard BRDF inputs before the lighting stage.
-function metalwork() {
-  const mat = new T.MeshStandardMaterial({
+function metalwork(kit) {
+  const Coating = kit && kit.width >= 2048 ? T.MeshPhysicalMaterial : T.MeshStandardMaterial
+  const mat = new Coating({
     vertexColors: true,
     side: T.DoubleSide,
     envMapIntensity: 0.58,
@@ -276,16 +254,16 @@ function metalwork() {
 }
 
 // Coordinates in metres from the main gear. Nose points down the negative Z axis.
-export function airliner(profile, c) {
+export function airliner(profile, c, preset) {
   const full = !!c,
     night = c?.time === 'Night',
     twilight = ['Dawn', 'Dusk'].includes(c?.time)
   const cabin = night ? 1 : twilight ? 0.35 : 0
-  const river = c?.hudson ? hudsonSize42() : null
-  const paintBody = metalwork()
-  if (river) {
+  const kit = full ? fleetPaint42(profile, c, preset) : null
+  const paintBody = metalwork(kit)
+  if (kit) {
     paintBody.envMapIntensity = 0.94
-    pearl42(paintBody, false)
+    pearl42(paintBody, false, kit.width, kit.kind)
   }
   const grey = 0xb2c0cf,
     alloy = 0xc7d0db,
@@ -293,19 +271,19 @@ export function airliner(profile, c) {
     lightGlass = 0xffd590
   const panelCoat = new T.MeshStandardMaterial({
     color: 0xc3cdd8,
-    roughness: 0.36,
-    metalness: 0.17,
-    envMapIntensity: 0.58,
+    roughness: kit ? 0.315 : 0.36,
+    metalness: kit ? 0.062 : 0.17,
+    envMapIntensity: kit ? 0.82 : 0.58,
     side: T.DoubleSide,
   })
   const fanCoat = new T.MeshStandardMaterial({
     color: 0x7b8b9b,
-    roughness: 0.28,
-    metalness: 0.53,
-    envMapIntensity: 0.58,
+    roughness: kit ? 0.37 : 0.28,
+    metalness: kit ? 0.76 : 0.53,
+    envMapIntensity: kit ? 0.68 : 0.58,
     side: T.DoubleSide,
   })
-  if (river) riverFan42(fanCoat)
+  if (kit) riverFan42(fanCoat,kit)
   // Two red anti-collision beacons on the crown and keel. They share a
   // single draw and pulse independently of the steady navigation lights.
   let beacon
@@ -330,11 +308,12 @@ export function airliner(profile, c) {
     lamps = [],
     wheels = [],
     tabs = []
+  if (kit) jet.userData.livery42 = kit.kind
   if (beacon) jet.add(beacon)
   let output = parts
-  const white = river ? hudsonInk42.pearl : 0xe6edf2,
-    navy = river ? hudsonInk42.navy : profile.tail,
-    red = river ? hudsonInk42.aqua : profile.color,
+  const white = kit ? kit.pearl : 0xe6edf2,
+    navy = kit ? kit.navy : profile.tail,
+    red = kit ? kit.aqua : profile.color,
     steel = 0x8598aa,
     black = 0x172131
   const rudder = []
@@ -366,7 +345,7 @@ export function airliner(profile, c) {
                   ? [0.47, 0.32, 0]
                   : col === grey
                     ? [0.47, 0.27, 0]
-                    : river && (col === navy || col === red)
+                    : kit && (col === navy || col === red)
                       ? [0.207, 0.19, 0]
                       : [0.3, 0.09, 0]
     const attributes = new Float32Array(arr.length)
@@ -383,7 +362,7 @@ export function airliner(profile, c) {
       points.push(...pts[0], ...pts[j], ...pts[j + 1])
     const g = new T.BufferGeometry()
     g.setAttribute('position', new T.Float32BufferAttribute(points, 3))
-    if (river && c === windowGlass && points[2] < -16.32) riverGlass42(g)
+    if (kit && c === windowGlass && points[2] < -16.32) riverGlass42(g)
     paint(g, c)
   }
   function shell(x, y, rings, c) {
@@ -414,7 +393,7 @@ export function airliner(profile, c) {
       paint(g, Array.isArray(c) ? c[j - 1] : c, x, y, (z1 + z2) / 2)
     }
   }
-  jet.add(hull(profile, full, river))
+  jet.add(hull(profile, full, kit))
   // Antennae, dorsal fairing and auxiliary exhaust.
   paint(
     new T.SphereGeometry(1, 16, 8).scale(0.44, 0.21, 1.31),
@@ -430,7 +409,7 @@ export function airliner(profile, c) {
     5.25,
     18.31,
   )
-  if (river) riverApu42(shell, skin)
+  if (kit) riverApu42(shell, skin)
   for (const s of [-1, 1]) {
     skin(
       steel,
@@ -689,7 +668,7 @@ export function airliner(profile, c) {
       const pt = at(x, 0.316, 0.033)
       paint(new T.CylinderGeometry(0.102, 0.102, 0.012, 10), grey, ...pt)
     }
-    if (river) riverWing42(s, at, skin, steel)
+    if (kit) riverWing42(s, at, skin, steel, kit)
     else {
       skin(
         navy,
@@ -793,12 +772,8 @@ export function airliner(profile, c) {
     }
     // Solid vertical stabiliser and hinged rudder. Both sides taper from
     // the dorsal fairing and share a continuous colour stripe at the hinge.
-    const fin = (a, q, offset = 0) => [
-      s * ((0.27 - 0.195 * q) * (1 - 0.45 * a) + offset),
-      5.24 + q * 6.82,
-      (8.32 + q * 6.58) * (1 - a) + (14.13 + q * 2.25) * a,
-    ]
-    skin(navy, fin(0, 0), fin(0, 1), fin(1, 1), fin(1, 0))
+    const fin = (a,q,offset) => finPoint42(s,a,q,offset)
+    if (!kit) skin(navy, fin(0, 0), fin(0, 1), fin(1, 1), fin(1, 0))
     skin(navy, fin(0, 0), [0, 5.24, 8.25], [0, 12.06, 14.87], fin(0, 1))
     skin(navy, fin(1, 0), fin(1, 1), [0, 12.06, 16.38], [0, 5.24, 14.13])
     skin(navy, fin(0, 1), [0, 12.06, 14.87], [0, 12.06, 16.38], fin(1, 1))
@@ -816,9 +791,11 @@ export function airliner(profile, c) {
         )
       }
     }
-    stripe(red, 0.736, 0.548, 1, 1)
-    stripe(white, 0.636, 0.461, 0.71, 0.516)
-    if (river) riverTail42(s, skin, fin)
+    if (kit) riverTail42(s, skin, fin, kit)
+    else {
+      stripe(red, 0.736, 0.548, 1, 1)
+      stripe(white, 0.636, 0.461, 0.71, 0.516)
+    }
     skin(
       0x607483,
       fin(0, 0.3, 0.009),
@@ -833,22 +810,6 @@ export function airliner(profile, c) {
       fin(1, 1, 0.015),
       fin(1, 0, 0.015),
     )
-    if (full) {
-      // Arrow insignia on the vertical tail.
-      skin(
-        white,
-        fin(0.19, 0.372, 0.023),
-        fin(0.77, 0.457, 0.023),
-        fin(0.438, 0.19, 0.023),
-        fin(0.41, 0.317, 0.023),
-      )
-      skin(
-        red,
-        fin(0.25, 0.3, 0.024),
-        fin(0.38, 0.312, 0.024),
-        fin(0.418, 0.186, 0.024),
-      )
-    }
     output = rudder
     const move = (a, q, offset = 0) => [
       s * ((0.127 - 0.1 * q) * (1 - 0.88 * a) + offset),
@@ -893,7 +854,7 @@ export function airliner(profile, c) {
       )
     // Recessed swept fan, rolled intake lip and core exhaust.
     const ex = s * 5.78
-    if (river) riverMount42(ex, skin)
+    if (kit) riverMount42(ex, skin)
     else box(ex, 2.96, -2.41, 0.48, 1.34, 3.55, steel)
     const cowl = [
       [-5.26, 0.008],
@@ -923,11 +884,11 @@ export function airliner(profile, c) {
       alloy,
       steel,
       white,
-      river ? navy : red,
-      river ? black : 0x873414,
-      river ? navy : red,
+      kit ? navy : red,
+      kit ? black : 0x873414,
+      kit ? navy : red,
       steel,
-      river ? navy : red,
+      kit ? navy : red,
       black,
       steel,
       0x090e19,
@@ -946,7 +907,7 @@ export function airliner(profile, c) {
       ],
       [0x566875, alloy, steel, black, steel, 0x5b6671],
     )
-    if (river) riverCowl42(ex, skin, shell)
+    if (kit) riverCowl42(ex, skin, shell, kit)
     if (full) {
       for (const side of [-1, 1]) {
         const x = ex + side * 1.441
@@ -1003,7 +964,7 @@ export function airliner(profile, c) {
     rotor.setAttribute('position', new T.Float32BufferAttribute(blades, 3))
     rotor.computeVertexNormals()
     let fanGeometry = rotor
-    if (river) {
+    if (kit) {
       const spinner = new T.SphereGeometry(1, 24, 12)
         .scale(0.32, 0.32, 0.36)
         .translate(0, 0, -0.009)
@@ -1018,7 +979,7 @@ export function airliner(profile, c) {
     fan.position.set(ex, 1.96, -5.443)
     fans.push(fan)
     jet.add(fan)
-    if (!river) paint(
+    if (!kit) paint(
       new T.SphereGeometry(1, 18, 8).scale(0.32, 0.32, 0.36),
       0x293541,
       ex,
@@ -1131,7 +1092,7 @@ export function airliner(profile, c) {
   output = wheels
   box(0, 1.44, -14.4, 0.18, 2.25, 0.18, steel)
   const gear = new T.Mesh(mergeGeometries(wheels), paintBody)
-  if (river) gear.visible = false
+  if (c?.hudson) gear.visible = false
   jet.add(gear)
   wheels.forEach((p) => p.dispose())
   const geom = mergeGeometries(parts)
@@ -1189,8 +1150,29 @@ export function airliner(profile, c) {
     gear.scale.y = f.gear
     gear.position.y = 2.68 * (1 - f.gear)
     gear.visible = f.gear > 0.04
-    for (const fan of fans)
-      fan.rotation.z = f.sector === 1 ? f.t * 16 : f.fan || 0
+    for (const fan of fans) {
+      const failed = !!f.engineAt32 && !!f.rightOut32 === (fan.position.x > 0)
+      if (failed || f.fuelOut || (c?.sortie?.powerOut && !c?.hudson)) {
+        // The dead engine coasts down toward a speed set by the airflow.
+        // Do not alter the flight model or slow the opposite live fan.
+        const data = fan.userData
+        if (data.time42 == null || f.t < data.time42) {
+          data.time42 = f.t
+          data.omega42 = failed ? 2 + (f.power || 0) * .52 : 0
+          fan.rotation.z = f.fan || 0
+        }
+        const dt = f.t - data.time42
+        const windmill = Math.min(4, Math.max(0, f.v || 0) * .013)
+        const residual = data.omega42 - windmill
+        const decay = Math.exp(-dt * 1.3)
+        fan.rotation.z = (fan.rotation.z + dt * windmill + residual * (1 - decay) / 1.3) % (Math.PI * 2)
+        data.omega42 = windmill + residual * decay
+        data.time42 = f.t
+      } else {
+        fan.userData.time42 = null
+        fan.rotation.z = f.sector === 1 ? f.t * 16 : f.fan || 0
+      }
+    }
     for (const [mesh, points, side] of tabs) {
       const deflection = side ? 0.16 - side * (f.stickX || 0) * 0.64 : f.flaps
       if (mesh.userData.deflection === deflection) continue

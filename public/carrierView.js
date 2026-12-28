@@ -1,6 +1,8 @@
 // Deck coordinates are metres relative to the stern. Positive Z in the
 // flight model is bow-wards (negative WebGL Z); Y=0 is the mean deck.
 import * as T from './three.js'
+import {fighterMap42,fighterPower42,turbine42,navalPBR42,fighterPBR42,shipPBR42} from './fighterFinish42.js'
+import {materialMap42} from './material42.js'
 import { trackTower } from './diversion34.js'
 import {
   deckRoll,
@@ -254,7 +256,7 @@ const shadowCode = `
 const commonMetal = `
  uniform float dark,amber,wet,flash,clock,thrust,mist;
  uniform sampler2D environment,finish,deckMap,weather; uniform vec3 recovery;
- uniform vec3 sunDir,horizon,sunlit42;
+ uniform vec3 sunDir,horizon,sunlit42; uniform vec2 axis42;
  varying vec3 P,N,A;
  vec3 skyLookup(vec3 r,float blur){
   float angle=atan(r.z,-r.x)/6.2831853;
@@ -276,10 +278,16 @@ const commonMetal = `
    return mix(col,horizon,1.-exp(-h*h));
  }
 `
-function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
+function navalFinish(body, canopy, deck, ocean, occlusion, c, structure, cap, preset) {
+  const advanced=c.erosion42!==false
+  const paint=advanced?fighterMap42(cap,preset):null
   const plate = maintenanceSkin()
   const uniforms = {
     ...occlusion.uniforms,
+    engines42:{value:new T.Vector2()},
+    axis42:{value:new T.Vector2()},
+    jetPaint42:{value:paint},
+    salt42:{value:advanced?materialMap42('erosion'):null},
     dark: { value: c.time === 'Night' ? 1 : 0 },
     amber: { value: /Dusk|Dawn/.test(c.time) ? 1 : 0 },
     wet: { value: c.wet || c.vis === 'Storm' ? 1 : 0 },
@@ -300,20 +308,30 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
   const meshVS = `
    varying vec3 A,P,N,C;
    varying vec2 panel;
-   uniform vec4 control;
+   uniform vec4 control; uniform vec2 engines42;
    void main(){
      A=position;
      vec3 q=position;
      #ifdef MOVING
        C=color;
+       // Exhaust petals open at idle and under reheat. Keep parked jets static.
+       if(length(modelMatrix[0].xyz)>.97&&q.z>4.64&&q.y<2.51){
+         vec2 centre42=vec2(sign(q.x)*.904,1.83);
+         vec2 rim42=q.xy-centre42;
+         if(dot(rim42,rim42)<.46){
+           float p42=max(0.,q.x<0.?engines42.x:engines42.y);
+           float aperture42=.051*(1.-smoothstep(.04,.64,p42))-.058+.102*smoothstep(.88,1.,p42);
+           q.xy+=rim42*aperture42*smoothstep(4.69,5.19,q.z);
+         }
+       }
        // Flaperon differential and pitch stabilator. Parked jets keep their surfaces neutral.
        if(length(modelMatrix[0].xyz)>.97){
          float width=abs(q.x);
-         if(width>1.19&&width<4.36&&q.z>3.80&&q.y>1.70&&q.y<1.96)
+         if(width>1.57&&width<4.36&&q.z>3.80&&q.y>1.70&&q.y<1.96)
             q.y+=control.y*(q.z-3.8)*.29;
          if(width>4.61&&q.z>2.7&&q.y<2.26&&q.y>1.98)
             q.y+=sign(q.x)*control.x*(q.z-2.7)*.48;
-         if(q.y>2.38&&width>1.11&&width<2.12&&q.z>3.39)
+         if(q.y>2.49&&width>1.11&&width<2.12&&q.z>3.39)
             q.x+=control.z*max(0.,q.z-3.39)*.46;
          if(width<=.47&&q.z>1.70&&q.z<1.85&&q.y>2.8)
             q.y+=control.w*1.01;
@@ -333,10 +351,11 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
       uniforms,
       side: T.DoubleSide,
       vertexColors: moving,
-      defines: moving ? { MOVING: 1 } : {},
+      defines: {...(moving?{MOVING:1}:{}),...(advanced?{SURFACE42:1}:{})},
       vertexShader: meshVS,
       fragmentShader:
         commonMetal +
+        navalPBR42 +
         shadowCode +
         `
      varying vec3 C;
@@ -364,34 +383,7 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
   body.material = material(
     'Naval composite and alloy',
     `
-   float metal=texture2D(finish,panel).r;
-   float variation=clamp((metal-.58)*.77,-.42,.2);
-   vec3 base=C*(1.+variation);
-   float skin=smoothstep(.09,.24,C.r);
-   float ao=1.-.39*exp(-abs(abs(A.x)-1.45)*1.8)*smoothstep(-3.,1.,A.z)*(1.-smoothstep(2.4,5.2,A.y));
-   ao*=1.-.22*smoothstep(3.8,5.1,A.z);
-   float shadow=fighterShade(P,.0029+.003*(1.-nl),.71);
-   vec3 fill=mix(vec3(.16,.215,.26),vec3(.66,.73,.81),.5+.5*n.y);
-   fill*=mix(vec3(1.),vec3(.79,.56,.48),amber);
-   fill*=mix(vec3(1.),vec3(.18,.29,.42)+.65*flash,dark);
-   vec3 bounce=skyLookup(R,3.3);
-   float glossy=clamp(.1+metal*.45-wet*.12,.22,.48);
-   float highlight=litGGX(n,sunDir,V,glossy);
-   vec3 direct=key*nl*(1.-shadow*.94);
-   vec3 rim=vec3(.44,.53,.66)*pow(1.-facing,3.)*(1.-dark*.6);
-   vec3 deckGlow=vec3(.32,.21,.103)*dark*(1.-smoothstep(2.,20.,P.y))*(1.-smoothstep(0.,24.,P.z));
-   rgb=ao*base*(fill+deckGlow)+direct*(base*.78+highlight*.63);
-   rgb+=bounce*(.025+.15*fresnel+.04*wet)*skin + rim*.19;
-   if(A.z>4.4 && abs(abs(A.x)-.90)<.70 && A.y<2.5) {
-      vec2 nozzle=vec2(abs(A.x)-.904,A.y-1.83);
-      float d=length(nozzle);
-      float petal=.5+.5*cos(atan(nozzle.y,nozzle.x)*18.);
-      float ring=exp(-abs(d-.39)*37.)*.67+.27*exp(-abs(d-.22)*45.);
-      rgb+=vec3(1.,.32,.08)*ring*(.34+.66*petal)*(.16+thrust*thrust*1.65)*step(5.175,A.z);
-   }
-   float hot=smoothstep(.83,1.,thrust)*smoothstep(3.,5.3,A.z)*(1.-smoothstep(1.5,3.2,abs(A.x)));
-   rgb+=vec3(.26,.069,.017)*hot*(.4+dark);
-   rgb+=vec3(.04,.079,.055)*dark*step(5.58,abs(A.x))*skin;
+   ${fighterPBR42}
   `,
     true,
   )
@@ -424,6 +416,7 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
    float rim=pow(1.-facing,3.);
    rgb=C*(fill+key*nl*.87)*shade*(1.+wear*.60+salt*.27);
    rgb+=.014*rim*(1.-dark*.71);
+   ${shipPBR42}
    if(distance(C,vec3(.01521,.04092,.06480))<.008){
      vec3 pane=skyLookup(R,1.78);
      rgb+=pane*(.15+.33*rim)*(.77+.23*cos(floor(A.z*.49)));
@@ -456,6 +449,14 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
      vec3 reflection=reflect(-V,normalize(n+vec3(ripple.x,.0,ripple.y)*.22));
      rgb=mix(rgb,skyLookup(reflection,1.2),(.08+fresnel*.54)*slick);
     }
+    if(height<9.&&thrust>.62&&dot(delta,delta)<360.){
+     float station42=dot(delta,axis42);
+     float lane42=dot(delta,vec2(axis42.y,-axis42.x));
+     float heat42=smoothstep(.62,1.,lane42<0.?engines42.x:engines42.y);
+     float core42=abs(abs(lane42)-.904);
+     float spread42=exp(-core42*core42*.54-.081*(station42-7.)*(station42-7.)-.41*height);
+     rgb+=vec3(.42,.137,.049)*spread42*heat42*(.26+.6*wet+.35*dark);
+    }
     if(dark>.0||amber>.0){
      float light=dark+.35*amber;
      vec2 q=vec2(abs(metres.x)-12.94,mod(metres.y-1.,8.));
@@ -475,7 +476,11 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
   return {
     update(f) {
       uniforms.clock.value = f.t
-      uniforms.thrust.value = f.power * 0.01
+      const a=fighterPower42(f,c,-1),b=fighterPower42(f,c,1)
+      uniforms.engines42.value.set(a,b)
+      const yaw42=-(f.heading||0)*rad
+      uniforms.axis42.value.set(Math.sin(yaw42),Math.cos(yaw42))
+      uniforms.thrust.value=Math.max(0,a,b)
       uniforms.weather.value = ocean.wave
       uniforms.recovery.value.set(f.x, f.h, -f.z)
       uniforms.control.value.set(
@@ -486,6 +491,7 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
       )
     },
     dispose() {
+      paint?.dispose()
       plate.dispose()
       uniforms.deckMap.value.dispose()
     },
@@ -504,9 +510,10 @@ export function engineEnvelope(throttle, t = 0) {
     (0.47 + power * 1.67 + reheat * 4.48) * (1 + 0.019 * Math.sin(83 * t))
   return { power, reheat, length }
 }
-function enginePlumes(jet, night) {
+function enginePlumes(jet, night, c) {
   const uniforms = {
     t: { value: 0 },
+    live42:{value:new T.Vector2()},
     reheat: { value: 0 },
     power: { value: 0 },
     night: { value: night ? 1 : 0 },
@@ -536,8 +543,12 @@ function enginePlumes(jet, night) {
     blending: T.AdditiveBlending,
     vertexShader: `
      varying vec2 q; varying float phase;
-     uniform float scale;
+     uniform float scale; uniform vec2 live42;
      void main() {
+       if((position.x<.0?live42.x:live42.y)<.0){
+         gl_Position=vec4(2.,2.,2.,1.);
+         q=vec2(.0);phase=.0;return;
+       }
        vec4 origin=modelViewMatrix*vec4(position,1.);
        vec3 axis=normalize(modelViewMatrix[2].xyz);
        vec3 across=cross(normalize(origin.xyz),axis);
@@ -553,15 +564,19 @@ function enginePlumes(jet, night) {
      void main(){
        float h=q.y;
        float flow=sin(20.*h-67.*t+phase)+sin(47.*h-109.*t-2.*phase)*.38;
-       float tail=(.81-.48*h+.08*flow);
+       float tail=(.86-.54*h+.043*flow);
        float r=abs(q.x+flow*.063*h)/max(.01,tail);
        float edge=exp(-3.6*r*r)*(1.-smoothstep(.0,1.,h));
-       float rings=pow(max(.0,cos(21.*h+flow*.4-h*h*6.)),4.);
+       // Slightly widening shock cells with a broken blue shear layer.
+       float pulse=cos(29.*h-6.*h*h+flow*.21);
+       float rings=exp(-4.5*abs(abs(pulse)*.42-r))*smoothstep(.02,.21,h);
+       float stripe=exp(-21.*abs(r-.52+.07*flow));
+       float core=exp(-12.*r*r)*(1.-smoothstep(.01,.56,h));
        float heat=clamp(.65+.21*flow+.17*rings,.1,1.);
-       vec3 flame=mix(vec3(.26,.41,.85),vec3(1.,.26,.06),exp(-3.*h));
+       vec3 flame=mix(vec3(.23,.31,.91),vec3(1.,.27,.046),exp(-3.*h));
        vec3 inner=mix(vec3(.39,.25,.11),flame,reheat)*heat;
-       inner+=vec3(.6,.62,.83)*(rings*.48+.13)*reheat*reheat;
-       float opacity=edge*(.03+.11*power*power+reheat*.68)*(1.+night*.08);
+       inner+=vec3(.49,.65,.93)*(rings*.88+core*.91+.29*stripe)*reheat;
+       float opacity=edge*(.012+.11*power*power+reheat*.47)*(1.+night*.055);
        gl_FragColor=vec4(inner,opacity);
        #include <colorspace_fragment>
      }`,
@@ -576,7 +591,9 @@ function enginePlumes(jet, night) {
     uniforms.reheat.value = heat
     uniforms.t.value = f.t
     uniforms.scale.value = length
-    plumes.visible = !f.impact && f.power > 1
+    const a=fighterPower42(f,c,-1),b=fighterPower42(f,c,1)
+    uniforms.live42.value.set(a,b)
+    plumes.visible = Math.max(a,b)>.01
   }
 }
 
@@ -914,20 +931,7 @@ function fighter(scene, halo, c) {
       x,
     )
     oval(x, 1.74, -4.42, 0.44, 0.42, 0.08, 0x13212c)
-    rod([x, 1.83, 4.48], [x, 1.83, 5.18], 0.66, 0x404853, 0.555, 22)
-    rod([x, 1.83, 5.18], [x, 1.83, 5.222], 0.49, 0x0f1821, 0.5, 22)
-    for (let i = 0; i < 14; i++) {
-      const d = Math.sin((i * PI) / 7),
-        e = Math.cos((i * PI) / 7)
-      rod(
-        [x + d * 0.65, 1.83 + e * 0.65, 4.52],
-        [x + d * 0.55, 1.83 + e * 0.55, 5.16],
-        0.029,
-        0x81898d,
-        0.041,
-        5,
-      )
-    }
+    turbine42(parts,x)
     const glow = new T.Sprite(
       new T.SpriteMaterial({
         map: halo,
@@ -1115,6 +1119,10 @@ function fighter(scene, halo, c) {
       [1.3, 2.97, 3.63],
       0x5b8096,
     )
+    // Bevel the fins so the canted tail stays visible edge-on.
+    rod([s*1.04,2.18,.30],[s*2.08,5.24,2.65],.046,edge,.029,6)
+    rod([s*2.08,5.24,2.65],[s*2.08,5.23,3.78],.035,accent,.035,6)
+    rod([s*1.05,2.2,3.6],[s*2.08,5.23,3.78],.027,dark,.022,6)
     // Main exhaust hatch, lock pins and stripe around the nacelle.
     rod([x, 1.83, 4.39], [x, 1.83, 4.5], 0.68, dark, 0.657, 20)
     rod([x, 1.83, 4.49], [x, 1.83, 4.55], 0.667, metal, 0.663, 20)
@@ -1169,41 +1177,45 @@ function fighter(scene, halo, c) {
       14,
     )
   hinge('gear', nose, [0, 1.59, -6.17], [1, 0, 0], -83)
-  // The actual F7 number is readable in low orbit and tower view.
-  const stencil = canvas(512, 96, (g, w, h) => {
-    g.fillStyle = '#213342'
-    g.textAlign = 'center'
-    g.font = '900 74px sans-serif'
-    g.fillText('F7  /  CV 07', 256, 75)
-  })
-  const insignia = new T.MeshLambertMaterial({ map: stencil, alphaTest: 0.3 })
-  const tailNumber = canvas(256, 144, (g, w, h) => {
-    g.fillStyle = '#bac7ce'
-    g.textAlign = 'center'
-    g.font = 'italic 900 123px sans-serif'
-    g.fillText('07', 125, 104)
-    g.fillRect(32, 116, 192, 6)
-  })
-  const number = new T.MeshLambertMaterial({ map: tailNumber, alphaTest: 0.4 })
-  for (const s of [-1, 1]) {
-    const decal = mesh(
-      jet,
-      new T.PlaneGeometry(1.67, 0.317),
-      insignia,
-      s * 0.804,
-      1.998,
-      -5.563,
-    )
-    decal.rotation.y = s * (PI / 2 + 0.08)
-    const fin = mesh(
-      jet,
-      new T.PlaneGeometry(1.24, 0.722),
-      number,
-      s * 1.577,
-      3.657,
-      2.396,
-    )
-    fin.rotation.set(0, (s * PI) / 2, -s * Math.atan(0.34), 'ZYX')
+  // Rich graphics bake the markings onto the moving shell. In simple
+  // mode retain the two lightweight stencil boards on each side.
+  if(c.erosion42===false){
+    // The actual F7 number is readable in low orbit and tower view.
+    const stencil = canvas(512, 96, (g, w, h) => {
+      g.fillStyle = '#213342'
+      g.textAlign = 'center'
+      g.font = '900 74px sans-serif'
+      g.fillText('F7  /  CV 07', 256, 75)
+    })
+    const insignia = new T.MeshLambertMaterial({ map: stencil, alphaTest: 0.3 })
+    const tailNumber = canvas(256, 144, (g, w, h) => {
+      g.fillStyle = '#bac7ce'
+      g.textAlign = 'center'
+      g.font = 'italic 900 123px sans-serif'
+      g.fillText('07', 125, 104)
+      g.fillRect(32, 116, 192, 6)
+    })
+    const number = new T.MeshLambertMaterial({ map: tailNumber, alphaTest: 0.4 })
+    for (const s of [-1, 1]) {
+      const decal = mesh(
+        jet,
+        new T.PlaneGeometry(1.67, 0.317),
+        insignia,
+        s * 0.804,
+        1.998,
+        -5.563,
+      )
+      decal.rotation.y = s * (PI / 2 + 0.08)
+      const fin = mesh(
+        jet,
+        new T.PlaneGeometry(1.24, 0.722),
+        number,
+        s * 1.577,
+        3.657,
+        2.396,
+      )
+      fin.rotation.set(0, (s * PI) / 2, -s * Math.atan(0.34), 'ZYX')
+    }
   }
   const body = parts.finish()
   const hook = new T.Group()
@@ -2405,7 +2417,7 @@ export function carrierSight(f, narrow = false, seat = false) {
     (1 - T.MathUtils.smoothstep(Math.abs(yaw), 0.23, 0.59))
   return yaw + delta * glance * (narrow ? 0.91 : seat ? 0.8 : 0.63)
 }
-export function makeCarrierView(engine, c) {
+export function makeCarrierView(engine, c, preset='auto') {
   const scene = new T.Scene(),
     camera = new T.PerspectiveCamera(39, 1, 0.65, 26000)
   const ocean = seaAndSky(scene, c, engine.capabilities.maxTextureSize)
@@ -2430,10 +2442,11 @@ export function makeCarrierView(engine, c) {
     occlusion,
     c,
     carrier.structure,
+    engine.capabilities.maxTextureSize, preset,
   )
   const storm = c.vis === 'Storm'
   const rain = storm ? squall(c) : null
-  const exhaust = enginePlumes(jet, c.time === 'Night')
+  const exhaust = enginePlumes(jet, c.time === 'Night',c)
   const beacon = [-1, 1].map((side) => {
     const b = new T.Sprite(
       new T.SpriteMaterial({
@@ -2471,10 +2484,13 @@ export function makeCarrierView(engine, c) {
     animateRig(f)
     hook.rotation.x = f.hook ? 0.55 - pitch : -0.08
     for (const glow of glows) {
-      const { power, reheat: heat } = engineEnvelope(f.power, f.t)
-      glow.scale.setScalar(0.9 + power * 0.48 + heat * 1.59)
+      const thrust=fighterPower42(f,c,Math.sign(glow.position.x))
+      glow.visible=thrust>=0
+      const { power, reheat: heat } = engineEnvelope(thrust*100, f.t)
+      glow.material.color.setRGB(1,.19+.21*heat,.046+.23*heat)
+      glow.scale.setScalar(0.91 + power * 0.49 + heat * 1.14)
       glow.material.opacity =
-        (0.055 + 0.32 * power * power + 0.33 * heat) * (storm ? 1.22 : 1)
+        (0.035 + 0.18 * power * power + 0.15 * heat) * (storm ? 1.07 : 1)
     }
     for (const b of beacon) {
       b.scale.setScalar(storm ? 1.31 : 0.66)

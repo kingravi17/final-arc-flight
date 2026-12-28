@@ -1,6 +1,7 @@
 import {flyoverPose,flyoverCamera} from './flyover38.js'
 import { followTerrain, trackTower } from './diversion34.js'
 import { makeLens } from './lens16.js'
+import {hotSection42} from './exhaust42.js'
 import {shadowSlopes37,drift37} from './daylight37.js'
 import { lightRig } from './light16.js'
 import { hangarLight, surfaceOptics } from './optics16.js'
@@ -230,10 +231,11 @@ function build(c, key, preset) {
   if (c.sortie?.scene) scene.userData.ops26 = c.sortie.scene(T,scene,c)
   const terrain = buildWorld(c, scene),
     profile = airframe(c),
-    jet = airliner(profile, c)
+    jet = airliner(profile, c, preset)
   hangarLight(scene, terrain.sky, c)
   if (terrain.surface) terrain.surface.material.envMap = scene.environment
   jet.scale.set(profile.span, 1, profile.length)
+  if(c.erosion42!==false&&preset!=='eco')hotSection42(jet)
   const rings = (c.gates || []).map((g) => {
     const ring = new T.Mesh(
       new T.TorusGeometry(g.radius, 1.85, 6, 64),
@@ -373,6 +375,7 @@ export function sceneKey(c) {
     c.mission?.index ?? -1,
     c.sortie?.id || '',
     c.sortie?.initial?.surfaceSeed33 ?? '',
+    c.erosion42===false ? 'simple' : '',
     c.sector ?? 0,
     c.route?.to?.id || '',
     !!c.takeoff,
@@ -425,15 +428,16 @@ export async function prepareFlight(c, f, preset, notify) {
     if (disabled) throw Error('WebGL 2 required')
     if (!engine) init()
     engine.domElement.hidden = true
+    materialQuality42(preset)
     if (hall) { releaseScene(hall.scene); hall = null }
     clearLand()
     const [{makeCarrierView}] = await Promise.all([
       import('./carrierView.js'),
       import('./sky14.js').then(m => Promise.race([m.skyFor(c),new Promise(resolve=>setTimeout(resolve,900))])),
     ])
-    const shipKey = [c.mission?.index,c.time,c.vis,c.cross,c.seed].join('/')
+    const shipKey = [c.mission?.index,c.time,c.vis,c.cross,c.seed,c.erosion42!==false,preset].join('/')
     if (navalKey !== shipKey) clearDeck()
-    if (!navalScene) navalScene = makeCarrierView(engine,c)
+    if (!navalScene) navalScene = makeCarrierView(engine,c,preset)
     navalKey = shipKey
     notify?.()
     draw(document.getElementById('world'),c,f,c.pilotView?1:0,0,0,false,1,preset,true)
@@ -441,7 +445,7 @@ export async function prepareFlight(c, f, preset, notify) {
   }
   clearDeck()
   if (disabled) return
-  const key = sceneKey(c)
+  const key = sceneKey(c)+':'+preset
   // A retry with a different viewport, lens or seat needs a fresh warm
   // draw. Reuse geometry and skip redundant shader compilation on restarts.
   const reuse = level?.key === key
@@ -525,7 +529,7 @@ export function draw(
   if (disabled) return basic(...arguments)
   try {
     if (!engine) init()
-    const key = sceneKey(c)
+    const key = sceneKey(c)+':'+preset
     const w = preflight ? window.innerWidth : canvas.clientWidth,
       h = preflight ? window.innerHeight : canvas.clientHeight
     if (!w || !h) return

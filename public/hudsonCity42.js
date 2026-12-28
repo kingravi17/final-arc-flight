@@ -3,6 +3,29 @@
 // +Z points upriver, -X is Manhattan. Randomness stays local to this scene.
 import * as T from './three.js'
 import {facade} from './skyline.js'
+import {erosionMaterial42,glazing42} from './erosion42.js'
+import {materialMap42} from './material42.js'
+
+// Three crossed crowns per tree. Use four different orthographic Blender
+// renders, with the original orientation, size and tint of each parcel.
+function crown42(k){
+  const positions=[],uv=[],normals=[]
+  for(let side=0;side<3;side++){
+    const a=side*Math.PI/3
+    for(const [x,y] of [[0,0],[1,0],[1,1],[0,0],[1,1],[0,1]]){
+      const radius=(x-.5)*1.38
+      positions.push(Math.cos(a)*radius,y-.55,Math.sin(a)*radius)
+      uv.push(((k%2)+.004+.992*x)*.5,(Math.floor(k*.5)+.004+.992*y)*.5)
+      const b=new T.Vector3(Math.cos(a)*(x-.5),.6+y*.4,Math.sin(a)*(x-.5)).normalize()
+      normals.push(b.x,b.y,b.z)
+    }
+  }
+  const geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
+  geo.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
+  geo.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  return geo
+}
 import {random} from './flight.js'
 import {obstacles,fleet} from './fleet.js'
 import {hudsonBoats42} from './hudsonBoats42.js'
@@ -125,8 +148,14 @@ function bankIndex42(){
 export function hudsonCity42(scene,c){
   const rand=random(0x48554453),pick=a=>a[Math.floor(rand()*a.length)]
   const night=c.time==='Night',twilight=night||c.time==='Dusk'||c.time==='Dawn'
-  const context={...c,sector:0,a:{...c.a,id:'JFK'}}
+  const context={...c,hudson:true,sector:0,a:{...c.a,id:'JFK'}}
   const material=facade(context,true,scene.userData.hudsonSky42)
+  const detailed=c.erosion42!==false
+  if(material.isMeshStandardMaterial){
+    const before=material.onBeforeCompile
+    material.onBeforeCompile=s=>{before(s);glazing42(s)}
+    material.customProgramCacheKey=()=>twilight?'river-glass-sunset':'river-glass-day'
+  }
   if(twilight&&!night){
     // Sunset catches the tall glass behind the shorter brick warehouses.
     // Window groups stay fixed to their suites and dim below pixel scale.
@@ -162,6 +191,18 @@ export function hudsonCity42(scene,c){
     }
   }
   const basic=new T.MeshLambertMaterial()
+  const tidal=detailed?erosionMaterial42():basic
+  const leafMap=detailed?materialMap42('canopy'):null
+  const trees=new T.MeshLambertMaterial({map:leafMap,alphaTest:.29,side:T.DoubleSide})
+  trees.name='Riverbank trees · four broadleaf crowns'
+  trees.onBeforeCompile=s=>{
+    // Rounded normals light both sides. The reverse face of a leaf
+    // transmits more sky light than an opaque surface.
+    s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
+      #include <normal_fragment_begin>
+      if(!gl_FrontFacing)normal*=-1.;
+    `)
+  }
   const lit=new T.MeshBasicMaterial()
   const city=new T.Group()
   city.name='Hudson waterfront'
@@ -173,12 +214,20 @@ export function hudsonCity42(scene,c){
   const temp=new T.Color()
   function add(kind,x,y,z,w,h,d,color,turn=0){
     if(!shapes[kind])collision.solid(kind,x,y,z,w,h,d,turn)
+    if(kind==='foliage'&&detailed&&w<140&&d<150){
+      kind='tree'+(Math.abs(Math.floor(3.17*x+1.77*z))%4)
+      temp.setHex(color).multiplyScalar(2.14)
+      color=temp.getHex()
+    }
     let batch=batches.get(kind)
     if(!batch)batches.set(kind,batch=[])
     batch.push([x,y,z,w,h,d,color,turn])
   }
   function box(x,y,z,w,h,d,color,turn=0){
     add('works',x,y,z,w,h,d,color,turn)
+  }
+  function rock(x,y,z,w,h,d,color,turn=0){
+    add('tidal',x,y,z,w,h,d,color,turn)
   }
   function band(x,y,z,w,h,d,color){
     add(twilight?'lights':'works',x,y,z,w,h,d,color)
@@ -257,8 +306,8 @@ export function hudsonCity42(scene,c){
   for(const side of [-1,1]){
     const east=side<0
     box(side*3190,-1.5,-1150,5080,10.8,19400,0x48474a)
-    box(side*655,1,-1150,10,6.9,19400,0x78736b)
-    box(side*670,4,-1150,26,.44,19400,0x958a75)
+    rock(side*655,1,-1150,10,6.9,19400,0x938978)
+    rock(side*670,4,-1150,26,.44,19400,0x958a75)
     box(side*679,4.45,-1150,2.5,.15,19400,0x8f5a3e)
     box(side*695,4.05,-1150,23,.21,19400,0x454040)
     for(let row=0;row<(east?15:12);row++){
@@ -321,7 +370,17 @@ export function hudsonCity42(scene,c){
       for(let i=0;i<37;i++){
         const z=1000+i*196,rise=Math.min(1,(z-780)/1650)
         const edge=1050+rand()*82,h=rise*(32+rand()*10)
-        box(edge+1860,h*.5+3,z,3720,h,204,0x46483c)
+        rock(edge+1860,h*.5+3,z,3720,h,204,0x635747)
+        // Tilt ledges and vary strata along the basalt escarpment. An
+        // independent stream leaves parcels, boats and beacons unchanged.
+        const shale=random(72133+i)
+        for(let k=0;k<8;k++){
+          const front=edge-2-shale()*11
+          const rise42=h*(.32+.46*shale())
+          const y=3.6+rise42*.5
+          rock(front,y,z-87+k*25,11+shale()*7,rise42,22+shale()*17,
+            k%3===1?0x62564c:0x77685c,(shale()-.58)*.57)
+        }
         box(edge+18,h*.93+3,z,49,h*.2,201,pick(leaf))
         for(let t=0;t<5;t++){
           add('foliage',edge-rand()*16,h*.98+6,z-89+t*36,36+rand()*23,16+rand()*8,49,pick(leaf),rand())
@@ -358,9 +417,17 @@ export function hudsonCity42(scene,c){
     for(let z=-7340+(east?81:180);z<5400;z+=263+rand()*173){
       const span=48+rand()*51,depth=21+rand()*38
       const p=side*(651-span*.5),end=side*(651-span)
-      box(p,3.2,z,span,1.6,depth,0x7f7771)
+      rock(p,3.2,z,span,1.6,depth,0x998d7f)
+      // Keep the fascia clear of the water. Shadowed piers stand on
+      // individual piles with a darker fender at the tidal boundary.
+      for(const a of [.2,.5,.82]){
+        for(const offset of [-1,1]){
+          rock(end+side*span*a,1,z+offset*depth*.403,1.6,3.4,1.72,0x59493d)
+        }
+      }
+      rock(end+side*.54,2.83,z,1.3,.39,depth+.33,0x292725)
       for(const dz of [-.45,.45]){
-        box(end+side*1.1,1.6,z+dz*depth,2.9,5,3,0x443931)
+        rock(end+side*1.1,1.6,z+dz*depth,2.9,5,3,0x443931)
         box(p,4.41,z+dz*depth,span,.77,.8,0xb5b2aa)
         lamp(end,5.5,z+dz*depth,east?0xff854d:0x9de3b0,2.8)
       }
@@ -395,9 +462,72 @@ export function hudsonCity42(scene,c){
   // of rust-painted gantry cranes on the industrial shore downriver.
   tower('walkup',786,-2980,87,172,29,0x905741)
   for(const z of [-3040,-2980,-2920]){
-    box(626,2.8,z,71,3.2,38,0x80655b)
-    box(652,10.4,z,74,12,34,0x826354)
-    box(652,17,z,80,1.1,37,0x3c655e)
+    const slip=(z+3040)/60
+    const copper=[0x496c62,0x346361,0x505553][slip]
+    const beam=[0x5b5143,0x41665e,0x375650][slip]
+    rock(626,3.42,z,71,1.96,38,0x886f5f)
+    rock(591.2,2.59,z,1.6,.5,38.8,0x292e34)
+    for(const pos of [-16,-8,0,8,16]){
+      rock(593.3,.95,z+pos,2,4.1,2.1,0x564d48)
+      rock(591.3,1.65,z+pos,1.3,4.9,1.26,0x474140)
+      box(614.5,10.33,z+pos,1.38,12.4,.65,0x3e615a)
+    }
+    // Open-looking bays, transoms and deep projecting eaves.
+    for(const bay of [-12,-4,4,12]){
+      box(614.97,8.18,z+bay,.32,7.4,7.5,0x222c32)
+      box(614.74,13.86,z+bay,.66,2.5,7.41,0x435961)
+      for(const bar of [-2,0,2])box(614.26,13.86,z+bay+bar,.41,2.6,.19,0x313734)
+      band(614.3,11.71,z+bay,.48,.21,6.8,0xffd79e)
+      box(613.54,11.92,z+bay,3.76,.29,7.77,0x426859)
+    }
+    box(613.74,16.52,z,3.46,.7,35.8,0x253936)
+    tower('wharf',652,z,74,34,16.4,[0x876753,0x966f56,0x695c56][slip],4.4)
+    // Patinated shed roofs. The centre bay has a raised lantern and
+    // the downriver berth has twin gables separated by a valley.
+    const pitch=[3.6,5.4,2.6][slip]
+    for(const k of slip===2?[-.25,.25]:[0]){
+      const dz=z+k*36.4,span=k===0?36.4:18.2
+      add('sawRoof',652,16.54+pitch*.5,dz,80,pitch,span,copper)
+      box(652,16.54+pitch,dz,80.25,.38,.56,0x253a35)
+      for(let r=0;r<9;r++){
+        const x=616.6+r*8.8
+        add('sawRoof',x,16.73+pitch*.5,dz,.23,pitch,span+.14,0x263a3c)
+      }
+      for(const side of [-1,1]){
+        box(652,16.5,dz+side*span*.5,80.14,.61,.34,0x203536)
+        for(let j=0;j<6;j++){
+          const h=pitch*(1.-j/6.)
+          box(611.8,16.4+h*.5,dz+side*j*span/12,.42,h,.28,beam)
+        }
+      }
+    }
+    if(slip===1){
+      band(647,21.77,z,50,2.3,4.1,0xffce86)
+      add('sawRoof',647,23.36,z,51,1.6,6,0x426259)
+      for(let j=-3;j<=3;j++)box(647+j*7,21.79,z,.33,2.4,4.28,0x23393a)
+    }
+    for(const side of [-1,1]){
+      const rail=z+side*18.13
+      box(603,5.37,rail,24,.155,.21,beam)
+      box(603,4.9,rail,24,.105,.17,beam)
+      for(let k=0;k<=6;k++){
+        box(591+4*k,4.87,rail,.15,1.14,.21,beam)
+        if(k%3===0)add('steel',592+4*k,4.77,z+side*15.72,.92,.79,.92,0x312e29)
+      }
+      box(603.1,4.44,z+side*14.9,23,.052,.19,0xb78937)
+      box(612.7,8.2,z+side*16,.47,8.1,.6,0x2e3c34)
+      for(let t=0;t<7;t++)box(620+10*t,10.46,z+side*17.03,.74,11.9,.55,beam)
+    }
+    for(let t=0;t<5;t++){
+      box(595.9+t*3.8,4.44,z,.093,.035,29.72,0x574c40)
+      box(614.52,8.21,z+(t-2)*8,.82,7.55,.64,0x253f3a)
+    }
+    if(slip!==2){
+      const stop=slip===1?-10:7
+      add('sawRoof',604,9.27,z+stop,14,1.26,5.1,copper)
+      for(const x of [598,605,610])
+        for(const j of [-1,1])box(x,6.55,z+stop+j*2.2,.21,4.5,.24,beam)
+    }
     band(614.8,12,z,.81,2,32,0xe0bd85)
   }
   tower('loft',702,-2994,21,21,47,0xc1b597)
@@ -450,7 +580,8 @@ export function hudsonCity42(scene,c){
   }
 
   const detail={
-    works:new T.BoxGeometry(),lights:new T.BoxGeometry(),
+    sawRoof:profile(2,[[0,1,1],[.064,1,1],[1,1,.014]]),
+    works:new T.BoxGeometry(),tidal:new T.BoxGeometry(),lights:new T.BoxGeometry(),
     foliage:new T.IcosahedronGeometry(.5,0),
     steel:new T.CylinderGeometry(.48,.5,1,8),
     cone:new T.CylinderGeometry(.05,.5,1,7),
@@ -462,8 +593,9 @@ export function hudsonCity42(scene,c){
   // Four long sections per high-volume template allow frustum rejection
   // upstream and downstream. No individual building work runs in flight.
   function batch(kind,list){
-    const shape=shapes[kind]||detail[kind]
-    const mat=shapes[kind]?material:kind==='lights'?lit:basic
+    const leafy=kind.startsWith('tree')
+    const shape=leafy?crown42(Number(kind.slice(-1))):shapes[kind]||detail[kind]
+    const mat=leafy?trees:shapes[kind]?material:kind==='lights'?lit:(kind==='tidal'||kind==='sawRoof')?tidal:basic
     const mesh=new T.InstancedMesh(shape,mat,list.length)
     mesh.name='Hudson '+kind
     for(let i=0;i<list.length;i++){
@@ -478,7 +610,7 @@ export function hudsonCity42(scene,c){
     city.add(mesh)
   }
   for(const [kind,list] of batches){
-    if(list.length<560||kind==='works'){batch(kind,list);continue}
+    if(list.length<560||kind==='works'||kind==='tidal'){batch(kind,list);continue}
     const sections=[[],[],[],[]]
     for(const row of list){
       const i=(row[0]>0?2:0)+(row[2]<-1600?1:0)

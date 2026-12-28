@@ -136,7 +136,7 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.8.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.8.1</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   const graphics = $('#renderMode')
   if (graphics && !graphics.querySelector('[value="uhd"]') &&
       !matchMedia('(pointer: coarse)').matches && (navigator.deviceMemory || 8)>4 &&
@@ -144,19 +144,20 @@ function page(html, root = false) {
     graphics.add(new Option('UHD · up to 4K (GPU intensive)', 'uhd'))
   }
   $('#trainingButton').onclick = training
-  const seatChoice = main.querySelector('select#seat,select#command')
+  const seatChoice = main.querySelector('select#seat,select#command,select#op26View,select#energyView,select#examSeat,select#view28')
   if (seatChoice) {
     const setup = document.createElement('details')
     setup.className = 'preflight'
     setup.innerHTML = `<summary>Graphics, ATC radio &amp; cockpit seat</summary>
     <label>Graphics<select id="flightGraphics">${$('#renderMode').innerHTML}</select></label>
-    <p>Auto adapts to your device. High and Cinema use 4K surface textures on supported devices. Cinema also adds lens effects. Eco saves power.</p>
+    <label>Surface detail<select id="erosion42"><option value="on">Erosion · PBR</option><option value="off">Simple</option></select></label>
+    <p>Erosion adds weathering and reflections. High, Cinema and UHD use larger textures on capable devices. Eco saves power.</p>
     <div class="pair"><label>Pilot replies<select id="replyStyle"><option value="auto">Automatic</option><option value="manual">Manual</option><option value="off">Radio off</option></select></label>
     <label>Cockpit seat<select id="eyeHeight"><option value="normal">Normal</option><option value="high">Raised</option></select></label></div>
     <p>Manual replies use a tap or K. Raise the seat for a clearer view. Pause for radio history and captions.</p>`
-    if (main.querySelector('.navalBrief')) {
+    if (main.querySelector('.navalBrief,#view28')) {
       setup.querySelector('summary').textContent='Graphics & deck radio'
-      setup.querySelector('p').textContent='Auto adapts to the device. Eco reduces the resolution for slower phones.'
+      setup.querySelector('p').textContent='Erosion adds deck weathering. Eco reduces resolution for slower phones.'
       setup.querySelector('#eyeHeight').closest('label').remove()
       setup.querySelector('p:last-child')?.remove()
     }
@@ -171,9 +172,12 @@ function page(html, root = false) {
       }
       setup.append(row)
     }
-    seatChoice.closest('label').after(setup)
+    const cameraRow=seatChoice.closest('.op26-go,.q28-fly')
+    if(cameraRow)cameraRow.before(setup)
+    else (seatChoice.closest('label')||seatChoice).after(setup)
     for (const [select, key] of [
       ['#flightGraphics', 'arc.renderMode'],
+      ['#erosion42', 'arc.erosion42'],
       ['#replyStyle', 'arc-atc'],
       ['#eyeHeight', 'arcEye13'],
     ]) {
@@ -684,6 +688,11 @@ function practice(departure = false) {
   }
 }
 async function launch(c) {
+  // Uniform default for daily flights, practice, diversions and deck
+  // launches, including briefings which have no camera picker.
+  let finish42=$('#erosion42')?.value
+  if(!finish42)try{finish42=localStorage.getItem('arc.erosion42')}catch{}
+  c={...c,erosion42:finish42 ? finish42!=='off' : c.erosion42!==false}
   if(!c.practice&&c.date&&custom38(c.date)&&c.seed===daily(c.date,0).seed)
     c={...c,practice:true}
   stopBriefRadio()
@@ -1195,7 +1204,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.8.0'))
+        .then(() => caches.open('final-arc-v33.8.1'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

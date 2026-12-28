@@ -8,6 +8,14 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
+## V33.8.1 · Aircraft and surface detail
+
+In the flight briefing, open **Graphics** and choose **Surface detail**. **Erosion · PBR** is the default across missions. It adds sediment, rain channels, tide staining and weathered runway or deck finishes where applicable. The setting is saved on this device. Use **Simple** for less surface detail and **Eco** to reduce graphics load.
+
+The three commercial jets, Hudson special livery and Kestrel F7 use distinct procedural artwork up to 4096 × 2048 on supported hardware. The fuselage and tail share a texture. Screen resolution is separate. Select **UHD** on a capable desktop to render up to 3840 × 2160. Small devices get lower texture and display resolutions. Turbofan exhaust bends the background when viewed from outside. Each operating fighter nozzle lights as it spools up. Cutoffs suppress the corresponding plume. Low-power modes and reduced motion limit post-processing.
+
+The erosion field is calculated offline. To regenerate the rock, runoff and sediment data, run `python -m pip install numpy scipy pillow` and `python erosion42.py` from the project root. To regenerate the transparent riverbank tree sheets, use the Blender Python environment described below and run `python canopy42.py`. The four crowns are orthographic renders of procedurally grown branches and leaves. The game uses these on crossed planes to limit mobile draw costs. The standard daily cloud job and individual players don't need Blender installed.
+
 ## V33.8 · Hudson Magic
 
 [Fly Hudson Magic](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=hudson) or open Special operations and choose Hudson Magic. The engine-out glide has its own scoring, logbook history and optional mission ranking. Keep the landing gear up. Stay in the middle 600 m of the river with level wings. At 35 ft, pull back on the stick or press the down arrow for about a second, then release. A safe entry still needs to be inside the rescue corridor. In NAV, green shows this corridor, amber marks boats and magenta marks the best entry point. Replay includes a 35 ft marker and a water entry marker. All flight mechanics and radio are fictional game aids.
