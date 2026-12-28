@@ -3,10 +3,19 @@ on:
   schedule:
     - cron: '17 0,8,16 * * *'
   workflow_dispatch:
+    inputs:
+      require_gpu:
+        description: Require a verified private T4 render and fail if unavailable
+        type: boolean
+        default: false
+      flight_date:
+        description: Optional pending date from the three-day outlook (YYYY-MM-DD)
+        type: string
+        required: false
 permissions:
   contents: read
 concurrency:
-  group: airport-production
+  group: daily-scenery-v40
   cancel-in-progress: false
 jobs:
   plan:
@@ -24,6 +33,8 @@ jobs:
           node-version: '24.15.0'
           package-manager-cache: false
       - id: pick
+        env:
+          REQUESTED_DAY: ${{ inputs.flight_date }}
         run: node cloud40.mjs plan
   build:
     needs: plan
@@ -70,8 +81,13 @@ jobs:
         run: |
           test -n "$KAGGLE_API_TOKEN" || { echo "::warning::Kaggle secret missing, using CPU"; exit 1; }
           "$RUNNER_TEMP/kg/bin/python" -B kaggle40.py --stage "$RUNNER_TEMP/mission/stage/$DAY" --out "$RUNNER_TEMP/mission/kaggle"
+      - name: Require GPU evidence for a GPU verification run
+        if: inputs.require_gpu && steps.cuda.outcome != 'success'
+        run: |
+          echo "::error::No verified T4 output. Nothing published."
+          exit 1
       - name: Use the same renderer on CPU when free GPU is unavailable
-        if: steps.cuda.outcome != 'success'
+        if: ${{ !inputs.require_gpu && steps.cuda.outcome != 'success' }}
         run: |
           echo "::warning::GPU unavailable. Rendering on standard runner."
           python -m pip install torch==2.12.0 --index-url https://download.pytorch.org/whl/cpu

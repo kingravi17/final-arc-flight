@@ -100,6 +100,17 @@ class Offline(TestCase):
             stage38.stage(dict(airport=code,runway=runway,date=date,draw=123),self.root)
         return self.root/'stage'/date
 
+    def test_wrapped_not_found_does_not_hide_permission_failures(self):
+        def missing():
+            error=RuntimeError('test')
+            error.response=NS(status_code=status,json=lambda:{'code':404})
+            raise error
+        status=200
+        self.assertIsNone(k.lookup(missing,missing=True))
+        for status in (401,403):
+            with self.assertRaises(RuntimeError):
+                k.lookup(missing,missing=True)
+
     def test_upload_allowlist_and_versioned_reuse(self):
         (self.stage/'private.log').write_text('should not be sent')
         first=k.run(self.stage,self.output,self.remote)

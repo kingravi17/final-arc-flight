@@ -135,7 +135,9 @@ if(import.meta.main){
  const plan=await outlook39(live)
  const report=schedule(plan)
  if(command==='plan'){
-   const next=pending(plan)[0]
+   const requested=process.env.REQUESTED_DAY
+   const next=pending(plan).find(f=>!requested||f.date===requested)
+   assert(!requested||next,'Requested date must be in the pending three-day outlook')
    console.log(next?'Next '+next.date+' '+next.airport:'All three days already verified.')
    if(process.env.GITHUB_OUTPUT)appendFileSync(process.env.GITHUB_OUTPUT,'date='+(next?.date||'')+'\n')
  }else{

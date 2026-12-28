@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {day,daily} from './public/flight.js'
 import {design37,landscape37} from './public/daily37.js'
 import {inspect37} from './dispatch37.mjs'
+import {register38} from './public/rotation38.js'
 import {loadSite} from './public/geography.js'
 import {profile} from './survey37.mjs'
 import {survey37} from './public/survey37.js'
@@ -52,4 +53,12 @@ test('A complete UTC rotation can land, meet the goal, stop and pass the real sc
   assert.equal(r.qa.serverValidated,true)
   assert.ok(r.qa.objective)
  }
+})
+test('Doha probe carries extra power through the headwind and validates the landing',async()=>{
+ const date='2027-04-10'
+ assert.ok(register38([[date,1468855262]])) // Synthetic draw confined to this test process.
+ const {airport,qa}=await inspect37(date)
+ assert.equal(airport,'DOH')
+ assert.equal(qa.power,49)
+ assert.ok(qa.td>0&&qa.score>0&&!qa.crash&&qa.objective&&qa.serverValidated)
 })

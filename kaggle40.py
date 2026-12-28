@@ -145,7 +145,18 @@ def check_results(folder,record,digest,count):
 
 
 def http_status(exc):
-    return getattr(getattr(exc,'response',None),'status_code',None)
+    # The SDK can raise on an API error embedded in a successful transport.
+    # Real HTTP authorization failures must always retain their status.
+    response=getattr(exc,'response',None)
+    status=getattr(response,'status_code',None)
+    if isinstance(status,int) and 200<=status<300:
+        try:
+            code=response.json().get('code')
+            if type(code) is int and 400<=code<600:
+                return code
+        except (ValueError,AttributeError,TypeError):
+            pass
+    return status
 
 
 def lookup(call, missing=False):
@@ -348,8 +359,16 @@ def main():
         sys.exit('Kaggle broker deadline expired')
     except Rejected as exc:
         sys.exit(str(exc))
-    except (Exception,SystemExit):
-        sys.exit('Private Kaggle worker unavailable or invalid output. No automatic resubmission.')
+    except (Exception,SystemExit) as error:
+        # Restrict diagnostics to operation, exception class and numeric status.
+        # SDK errors can include request headers and upload URLs.
+        import traceback
+        frames=[x.name for x in traceback.extract_tb(error.__traceback__)
+                if Path(x.filename).name=='kaggle40.py' and x.name not in ('main','lookup','<lambda>')]
+        stage=frames[-1] if frames else 'setup'
+        code=http_status(error)
+        code=code if type(code) is int else 0
+        sys.exit(f'Private Kaggle worker failed at {stage}: {type(error).__name__} ({code}). No automatic resubmission.')
     finally:
         if hasattr(signal,'SIGALRM'):
             signal.alarm(0)

@@ -20,7 +20,7 @@ function stopping(f,c){
  }
  return left
 }
-export function fly37(c,flare=.5,margin=0,height=5.8,bias=0){
+export function fly37(c,flare=.5,margin=0,height=5.8,bias=0,power=48){
  const f=start(c)
  let stop=Infinity,pull=Infinity,bank=0
  for(let i=0;i<9600&&!f.done;i++){
@@ -28,11 +28,11 @@ export function fly37(c,flare=.5,margin=0,height=5.8,bias=0){
   if(!f.ground&&pull===Infinity&&f.h<=height)pull=i
   if(i%15===0)bank=f.ground||f.h<=14?0:clamp(-(f.x+2.8*f.vx+.3*f.roll)*.035,-.75,.75)
   const guide=f.h>13?clamp(((300+bias-f.z)*.0524-f.h)*.025,-.18,.18):0
-  const u={x:bank||0,y:i>=pull&&i<pull+65?flare:guide,gear:1,flaps:1,throttle:f.ground?0:48,brake:i>=stop}
+  const u={x:bank||0,y:i>=pull&&i<pull+65?flare:guide,gear:1,flaps:1,throttle:f.ground?0:power,brake:i>=stop}
   step(f,c,u,1/60)
  }
  const m=measure(f),g=grade(c,m)
- return {f,flare,margin,height,bias,score:g.score,objective:g.parts[2]===200,stop:Math.round(m.stop),td:Math.round(m.td),sink:Math.round(m.sink),crash:m.crash}
+ return {f,flare,margin,height,bias,power,score:g.score,objective:g.parts[2]===200,stop:Math.round(m.stop),td:Math.round(m.td),sink:Math.round(m.sink),crash:m.crash}
 }
 export async function inspect37(date){
  const c=daily(date),a=c.a,m=await loadSite(a)
@@ -45,10 +45,11 @@ export async function inspect37(date){
  for(let z=-4540;z<=0;z+=40)assert.ok(m.altitude(0,z)<(300-z)*.0524,'Blocked final at '+z)
  let check=fly37(c,c.objective===1?0:.5)
  if(c.objective===3&&!check.objective&&check.f.contact)check=fly37(c,.5,check.stop-c.target)
- for(const [flare,height,bias] of [[1,4,-70],[.72,4.2,0],[.72,5.3,-65],[.67,3.5,0],[.85,4.4,65],[.9,3.2,0],[0,7,-60],[0,7,60],[.5,5,100]]){
+ // One extra point of approach power can prevent a short landing in a headwind.
+ for(const [flare,height,bias,power=48] of [[1,4,-70],[.72,4.2,0],[.72,5.3,-65],[.67,3.5,0],[.85,4.4,65],[.9,3.2,0],[0,7,-60],[0,7,60],[.5,5,100],[.5,5.8,0,49]]){
    if(check.objective&&check.f.done&&!check.crash)break
-   let other=fly37(c,flare,0,height,bias)
-   if(c.objective===3&&!other.objective&&other.f.contact)other=fly37(c,flare,other.stop-c.target,height,bias)
+   let other=fly37(c,flare,0,height,bias,power)
+   if(c.objective===3&&!other.objective&&other.f.contact)other=fly37(c,flare,other.stop-c.target,height,bias,power)
    if(other.objective||other.score>check.score)check=other
  }
  const {f,...trial}=check
