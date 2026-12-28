@@ -155,7 +155,7 @@ public final class GameActivity extends Activity {
     private static String mission(Intent intent) {
         if(intent==null || !Intent.ACTION_VIEW.equals(intent.getAction())) return "";
         String target=intent.getDataString();
-        if(target==null || !target.matches("finalarcflight://mission/(carrier|crosswind|storm|wave|drop|turn|scan|glide|energy|qualify|emergency|gear|engine|brakes|flaps|reserve)")) return "";
+        if(target==null || !target.matches("finalarcflight://mission/(carrier|crosswind|storm|wave|drop|turn|scan|glide|energy|qualify|emergency|gear|engine|brakes|flaps|reserve|reject|tower)")) return "";
         return target.substring(target.lastIndexOf('/')+1);
     }
     @Override protected void onNewIntent(Intent intent) {

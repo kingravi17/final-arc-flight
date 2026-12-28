@@ -295,10 +295,10 @@ function ranking(sql, pilot, q, date) {
   const base =
     mission < 0
       ? `WITH ranked_days AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY day,pilot ORDER BY score DESC,stamp,attempt) AS n
- FROM flights WHERE day BETWEEN ? AND ?),
+ FROM flights WHERE day BETWEEN ? AND ? AND crash=0 AND score>0),
  latest AS (SELECT *,ROW_NUMBER() OVER(PARTITION BY pilot ORDER BY day DESC) AS newest FROM ranked_days WHERE n=1),
  totals AS (SELECT pilot,max(CASE WHEN newest=1 THEN name END) name,max(CASE WHEN newest=1 THEN country END) country,sum(score) score,count(*) days,max(stamp) stamp FROM latest GROUP BY pilot)`
-      : `WITH wins AS (SELECT pilot,score,day,stamp,ROW_NUMBER() OVER(PARTITION BY pilot ORDER BY score DESC,stamp,attempt) AS n FROM journeys WHERE day BETWEEN ? AND ? AND mission=? AND outcome='success'),
+      : `WITH wins AS (SELECT pilot,score,day,stamp,ROW_NUMBER() OVER(PARTITION BY pilot ORDER BY score DESC,stamp,attempt) AS n FROM journeys WHERE day BETWEEN ? AND ? AND mission=? AND outcome='success' AND score>0),
  totals AS (SELECT j.pilot,'Pilot '||callsigns.number AS name,'' AS country,max(score) score,count(distinct day) days,max(CASE WHEN n=1 THEN stamp END) stamp
  FROM wins j JOIN callsigns ON j.pilot=callsigns.pilot GROUP BY j.pilot)`
   if (mission >= 0) args.push(mission)
@@ -335,19 +335,22 @@ function browse(sql, pilot, q, date, mine) {
     args.push(m)
   }
   const source = ' FROM activity13 WHERE ' + where.join(' AND ')
+  // The legacy table folded crashes into failures. Do not expose stale points
+  // for those rows, even when an old client sent an inconsistent score.
+  const shownScore = "CASE WHEN outcome='failure' THEN 0 ELSE score END"
   const first = (...params) => Array.from(sql.exec(...params))[0]
   const totals = first(
     `SELECT count(*) attempts,count(distinct daykey) days,count(distinct pilot) pilots,
  coalesce(sum(outcome='success'),0) success,coalesce(sum(outcome='failure'),0) failure,
  coalesce(sum(outcome='aborted'),0) aborted,coalesce(sum(outcome='active'),0) active,
- coalesce(sum(score),0) points,max(score) best,coalesce(sum(seconds),0) seconds FROM (SELECT date AS daykey,pilot,outcome,score,seconds` +
+ coalesce(sum(score),0) points,max(score) best,coalesce(sum(seconds),0) seconds FROM (SELECT date AS daykey,pilot,outcome,${shownScore} AS score,seconds` +
       source +
       ')',
     ...args,
   )
   const breakdown = Array.from(
     sql.exec(
-      "SELECT mode,mission,count(*) attempts,sum(outcome='success') success,sum(outcome='failure') failure,max(score) best" +
+      `SELECT mode,mission,count(*) attempts,sum(outcome='success') success,sum(outcome='failure') failure,max(${shownScore}) best` +
         source +
         ' GROUP BY mode,mission ORDER BY attempts DESC',
       ...args,
@@ -357,7 +360,7 @@ function browse(sql, pilot, q, date, mine) {
   ensure(Number.isSafeInteger(before))
   const data = Array.from(
     sql.exec(
-      'SELECT id,date,mode,mission,airport,dest,craft,outcome,score,seconds,path' +
+      `SELECT id,date,mode,mission,airport,dest,craft,outcome,${shownScore} AS score,seconds,path` +
         (mine ? ',reason,stats' : '') +
         source +
         ' AND id<? ORDER BY id DESC LIMIT ?',

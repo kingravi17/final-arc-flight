@@ -10,6 +10,7 @@ export async function onRequest({ request, env }) {
   if (!validIdentity(request,q)) return json({},400)
   let date = q.get('date'),
     pilot = request.headers.get('X-Arc-Pilot') || ''
+  let rankedAttempt = true
   if (request.method === 'POST') {
     let b
     try {
@@ -22,6 +23,7 @@ export async function onRequest({ request, env }) {
     if (!validate(b))
       return json({ error: 'Invalid flight or expired challenge' }, 400)
     ;({ date, pilot } = b)
+    rankedAttempt = !b.m.crash && b.score > 0
     const source = Array.from(
       new Uint8Array(
         await crypto.subtle.digest(
@@ -74,15 +76,15 @@ export async function onRequest({ request, env }) {
       .bind(date),
     db
       .prepare(
-        `WITH numbered AS (SELECT *, row_number() over(partition by pilot order by score desc,stamp,attempt) n,count(*) over(partition by pilot) attempts FROM flights WHERE day=?),
-   ranked AS (SELECT pilot AS id25,country,score,attempts,pilot=? mine,row_number() over(order by score desc,stamp,attempt) pos FROM numbered WHERE n=1)
+        `WITH numbered AS (SELECT *, row_number() over(partition by pilot order by (crash=0 AND score>0) DESC,score desc,stamp,attempt) n,count(*) over(partition by pilot) attempts FROM flights WHERE day=?),
+   ranked AS (SELECT pilot AS id25,country,score,attempts,pilot=? mine,row_number() over(order by score desc,stamp,attempt) pos FROM numbered WHERE n=1 AND crash=0 AND score>0)
    SELECT * FROM ranked WHERE pos<=50 OR mine ORDER BY pos`,
       )
       .bind(date, pilot),
   ])
   return json({
     ...stats.results[0],
-    rank: leaders.results.find((r) => r.mine)?.pos || 0,
+    rank: rankedAttempt ? (leaders.results.find((r) => r.mine)?.pos || 0) : 0,
     rows: leaders.results.slice(0, 50).map(publicRow25),
   })
 }

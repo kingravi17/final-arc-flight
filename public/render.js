@@ -1,4 +1,7 @@
+import {flyoverPose,flyoverCamera} from './flyover38.js'
+import { followTerrain, trackTower } from './diversion34.js'
 import { makeLens } from './lens16.js'
+import {shadowSlopes37,drift37} from './daylight37.js'
 import { lightRig } from './light16.js'
 import { hangarLight, surfaceOptics } from './optics16.js'
 import { meter, pixelBudget } from './performance15.js'
@@ -339,6 +342,7 @@ function build(c, key) {
     smoke.push(puff)
   }
   level = {
+    fringe: followTerrain(T, scene, c),
     optics: surfaceOptics(terrain, jet, c, profile),
     rig: lightRig(scene, c, engine, terrain, jet),
     mist: c.wet && c.sector !== 1 ? sprayTexture() : null,
@@ -372,6 +376,8 @@ function sceneKey(c) {
     !!c.takeoff,
     !!c.geo,
     c.a.id,
+    c.a.hdg,
+    c.date,
     c.seed,
     c.time,
     c.wet,
@@ -579,6 +585,7 @@ export function draw(
     const yaw = -(f.heading || 0) * rad,
       pitch = (f.attitude ?? f.pitch + 2.4) * rad
     jet.position.set(x, y - (f.hullDrop ?? 0), z)
+    if (!hero) level.fringe?.(f)
     scene.userData.ops26?.(f)
     jet.rotation.set(pitch, yaw, -f.roll * rad, 'YXZ')
     jet.visible = view !== 1
@@ -590,9 +597,9 @@ export function draw(
       ring.material.opacity = i === (f.passed || 0) ? 0.93 : 0.36
     })
     const agl = f.clearance ?? f.h
-    const low = c.time === 'Dusk' || c.time === 'Dawn'
-    const sx = x + (c.time === 'Dawn' ? -1 : 1) * (agl + 3) * (low ? 2.6 : 0.7)
-    const sz = z + (agl + 3) * (low ? 4.93 : 1.32)
+    const projection = shadowSlopes37(c)
+    const sx = x + projection.east * (agl + 3)
+    const sz = z - projection.forward * (agl + 3)
     const floor = c.geo?.altitude(sx, -sz) ?? 0
     shadow.position.set(sx, floor + 0.42, sz)
     shadow.scale.set(
@@ -671,7 +678,8 @@ export function draw(
     // the instrument lens. Blend back to the usual view near the field.
     const approach =
       view === 1 && (!c.takeoff || c.sector === 2) && !c.gates && c.sector !== 1
-        ? clamp((-f.z - 650) / 2250)
+        ? clamp((-f.z - 650) / 2250) * clamp((7200 + f.z)/1800) *
+          clamp((1700-Math.abs(f.x))/1300) * clamp((f.vz ?? 70)/35)
         : 0
     const focus = approach * approach * (3 - 2 * approach)
     camera.zoom = 1 + focus * approachMagnification(w, h, c.cross)
@@ -696,6 +704,7 @@ export function draw(
       camera.lookAt(x, y + 4, z)
     } else if (view === 2 && c.sector !== 1) {
       camera.position.set(132 + orbit * 38, 45 + lift * 90, -490)
+      trackTower(camera.position, jet.position)
       // Track from the fixed tower with a telephoto lens. Frame the jet
       // by wingspan instead of trying to include the ground at altitude.
       // Ease wider at the threshold to show wheel contact and the rollout.
@@ -749,6 +758,10 @@ export function draw(
         y + 5 + distance * (0.214 + lift + 0.29 * climb),
         z + Math.cos(a) * distance,
       )
+      if (c.sector!==1 && c.geo && (Math.abs(x)>600 || Math.abs(z)>5300)) {
+        const floor = c.geo.altitude(camera.position.x,-camera.position.z)
+        camera.position.y = Math.max(camera.position.y, floor+3)
+      }
       camera.lookAt(x, y + 4 + distance * (aspect < 1 ? 0.123 : 0.096), z)
     }
     if (!hero && view === 0 && !f.impact) c.sortie?.chase?.(camera,f,aspect,orbit,lift)
@@ -758,7 +771,12 @@ export function draw(
     if (hero && view >= 3) {
       jet.visible = shadow.visible = shade.visible = lamp.visible = false
     }
-    level.traffic?.(f, hero ? view : 0, camera, aspect)
+    if(hero && view===9){
+      const pose=flyoverPose(c,f.t)
+      if(pose.clock!=null)level.traffic?.({...f,t:pose.clock},6,camera,aspect)
+      else level.traffic?.(f,view,camera,aspect)
+      flyoverCamera(camera,pose,aspect)
+    }else level.traffic?.(f, hero ? view : 0, camera, aspect)
     ramp?.reflect(camera, hero && view === 3)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -771,14 +789,17 @@ export function draw(
         1 - 0.22 * clamp(f.h / 10000),
         1 - 0.1 * clamp(f.h / 10000),
       )
-    terrain.clouds.position.x = 1200 * Math.sin(f.t * c.cross * 0.00016)
-    terrain.clouds.children[0].material.opacity = c.live
+    terrain.clouds.position.x = drift37(f.t,c.cross)
+    if (c.sector!==1) terrain.clouds.position.z = drift37(f.t,c.head)
+    const opacity37 = c.live
       ? 0.12 + (0.88 * (c.cover ?? 60)) / 100
       : c.vis === 'Clear'
-        ? 0.42
+        ? c.wet ? .57 : .42
         : c.vis === 'Haze'
-          ? 0.68
+          ? c.wet ? .77 : .68
           : 1
+    const layers=terrain.clouds.userData.layers
+    for(let i=0;i<layers.length;i++)layers[i].opacity=opacity37
     if (c.route) {
       const edge = Math.min(Math.abs(f.s - 5000), Math.abs(f.d - 6250))
       scene.fog.density = terrain.density ??= scene.fog.density

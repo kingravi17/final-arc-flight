@@ -2,12 +2,14 @@
 from pathlib import Path
 import zipfile, re, argparse
 parser=argparse.ArgumentParser()
-parser.add_argument('--pages',action='store_true',help='Make a local-only public demo with automatic callsigns')
-pages=parser.parse_args().pages
+parser.add_argument('--pages',action='store_true',help='Make a local-only public demo')
+parser.add_argument('--output',type=Path,help='Destination zip file')
+args=parser.parse_args()
+pages=args.pages
 root=Path(__file__).resolve().parent
 public=root/'public'
 host='https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev'
-with zipfile.ZipFile(root.parent/('FinalArc-Pages.zip' if pages else 'FinalArc-HTML5.zip'),'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
+with zipfile.ZipFile(args.output or root.parent/('FinalArc-Pages.zip' if pages else 'FinalArc-HTML5.zip'),'w',zipfile.ZIP_DEFLATED,compresslevel=5) as z:
  for path in sorted(public.iterdir()):
     name=path.name
     if name in ('_headers','_redirects','_routes.json','worker.js','sw.js','app.webmanifest','refresh.html','performance.html'):continue
@@ -22,15 +24,6 @@ with zipfile.ZipFile(root.parent/('FinalArc-Pages.zip' if pages else 'FinalArc-H
         s=s.replace('<a href="refresh.html">Update game</a>',f'<a target="_blank" rel="noopener" href="{host}/refresh">Online edition</a>')
         s=s.replace('href="/refresh"','href="./"')
         s=s.replace('Leaderboard <small','Local board <small')
-        s=s.replace('Submit score','Save locally')
-        s=re.sub(r'<p>Submitting publishes.*?</p>', '<p>This edition saves scores on this device. Online rankings are available in the web edition.</p>',s)
-        if pages:
-            s,count=re.subn(r'<form><label>Pilot name.*?</select></label>','<form>',s,flags=re.S)
-            assert count==1
-            s=s.replace("const name = $('#name').value.trim() || callsign25(pilot),","const name = callsign25(pilot),")
-            s=s.replace("country = $('#country').value","country = ''")
-            s=s.replace("save('profile', { name, country })","save('profile', { local: true })")
-            assert "$('#name')" not in s and "$('#country')" not in s
     if name=='recorder.js':
         s=re.sub(r"const enabled = \(\) => get\('sharingChoice25'\)[^\n]*","const enabled = () => false",s)
     if name=='logbook.js':
@@ -41,6 +34,7 @@ with zipfile.ZipFile(root.parent/('FinalArc-Pages.zip' if pages else 'FinalArc-H
     if name in ('privacy.html','support.html'):
         s=s.replace('<main>', '<main><aside>Single-player HTML5 edition. Scores and paths stay local. The instructions about cloud sharing and removal below apply only to the online game. Live weather can still contact Open-Meteo.</aside>',1)
     if name=='index.html':
+        s=s.replace('<html lang="en">','<html lang="en" data-local>')
         if pages:
             # The public demo fetches only local files and optional simulated weather.
             policy="default-src 'self'; script-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://api.open-meteo.com blob: data:; img-src 'self' data: blob:; media-src 'self' data: blob:; worker-src 'self' blob:"

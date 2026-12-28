@@ -43,7 +43,7 @@ async function missionLinks(p){
   log.warmLinks=[]
   const routes={...operations,carrier:'Catch the wire',crosswind:'Crosswind watch',storm:'Black squall',
                 emergency:'Emergency flights',gear:'Gear jam',engine:'Engine out',brakes:'Anti-skid loss',
-                flaps:'Half flaps',reserve:'Hydraulic loss',energy:'Daily checkride',qualify:'Carrier flights'}
+                flaps:'Half flaps',reserve:'Hydraulic loss',reject:'Touch and go',tower:'Late clearance',energy:'Daily checkride',qualify:'Carrier flights'}
   for(const [code,title] of Object.entries(routes)){
     await p.goto(base+'/?link='+code+'#'+code,{waitUntil:'domcontentloaded'})
     await p.waitForSelector('h2')
@@ -59,7 +59,7 @@ async function missionLinks(p){
     assert.equal((await p.innerText('h2')).trim(),title)
     log.warmLinks.push(code)
   }
-  for(const value of ['https://invalid.example','../../','drop?pilot=1','storm#x','flaps?score=1000','reserve#gear','reserve/extra','unexpected',''])
+  for(const value of ['https://invalid.example','../../','drop?pilot=1','storm#x','flaps?score=1000','reserve#gear','reserve/extra','tower/extra','reject?points=1','unexpected',''])
     assert.equal(await p.evaluate(id=>window.arcMission(id),value),false)
   console.log('Cold and warm mission links passed, including invalid target rejection')
 }

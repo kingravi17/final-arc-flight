@@ -1,3 +1,4 @@
+import {captainNames,captainFor,chooseCaptain,radioCheck35} from './voice35.js'
 import { routeStrip } from './assist.js'
 import ports from './ports.js'
 import { daily } from './flight.js'
@@ -5,7 +6,7 @@ import { speeds } from './fleet.js'
 import { plan } from './route.js'
 import { fleetOptions } from './dispatch.js'
 const $ = (s) => document.querySelector(s)
-export const pilots = ['Mira Sen', 'Dev Rao']
+export const pilots = captainNames
 export function portrait(id) {
   return `<span class="portrait pilot${id}" aria-hidden="true"></span>`
 }
@@ -15,12 +16,12 @@ const routes = [
   ['Western Ghats', 'BOM', 'PNQ'],
 ]
 export function pilotDesk(page, launch, get, save) {
-  let selected = get('captain10') === 1 ? 1 : 0
+  let selected = captainFor()
   const list = ports
     .map((a) => `<option value="${a.id}">${a.id} · ${a.city}</option>`)
     .join('')
   page(`<div class="tag">Full flight &nbsp; / &nbsp; Unranked</div><h2>Pilot mode</h2>
- <p>Choose your captain. They can fly the whole route or hand over to you at any point.</p>
+ <p>Tap a captain for a radio check. Their voice follows you into missions and full flights.</p>
  <div class="captains">${pilots.map((name, id) => `<button class="choice" data-captain="${id}" aria-pressed="${selected === id}">${portrait(id)}<span><small>Captain</small>${name}</span></button>`).join('')}</div>
  <div class="presets">${routes.map(([label], i) => `<button data-route="${i}">${label}</button>`).join('')}</div>
  <form id="crewPlan">
@@ -58,7 +59,8 @@ export function pilotDesk(page, launch, get, save) {
   for (const b of document.querySelectorAll('.choice'))
     b.onclick = () => {
       selected = +b.dataset.captain
-      save('captain10', selected)
+      chooseCaptain(selected)
+      radioCheck35(selected)
       for (const el of document.querySelectorAll('.choice'))
         el.setAttribute('aria-pressed', el === b)
       refresh()

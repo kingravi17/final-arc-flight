@@ -6,6 +6,7 @@ import { missions, ship } from './missions.js'
 const airfields = new Map([...ports,ship].map((p) => [p.id, p]))
 const states = {
   success: ['#4ef0c6', 'Success', '✓'],
+  crash: ['#ff624e', 'Crash', '×'],
   failure: ['#ff795f', 'Failed', '×'],
   aborted: ['#ffc970', 'Ended early', '–'],
   active: ['#8eb8ff', 'Active', '•'],

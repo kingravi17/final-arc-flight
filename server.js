@@ -19,10 +19,11 @@ createServer(async (req, res) => {
         json: 'application/json',
         wav: 'audio/wav',
         mp3: 'audio/mpeg',
+        mp4: 'video/mp4',
         webmanifest: 'application/manifest+json',
       }[file.split('.').pop()] || 'text/plain',
     )
-    res.end(data)
+    res.end(file==='index.html'?data.toString().replace('<html lang="en">','<html lang="en" data-local>'):data)
   } catch {
     res.writeHead(404)
     res.end()

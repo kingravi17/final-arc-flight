@@ -30,7 +30,7 @@ export function rated(c, rho, trueSpeed = 0) {
   const lapse = 1 - Math.min(0.25, 0.00145 * Math.max(0, trueSpeed))
   return airframe(c).thrust * (rho / 1.225) ** 0.78 * lapse
 }
-export function initial(c) {
+export function initial(c, gear = 0) {
   const jet = airframe(c), perf = data(c),
     { mass, area, vr, ref } = perf
   if (c.takeoff) return { perf, parking: true, flaps: 0, speedBug: vr }
@@ -50,17 +50,20 @@ export function initial(c) {
   const vs = -vz * path
   const gamma = Math.asin(vs / tas)
   const qS = 0.5 * rho * tas * tas * area
-  let cl = (mass * g * Math.cos(gamma)) / qS,
-    thrust = 0,
-    alpha = 0
   // Balance thrust normal to the flight path as well as along it.
-  for (let i = 0; i < 4; i++) {
-    alpha = (cl - .47 - jet.flapLift) / jet.slope
-    thrust =
-      (qS * (0.087 + jet.induced * cl ** 2) + mass * g * Math.sin(gamma)) /
-      Math.cos(alpha * rad)
-    cl = (mass * g * Math.cos(gamma) - thrust * Math.sin(alpha * rad)) / qS
+  // The second solution is an advisory only. The lever remains manual.
+  const trimFor = wheels => {
+    let cl = (mass * g * Math.cos(gamma)) / qS, thrust = 0, alpha = 0
+    for (let i = 0; i < 4; i++) {
+      alpha = (cl - .47 - jet.flapLift) / jet.slope
+      thrust =
+        (qS * (.068 + .019 * wheels + jet.induced * cl ** 2) + mass * g * Math.sin(gamma)) /
+        Math.cos(alpha * rad)
+      cl = (mass * g * Math.cos(gamma) - thrust * Math.sin(alpha * rad)) / qS
+    }
+    return {alpha,power:100 * (thrust / rated(c, rho, tas)) ** (1 / 1.5)}
   }
+  const {alpha,power} = trimFor(gear)
   const pitch = gamma / rad + alpha
   return {
     perf,
@@ -78,7 +81,8 @@ export function initial(c) {
     groundSpeed: vz / kt,
     pitch,
     attitude: pitch,
-    power: 100 * (thrust / rated(c, rho, tas)) ** (1 / 1.5),
+    power,
+    gearPower: gear === 1 ? power : trimFor(1).power,
     speedBug: ref,
   }
 }
@@ -99,7 +103,7 @@ export function runwayMotion(f, c, u, wind, dt) {
   const speed = Math.hypot(f.vx, f.vz)
   f.power = follow(
     f.power,
-    u.throttle,
+    f.fuelOut ? 0 : u.throttle,
     (u.throttle > f.power ? 0.87 : 1.45) * jet.spool,
   )
   f.brakePressure = follow(f.brakePressure, u.brake || f.parking ? 1 : 0, 4.5)
@@ -133,7 +137,7 @@ export function runwayMotion(f, c, u, wind, dt) {
     f.roll = follow(f.roll, 0, 4)
     f.pitchRate = follow(f.pitchRate, -f.pitch * 1.7, 6)
     f.spoiler = follow(f.spoiler || 0, f.armed ? 1 : 0, 2.5)
-    if (u.throttle > 3 || f.v <= 52) f.revOn = false
+    if (f.fuelOut || u.throttle > 3 || f.v <= 52) f.revOn = false
     f.reverse = follow(f.reverse, f.revOn ? 1 : 0, 2.25)
   }
   f.pitch = Math.max(0, f.pitch + dt * f.pitchRate)
@@ -189,7 +193,11 @@ export function runwayMotion(f, c, u, wind, dt) {
   }
   if (f.v > 188) return 'Rotation missed'
   if (f.parking) f.parkTime = f.t
-  if (f.t - (f.parkTime || 0) > 130) return 'Departure timed out'
+  if (f.fuelOut && f.groundSpeed < .5) {
+    f.failed = 'Fuel exhausted before takeoff'
+    f.done = true
+    return
+  }
   if (!f.parking && support > weight) {
     f.rolling = false
     f.liftoff = f.z
@@ -256,7 +264,7 @@ export function advisory(f, c, cue) {
         : !f.revOn && f.v > 52
           ? 'SELECT REV'
           : 'HOLD BRAKES'
-  if (f.stall || f.shear) return cue
+  if (f.stall || f.shear || /TERRAIN|PULL UP|OBSTACLE|SINK|STALL|WIND SHEAR|BANK ANGLE/.test(cue)) return cue
   if (f.nearStall) return 'LOW SPEED'
   if (c.takeoff)
     return f.gear > 0.01 ? 'POSITIVE CLIMB · GEAR UP' : 'CLIMB TO 500 FT'
@@ -265,5 +273,8 @@ export function advisory(f, c, cue) {
     return f.heading > 0 ? 'LEFT RUDDER' : 'RIGHT RUDDER'
   if (f.h < 9) return 'IDLE · FLARE'
   if (!f.armed) return 'ARM SPLR'
+  if (!f.fuelOut && f.h>55 && f.z < -1500 && Math.abs(f.x)<250 &&
+      f.power < f.gearPower-3 && f.v <= f.perf.ref+2 && !/ FT|MINIMUMS/.test(cue))
+    return 'THRUST · '+Math.round(f.gearPower)+'%'
   return cue
 }

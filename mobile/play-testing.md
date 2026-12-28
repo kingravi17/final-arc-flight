@@ -40,7 +40,7 @@ On a Play-enabled emulator, install the candidate through the testing track firs
 python -B play-smoke.py --serial emulator-5556 --installed --output play-track-check.json
 ```
 
-The script checks all 16 links with the app stopped and running. For each of the 32 launches, it inspects the briefing title through Android accessibility. Check that `flaps` opens Half flaps and `reserve` opens Hydraulic loss. It force-stops only this game on the emulator. It sends no gameplay inputs and never uninstalls software or clears app storage. A missing title fails the run. Check the installed WebView and accessibility hierarchy before diagnosing a link failure. A Play-track test still needs live checks on physical phones for score persistence, contract-specific signing, haptics, sharing, touch latency, upgrades, 20-minute frame pacing and thermal behavior.
+The script checks all 18 links with the app stopped and running. For each of the 36 launches, it inspects the briefing title through Android accessibility. Check that `flaps` opens Half flaps and `reserve` opens Hydraulic loss. It force-stops only this game on the emulator. It sends no gameplay inputs and never uninstalls software or clears app storage. A missing title fails the run. Check the installed WebView and accessibility hierarchy before diagnosing a link failure. A Play-track test still needs live checks on physical phones for score persistence, contract-specific signing, haptics, sharing, touch latency, upgrades, 20-minute frame pacing and thermal behavior.
 
 ### Native implementation notes
 

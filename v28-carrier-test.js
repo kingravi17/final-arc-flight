@@ -12,6 +12,8 @@ test('Direct bank training flies the complete Daylight approach at mission speed
   assert.ok(drill.deckDrill.realTime && drill.directBank && drill.practice && drill.pilotView)
   for(const [travel,width] of [[.2,7],[.5,8],[1,10],[0,0]]){
     const f=carrierStart(drill),g=carrierStart(full)
+    assert.equal(g.gear,0)
+    g.gear = 1 // compare against the lesson's preconfigured landing state
     assert.ok(f.directBank && f.t===0 && f.z===-3500 && !f.joined)
     assert.equal(deckLesson({...f,stall:true},drill),null)
     const phases=new Set()
@@ -26,7 +28,7 @@ test('Direct bank training flies the complete Daylight approach at mission speed
       }
       const stick=pulse>0?x:0
       f.stickX=g.stickX=stick
-      const input={x:stick,y:0,throttle:57}
+      const input={x:stick,y:0,gear:1,throttle:f.z>=65?0:57}
       carrierStep(f,drill,input,1/60)
       carrierStep(g,full,input,1/60)
       pulse=Math.max(0,pulse-1)

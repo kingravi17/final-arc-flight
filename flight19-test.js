@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { daily, start, step } from './public/flight.js'
 import { plan, initRoute, routeStep } from './public/route.js'
+import { fuelState } from './public/fuel34.js'
 import { routeSurface } from './public/earth.js'
 import ports from './public/ports.js'
 
@@ -28,6 +29,7 @@ function rig({ real = false, cruise = false, aircraft = 0, practice = true } = {
     c.sector = 1
     c.geo = routeSurface(r)
     Object.assign(f, {
+      ...fuelState(c),
       sector: 1,
       z: r.length / 2 - 5000,
       h: r.cruise,

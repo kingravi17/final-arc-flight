@@ -22,7 +22,7 @@ const dt = 1/60
 const pass = c => (f,t) => {
   const [dir,first,second,pitch] = profile.get(c)
   return {
-    throttle: 57,
+    throttle: 57, gear: 1,
     x: t<first ? dir : t>=28 && t<28+second ? -dir : 0,
     y: t>=44 && t<44+pitch ? 1 : 0,
   }
@@ -47,7 +47,7 @@ test('An approach correction remains distinct from sustained left and right turn
     const f = carrierStart(day)
     let previous = f.heading, unwrapped = 0, t45=0, wrapCount=0
     for (let i=0;i<55*60;i++) {
-      carrierStep(f,day,{x:dir,throttle:90},dt)
+      carrierStep(f,day,{x:dir,gear:1,throttle:90},dt)
       const change = f.heading-previous
       if(Math.abs(change)>180) wrapCount++
       const increment = dir*((change+540)%360-180)
@@ -139,7 +139,7 @@ test('Roll, pitch and heave move the same physical plane at both wheels and all 
   }
   assert.ok(peak>.5)
   const s=carrierStart(storm)
-  Object.assign(s,{z:65,x:0,h:deckHeight(0,65,storm)+.001,roll:13.5})
+  Object.assign(s,{gear:1,z:65,x:0,h:deckHeight(0,65,storm)+.001,roll:13.5})
   carrierStep(s,storm,{},dt)
   assert.equal(s.crash,'Wing strike')
 })
@@ -171,7 +171,7 @@ test('Storm cue response uses ordinary short inputs and runs at human reaction i
         next=t+.25
         const q=carrierCue(s)
         u={x:q==='NUDGE LEFT'?-axis:q==='NUDGE RIGHT'?axis:0,
-          y:q.includes('PULL')?.38:q.includes('NOSE DOWN')?-.38:0, throttle:57}
+          y:q.includes('PULL')?.38:q.includes('NOSE DOWN')?-.38:0, gear:1, throttle:57}
       }
       return u
     })

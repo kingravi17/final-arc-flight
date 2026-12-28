@@ -33,7 +33,7 @@ function flight(id,delay=.3,mode='fly',slider=false){
     if(mode==='straight'||mode==='powerOnly')u.x=0
     u.throttle=lever
     f.lever=lever
-    u.gear=c.takeoff&&f.h>8?0:f.gear
+    u.gear=c.takeoff&&f.h>8?0:active&&['glide','wave'].includes(id)&&f.t>=delay?1:f.gear
     u.flaps=f.flaps
     step(f,c,u,1/60)
     // A single 60 Hz alert can fall between the 10 Hz replay samples.
@@ -43,7 +43,10 @@ function flight(id,delay=.3,mode='fly',slider=false){
     }
     if(f.done||i%6===0)tape.push({...f})
   }
-  assert.ok(f.done,id+' did not terminate')
+  if(id==='turn' && mode==='handsOff'){
+    // Idle on the runway is no longer a timed failure.
+    assert.ok(!f.done && f.rolling && f.h===0 && f.v<3 && f.power===0)
+  }else assert.ok(f.done,id+' did not terminate')
   const report=sortieReport(c,f)
   assert.doesNotThrow(()=>replayMarker(c,tape))
   assert.doesNotThrow(()=>replayMarkers(c,tape))
@@ -121,16 +124,16 @@ test('Local scores survive failed retries and stay separate from ranked progress
   try{
     let html,restart
     const menu=flightOps(s=>html=s,c=>restart=c,k=>saved.get(k),(k,v)=>saved.set(k,v))
-    assert.match(menu.home(),/0 \/ 5 cleared/)
+    assert.match(menu.home(),/0 \/ 7 cleared/)
     assert.equal(menu.open('unknown'),false)
     const first=flight('wave'),second=flight('wave',0,'handsOff')
     menu.result(first.c,first.f,first.tape)
     assert.match(html,/Operation cleared/)
-    assert.match(menu.home(),/1 \/ 5 cleared/)
+    assert.match(menu.home(),/1 \/ 7 cleared/)
     dom['#again'].onclick()
     assert.equal(restart,first.c)
     menu.result(second.c,second.f,second.tape)
-    assert.deepEqual([...saved],[['express26-wave',first.report.score]])
+    assert.deepEqual([...saved],[['express34-wave',first.report.score]])
   }finally{globalThis.document=prior}
 })
 

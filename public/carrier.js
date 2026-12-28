@@ -1,3 +1,4 @@
+import { fuelState, burnFuel } from './fuel34.js'
 import { envelope25 } from './aero25.js'
 
 // Fictional naval jet. Integrate in a frame translating with the ship.
@@ -77,7 +78,9 @@ export function carrierStart(c) {
     wind: cross / kt, headwind: head / kt, heading: crab, crab, yaw: 0, slip: 0,
     roll: 0, rollRate: 0, pitch: 0, pitchRate: 0, attitude, alpha: incidence,
     trimPitch: attitude, trimLift: cl, trimThrust: thrust, stallSpeed: 116,
-    gear: 1, flaps: 1, hook: true, wire: 0, ground: false, rolling: false,
+    // Deck lessons enter mid-approach with the aircraft already configured.
+    ...fuelState(c),
+    gear: c.carrier && !c.deckDrill ? 0 : 1, flaps: 1, hook: true, wire: 0, ground: false, rolling: false,
     sea, deck, deckPitch: Math.atan(pitchRise(0,sea)/150) / rad, deckRoll: deckRoll(0,c),
     clearance: h - deck, glideError: 0, rudder: 0, trim: 0, spoiler: 0,
     turbulence: 0, shear: false, gustTorque: 0, lateralG: 0, dragBrake: 0,
@@ -187,7 +190,7 @@ function airborne(f, u, dt) {
   // brakes on the deck, so retract as soon as a go-around is requested.
   const open = f.sea > 0 && u.brake && !f.bolter && !f.nearStall && f.throttle < 88
   f.spoiler = clamp(f.spoiler + (open ? 1.36 : -2.3) * dt)
-  f.gear = clamp(f.gear + clamp((u.gear ?? 1) - f.gear, -dt / 3, dt / 3))
+  f.gear = clamp(f.gear + clamp((u.gear ?? f.gear) - f.gear, -dt / 3, dt / 3))
   f.flaps = clamp(f.flaps + clamp((u.flaps ?? 1) - f.flaps, -dt / 4, dt / 4))
   const authority = clamp((v / (ref * kt)) ** 2, 0.28, 1.1)
   // A brief nudge commands a precise line-up change. Retain some bank
@@ -328,9 +331,13 @@ function airborne(f, u, dt) {
   // The landing configuration has a load limiter. Dynamic pressure
   // increases turn authority, but cannot command unlimited lift.
   const lift = clamp(q * cl / mass, -.65*g, 2.6*g)
-  const thrust = 2600 + (f.trimThrust - 2600) * (f.power / trimPower) ** 1.8 +
+  const thrust = f.fuelOut ? 0 : 2600 + (f.trimThrust - 2600) * (f.power / trimPower) ** 1.8 +
     45000 * clamp((f.power - 88) / 12) ** 1.4
-  const forward = (thrust - q * cd) / mass
+  // Match the assisted approach detent to current gear drag. At high
+  // power and at idle the fighter responds to the full drag change.
+  const trimAssist = clamp(1 - Math.abs(f.power - trimPower) / 12)
+  const trimReduction = trimAssist * (1-f.gear) * .022 * q
+  const forward = (Math.max(0,thrust-trimReduction) - q * cd) / mass
   const side = q * .019 * f.slip / mass
   const normal = lift * Math.cos(bank) - side * Math.sin(bank)
   const lateral = lift * Math.sin(bank) + side * Math.cos(bank)
@@ -414,7 +421,7 @@ function rollOut(f, c, u, dt) {
     }
     return
   }
-  if (f.vz === 0 || f.t >= 120) return end(f,'No wire caught',false)
+  if (f.vz === 0) return end(f,'No wire caught',false)
   if (!f.bolter) return
   const launch = f.airspeed > 138 && f.power > 78 && f.attitude > 7
   if (launch || !overDeck(f.x, f.z)) {
@@ -474,17 +481,14 @@ function checkApproach(f, prevZ, prevHeight, oldDeck, dt, c) {
        (f.z< -350 || Math.abs(f.x)>170)) f.circuit28=true
     if(f.circuit28&&f.z> -7300&&f.z< -220&&Math.abs(f.x)<190&&Math.abs(f.yaw)<15&&f.vz>0)
       f.circuit28=false
-    if(f.circuit28) {
-      if(f.t>(f.directBank?210:120) || Math.hypot(f.x,f.z)>11800 || f.airspeed>270)
-        return end(f,f.airspeed>270?'Overspeed':'Outside circuit',false)
-      return
-    }
+    if(Math.abs(f.x)>170 || f.z< -7400) f.circuit28=true
+    if(f.circuit28) return
   }
   if (f.z > wires[3] + hookArm) f.bolter = true
   if (f.z > 300 && (f.h > 4 || (f.h >= 0 && f.vs > 0))) {
     return end(f, f.contact ? 'Bolter - safe climb' : 'Wave-off - safe climb', false)
   }
-  if (f.t > (f.directBank ? 210 : 120) || f.z > 680 || f.z < -7400 || Math.abs(f.x) > 3600 || f.airspeed > 270)
+  if ((c.deckDrill && f.t > (f.directBank ? 210 : 120)) || (f.contact && f.z > 680))
     return end(f, 'Missed carrier', false)
 }
 
@@ -506,7 +510,8 @@ function tick(f, c, u, dt) {
   f.t += dt
   sampleWind(f, c)
   f.throttle = clamp(u.throttle ?? f.throttle, 0, 100)
-  const target = f.wire ? 0 : f.throttle
+  burnFuel(f,c,dt)
+  const target = f.fuelOut || (f.wire && c.deckDrill) ? 0 : f.throttle
   // Low spool speeds respond slowly. Rapid lever reversals cannot skip
   // the rotor inertia or instantaneously change the jet's momentum.
   const spool = target > f.power ? 1.02 + .83*clamp(f.power / trimPower) : 2.65
@@ -574,7 +579,7 @@ export function carrierCue(f) {
   if (f.vs < -7) return 'SINK · PULL UP'
   if (f.h < 2 && f.z < 0) return 'LOW · PULL UP'
   if (!f.hook) return 'HOOK UP · LOWER'
-  if (f.gear < 0.99) return 'LOWER GEAR'
+  if (f.gear < 0.99 && f.h < 152.4) return 'LOWER GEAR'
   if (f.circuit28 && f.airspeed>245)return 'FAST · EASE POWER'
   if (f.circuit28 && f.h<35 && f.vs<0)return 'LOW · PULL UP'
   if (f.circuit28 && Math.abs(f.deckBearing)>12)

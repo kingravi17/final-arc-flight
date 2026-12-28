@@ -1,3 +1,4 @@
+import { burnFuel } from './fuel34.js'
 import { airframe } from './fleet.js'
 import { clamp, windAt, turnBank, wrapHeading } from './flight.js'
 const kt = 0.514444,
@@ -6,6 +7,7 @@ export const departureSpeed = (profile) => profile.ref + 25
 // Reduced-order cruise model. Indicated speed is converted to true speed at
 // pressure altitude. Wind changes ground track without changing commanded IAS.
 export function enroute(f, c, u, dt) {
+  burnFuel(f,c,dt)
   const profile = airframe(c)
   const d = f.d,
     s = f.s,
@@ -50,13 +52,16 @@ export function enroute(f, c, u, dt) {
     u.y = clamp((desired - f.vs) * 0.16, -1, 1)
     u.x = bank / 25
   }
-  f.power = follow(f.power, u.throttle, 0.85 * profile.spool)
+  f.power = follow(f.power, f.fuelOut ? 0 : u.throttle, 0.85 * profile.spool)
   const prevRoll = f.roll
   f.roll = follow(f.roll, bank, 1.65 * profile.roll)
   f.rollRate = (f.roll - prevRoll) / dt
   // Limit changes in vertical speed and attitude instead of applying an
   // instantaneous pitch change on a stick reversal or an AP handoff.
-  const stickVS = clamp(slope * f.vz + u.y * 26, -35, 30)
+  // In an unpowered glide the aeroplane has to trade altitude for
+  // airspeed. Pitching up slows it down instead of granting free height.
+  const unpoweredSink = -before / 15.5 - addedDrag * 2.8
+  const stickVS = clamp((f.fuelOut ? unpoweredSink : slope * f.vz) + u.y * 26, -35, 30)
   const requestedVS = f.ap
     ? desired
     : Math.min(stickVS, Math.max(0, (13200 - alt) * 0.08))
@@ -69,7 +74,9 @@ export function enroute(f, c, u, dt) {
   const nextVS = delta(f.vs, follow(f.vs, climbVS, 0.8), 6.5)
   const verticalG = (nextVS - f.vs) / (9.81 * dt)
   f.vs = nextVS
-  const acceleration = (f.power - 46 - f.vs * 1.65) * response
+  const acceleration = f.fuelOut
+    ? addedDrag + 9.81 * (unpoweredSink - f.vs) / before / kt
+    : (f.power - 46 - f.vs * 1.65) * response
   // The pilot can unload before full reattachment. Reducing incidence
   // cuts the drag penalty, letting descent and thrust restore energy.
   const unloading = f.ap ? 1 : clamp(-u.y * 1.6)
@@ -126,7 +133,7 @@ export function enroute(f, c, u, dt) {
   const flap =
     d < 12200 && aboveRef < 20 ? 1 : d < 20500 && aboveRef < 35 ? 0.5 : 0
   u.flaps = f.selectedFlaps ?? flap
-  u.gear = f.selectedGear ?? (d < 14500 && aboveRef < 25 ? 1 : 0)
+  u.gear = f.selectedGear ?? (f.ap && !c.mission && d < 14500 && aboveRef < 25 ? 1 : 0)
   f.flaps = delta(f.flaps, u.flaps, 0.125)
   f.gear = delta(f.gear, u.gear, 0.2)
   Object.assign(f, {
@@ -135,13 +142,8 @@ export function enroute(f, c, u, dt) {
     speedBug: speed,
     clearance: f.h - floor,
   })
-  if (f.h <= floor || Math.abs(f.x) > 65000) {
+  if (f.h <= floor) {
     f.done = true
-    f.crash =
-      Math.abs(f.x) > 65000
-        ? 'Missed runway'
-        : c.geo.ground(f.x, f.z) === 7
-          ? 'Water impact'
-          : 'Terrain strike'
+    f.crash = c.geo.ground(f.x, f.z) === 7 ? 'Water impact' : 'Terrain strike'
   }
 }

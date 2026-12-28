@@ -1,6 +1,11 @@
 // Local scenarios share the normal 60 Hz flight model, cameras and input.
 // Keep the scenario on the configuration. Mutable telemetry belongs to the jet
 // so that a retry starts clean and an earlier replay frame remains unchanged.
+import {mountBriefRadio} from './radio34.js'
+import {
+  goArounds, goAroundDispatch, goAroundProgress, goAroundCue, gearCue34,
+  goAroundHud, goAroundScore, goAroundTip, goAroundFacts,
+} from './goaround34.js'
 import ports from './ports.js'
 import {airframe} from './fleet.js'
 import {
@@ -20,9 +25,9 @@ const profiles=[
   {
     id:'wave',name:'Runway closed',airport:'SIN',type:'Go-around',level:'Easy',duration:49,
     objective:'Cross the cyan ring, then climb back to 500 ft without touching down.',
-    plan:['Start 28 m left. Bank right briefly and centre the stick on RELEASE.','Hold 48% through the ring. On GO AROUND slide to full power or hold W.','Let the jet climb above the runway. Follow any bank cues to stay centred.'],
+    plan:['Lower the gear or press G. Bank right briefly and centre the stick on RELEASE.','Hold 48% through the ring. On GO AROUND slide to full power or hold W.','Let the jet climb above the runway. Follow any bank cues to stay centred.'],
     opts:{aircraft:1,time:'Night',offset:-28,gates:[{z:-1050,x:0,h:70.7,radius:22}]},
-    initial:{z:-2300,h:136.2},
+    initial:{z:-2300,h:136.2,gear:0},
   },
   {
     id:'drop',name:'Lifeline',airport:'SXM',type:'Air drop',level:'Medium',duration:41,
@@ -52,10 +57,11 @@ const profiles=[
   {
     id:'glide',name:'Silent final',airport:'MLE',type:'Power loss',level:'Expert',duration:52,
     objective:'Glide over the lagoon and stop safely with both engines out.',
-    plan:['Thrust and reverse are unavailable. Stay straight with the stick centred as the sink rate increases.','At 50 ft pull down for about 1½ seconds, then release to avoid a stall.','Hold BRAKE or Space after touchdown. A bounce can put you back in the air.'],
+    plan:['Lower the gear or press G. Keep the stick centred. Thrust and reverse are unavailable.','At 50 ft pull down for about 1½ seconds, then release to avoid a stall.','Hold BRAKE or Space after touchdown. A bounce can put you back in the air.'],
     opts:{aircraft:0,time:'Day',target:1320},
-    initial:{z:-1400,h:175,v:145,power:0,groundSpeed:145},powerOut:true,trim:-2.1,
-  }
+    initial:{z:-1400,h:175,v:145,power:0,groundSpeed:145,gear:0},powerOut:true,trim:-2.1,
+  },
+  ...goArounds
 ]
 const operations=[...profiles,...emergencies]
 
@@ -74,7 +80,7 @@ function initialFor(m){
   return {...m.initial,gear:0,power:48-wheelDrag/(1980*boost)}
 }
 
-export function sortieFlight(id,pilotView=false){
+export function sortieFlight(id,pilotView=false,seed){
   if(id==='flaps')return flapsFlight(pilotView)
   if(id==='reserve')return reserveFlight(pilotView)
   const def=operations.find(m=>m.id===id)
@@ -83,6 +89,7 @@ export function sortieFlight(id,pilotView=false){
   return {
     a,practice:true,seed:26593,offset:0,cross:0,head:0,gust:0,wet:false,
     objective:0,target:1500,side:1,vis:'Clear',pilotView,...def.opts,
+    ...(def.goAround?goAroundDispatch(id,seed):{}),
     sortie:{...def,initial:initialFor(def),hud,pause,progress,
       highlight:def.highlight || (def.opts.gates?tape=>{
         // A failed departure can follow a successful last gate.
@@ -117,6 +124,14 @@ function drift(p,age){
     z:p.z + p.head*s + (p.vz-p.head)*blend,
     h:zone.level+(s>=p.t?0:Math.max(0,p.h-p.vt*s+(p.vs+p.vt)*blend))
   }
+}
+// Recompute the rescue envelope from the recorded release state.
+export function validDrop34(p,seconds){
+  if(!p||p.tau!==1.42||p.vt!==10.6||!(p.when>0&&p.h>0&&p.t>0&&p.t<80))return false
+  const expected=(p.h+(p.vs+p.vt)*p.tau*(1-Math.exp(-p.t/p.tau)))/p.vt
+  return Math.abs(p.when+p.t-seconds)<.05 && Math.abs(expected-p.t)<.05 &&
+    Math.abs(p.wind)<22 && Math.abs(p.head)<22 && Math.abs(p.vs)<85 &&
+    Math.hypot(p.vx,p.vz)<220 && aim({package26:p}).miss<=zone.r
 }
 function aim(f){
   const start=f.package26 || releaseState(f)
@@ -158,6 +173,7 @@ function progress(c,f,u,dt){
   const id=c.sortie.id
   if(f.crash || f.failed || f.cleared26) return
   if(f.stall)f.hadStall26=true
+  if(c.sortie.goAround)return goAroundProgress(c,f,u,dt)
   if(c.sortie.emergency){
     const reason=emergencyProgress(c,f,u,dt,updateBearing)
     if(reason!=null) finish(f,reason)
@@ -217,6 +233,10 @@ function progress(c,f,u,dt){
     if(id==='scan'&&f.passed===c.gates.length) return finish(f)
   }
   if(id==='wave' && f.passed){
+    if(!f.configured34){
+      if(f.gear<1-1e-8)return finish(f,'Gear not locked at ring')
+      f.configured34=true
+    }
     if(f.power>89&&f.respond26==null)f.respond26=f.t-f.ringPasses[0].t
     f.low26=Math.min(f.low26??f.h,f.h)
     if(f.z>2650)return finish(f,'Climb too late')
@@ -238,10 +258,13 @@ function stripe(f,dx){
 export function sortieCue(c,f,keyTips=true){
   if(c.sortie.id==="flaps")return flapsCue(c,f,keyTips)
   if(c.sortie.id==="reserve")return reserveCue(f,keyTips)
+  if(c.sortie.goAround)return goAroundCue(c,f,keyTips)
   if(c.sortie.emergency)return emergencyCue(c,f,keyTips)
   const id=c.sortie.id
   if(id==='glide'){
     if(f.ground)return ['WHEEL BRAKES',keyTips?'HOLD BRAKE · SPACE':'HOLD BRAKE']
+    const gear=gearCue34(f,keyTips)
+    if(gear)return ['NO POWER · GLIDE',gear]
     if(f.bounce)return ['BOUNCE','RELEASE STICK']
     if(f.h<15.24)return ['SINK · FLARE NOW',(f.pull26||0)>1.46?'RELEASE STICK':'PULL DOWN ↓']
     return ['NO POWER · GLIDE',f.h<26?'PULL AT 50 FT':'CENTRE STICK']
@@ -267,6 +290,7 @@ export function sortieCue(c,f,keyTips=true){
   const i=f.passed||0,g=c.gates[i]
   if(id==='wave'){
     const bank=bearingCue(f,-f.x)
+    if(g&&f.gear<1e-8)return ['FINAL · 48%',gearCue34(f,keyTips)]
     if(g)return ['RING · '+n(g.z-f.z)+' M',f.z>-1350&&bank==='HOLD 48%'?'READY · GO AROUND':bank]
     return ['GO AROUND · 500 FT',(f.lever??f.power)<95||f.power<89?(keyTips?'FULL POWER · W':'FULL POWER'):
       bank==='HOLD 48%'?'HOLD FULL POWER':bank]
@@ -293,8 +317,9 @@ function hud(c,f,set,alert,keyTips=!globalThis.matchMedia?.('(pointer: coarse)')
     set('airWind', 'AUTO LEVEL')
   if(id==='turn') set('airWind','LEVEL AT 500 FT')
   if(id==='drop') set('airWind','WIND → 4 KT')
+  if(c.sortie.goAround)goAroundHud(c,f,set)
   if(c.sortie.emergency)set('airWind',emergencyStatus(c,f))
-  if(!alert || id==='gear' && alert==='GEAR NOT DOWN' ||
+  if(!alert || (id==='gear'||id==='wave'||id==='glide'||c.sortie.goAround) && alert==='GEAR NOT DOWN' ||
       id==='glide' && alert==='SINK RATE' && f.h<26)set('airPrompt',action)
 }
 function instructions(m,keys=!globalThis.matchMedia?.('(pointer:coarse)').matches){
@@ -316,6 +341,9 @@ function pause(c,f,keys=!globalThis.matchMedia?.('(pointer:coarse)').matches){
 
 function failureTip(c,f){
   if(f.crash==='Stall'||f.hadStall26)return 'Release the pull earlier. Keep airspeed above the stall warning.'
+  if(c.sortie.goAround)return goAroundTip(c,f)
+  if((f.crash==='Gear up'&&c.sortie.id==='glide')||f.failed==='Gear not locked at ring')
+    return 'Lower the gear at the start of final approach. Wait five seconds for the wheels to lock.'
   if(c.sortie.emergency)return emergencyTip(c,f)
   if(c.sortie.drop){
     if(!f.package26)return 'Tap DROP when the timer reaches zero.'
@@ -335,7 +363,7 @@ function failureTip(c,f){
 
 // Failed checks have zero points. Keep the actual readings alongside the limits.
 export function failureFacts(c,f){
-  const {id}=c.sortie, rows=[]
+  const {id}=c.sortie, rows=c.sortie.goAround?goAroundFacts(c,f):[]
   if(id==='brakes' && f.firstLock33!=null){
     rows.push('First lock at '+Math.round(f.firstLock33)+' kt',
       'Locked '+f.skid32.toFixed(1)+' s · Limit 3.0 s')
@@ -381,7 +409,8 @@ export function sortieReport(c,f){
   }
   const id=c.sortie.id
   if(ok){
-    if(c.sortie.emergency)emergencyScore(c,f,add)
+    if(c.sortie.goAround)goAroundScore(c,f,add)
+    else if(c.sortie.emergency)emergencyScore(c,f,add)
     else if(id==='wave'){
       const g=f.ringPasses[0]
       const side=(x,y=0)=>Math.max(abs(x),abs(y))<.05?'centred':
@@ -499,6 +528,8 @@ function rescueBoat(T,scene){
 }
 
 const glyphs={
+  reject:'M3 7L15 23H23L38 5M28 5H38V15M1 29H41M16 26V29M23 26V29',
+  tower:'M12 30H30M16 30V18H26V30M14 18L9 10H33L28 18M21 2V10M17 6Q13 5 14 2M25 6Q29 5 28 2',
   reserve:'M4 27H38M9 24L33 12L31 5L6 18ZM16 27V20M31 28V14',
   flaps:'M3 16L25 9V17L3 21ZM28 17L38 24L36 28L25 20ZM30 6V12L37 10',
   wave:'M3 7L14 16Q23 24 29 15L37 4M27 6L37 4L39 14M3 25H39',
@@ -514,6 +545,8 @@ const art=m=>m.art||'op26-'+m.id+'.webp'
 const glyph=m=>`<svg aria-hidden="true" viewBox="0 0 42 34" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="2"><path d="${glyphs[m.id]}"/></svg>`
 function map26(m){
   const paths={
+    reject:'M8 10L95 55H149L246 7',
+    tower:'M8 9L95 40Q121 50 148 39L246 8',
     reserve:'M8 12L98 49Q118 59 140 59H244',
     flaps:'M8 12L75 18L167 54Q183 59 196 59H246',
     drop:'M8 14h154m0 0q33 0 40 18t3 30',
@@ -525,7 +558,7 @@ function map26(m){
     engine:'M8 58H72Q94 58 110 53L248 9',
     brakes:'M8 15L87 52Q102 59 120 59H246'
   }
-  const marks={reserve:[[43,25],[116,55],[170,59],[217,59]],flaps:[[76,18],[128,39],[178,57]],drop:[[205,62]],wave:[[103,48]],turn:[[143,55]],scan:[[65,14],[145,33],[216,50]],glide:[[166,57]],
+  const marks={reject:[[95,55],[149,55],[236,12]],tower:[[121,45],[236,12]],reserve:[[43,25],[116,55],[170,59],[217,59]],flaps:[[76,18],[128,39],[178,57]],drop:[[205,62]],wave:[[103,48]],turn:[[143,55]],scan:[[65,14],[145,33],[216,50]],glide:[[166,57]],
     gear:[[28,14],[69,26],[174,57]],engine:[[110,53],[149,41],[246,10]],brakes:[[100,57],[136,59],[169,59],[196,59],[246,59]]}
   return `<svg class="op26-map" viewBox="0 0 260 70" aria-hidden="true">
   <path d="M3 15H257M3 35H257M3 55H257M45 3V67M110 3V67M175 3V67M240 3V67" stroke="#dbfff71d"/>
@@ -544,7 +577,9 @@ function dropMap(f){
 
 export function flightOps(page,launch,get,save,replay,prepare,checkFlight){
   const $=s=>document.querySelector(s)
-  const best=m=>Math.max(0,Math.min(1000,Number(get('express26-'+m.id))||0))
+  // Retain previous scores separately when the required inputs change.
+  const key=(m,seed=Math.floor(Date.now()/86400000))=>(['wave','glide'].includes(m.id)||m.goAround?'express34-':'express26-')+m.id+(m.goAround?'-'+seed:'')
+  const best=(m,seed)=>Math.max(0,Math.min(1000,Number(get(key(m,seed)))||0))
   const done=(group=profiles)=>group.filter(m=>best(m)>0).length
   const emergencyCount=()=>done(emergencies)
   const groupFor=m=>m.emergency?emergencies:profiles
@@ -586,8 +621,8 @@ export function flightOps(page,launch,get,save,replay,prepare,checkFlight){
     </button>`
   }
   function home(extra=''){
-    return `<section class="op26-board" aria-labelledby="op26-title"><div class="op26-head"><h2 id="op26-title">Special operations</h2><span>${done()} / 5 cleared</span></div>
-    <div class="op26-grid">${[1,0,2,3,4].map(i=>tile(profiles[i])).join('')}</div>${extra}</section>`
+    return `<section class="op26-board" aria-labelledby="op26-title"><div class="op26-head"><h2 id="op26-title">Special operations</h2><span>${done()} / ${profiles.length} cleared</span></div>
+    <div class="op26-grid">${[1,5,6,0,2,3,4].map(i=>tile(profiles[i])).join('')}</div>${extra}</section>`
   }
   function bind(){
     for(const m of profiles)$('#op26-'+m.id).onclick=()=>brief(m)
@@ -613,13 +648,14 @@ export function flightOps(page,launch,get,save,replay,prepare,checkFlight){
         <div class="op26-foot">
           <button aria-label="Previous operation" id="prevOp26">←</button>
           ${m.emergency?'<button id="cases32">All emergencies</button>':
-            `<small>${value?'Best '+value+' / 1,000 · ':'Local bests · '}Unranked</small>`}
+            `<small>${value?'Local best '+value+' / 1,000':'No local best yet'}</small>`}
           <button aria-label="Next operation" id="nextOp26">→</button>
         </div>
       </div>
     </section>`)
+    mountBriefRadio(c,$('.op26-read'))
     $('#op26View').selectedIndex=cockpit?1:0
-    $('#launch26').onclick=()=>launch(sortieFlight(m.id,$('#op26View').selectedIndex===1))
+    $('#launch26').onclick=()=>launch(sortieFlight(m.id,$('#op26View').selectedIndex===1,c.seed))
     if(m.emergency)$('#cases32').onclick=()=>emergencyBoard($('#op26View').selectedIndex===1)
     const browse=d=>brief(group[(i+d+group.length)%group.length],$('#op26View').selectedIndex===1)
     $('#prevOp26').onclick=()=>browse(-1)
@@ -627,9 +663,9 @@ export function flightOps(page,launch,get,save,replay,prepare,checkFlight){
     prepare?.(c.a,c)
   }
   function result(c,f,tape){
-    const m=c.sortie, old=best(m), summary=sortieReport(c,f)
+    const m=c.sortie, old=best(m,c.seed), summary=sortieReport(c,f)
     const {ok,score,rows,tip}=summary
-    if(ok&&score>old)save('express26-'+m.id,score)
+    if(ok&&score>old)save(key(m,c.seed),score)
     const group=groupFor(m)
     const next=group[(group.findIndex(p=>p.id===m.id)+1)%group.length]
     const labels=ok?rows.map(r=>`<div><small>${r.label}</small><b>${r.score} / ${r.max}</b><span>${r.detail}</span></div>`).join(''):''
@@ -637,7 +673,7 @@ export function flightOps(page,launch,get,save,replay,prepare,checkFlight){
     <div class="op26-report">
       <div class="op26-head"><h3>${m.name}</h3><span>${f.t.toFixed(1)} s</span></div>
       <h2>${ok?'Operation cleared':f.crash || f.failed || 'Target missed'}</h2>
-      <div class="op26-score"><strong>${score}</strong> / 1,000 <small>${score>old?'New best':old?'Best '+old:'Unranked'}</small></div>
+      <div class="op26-score"><strong>${score}</strong> / 1,000 <small>${score>old?'New local best':old?'Local best '+old:'No local best yet'}</small></div>
       ${m.drop && f.miss26!=null?dropMap(f):''}
       <p>${tip}</p>
       ${m.emergency?`<button id="cases32">All emergencies · ${done(group)} / ${group.length}</button>`:

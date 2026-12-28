@@ -1,4 +1,4 @@
-# Final Arc mobile game · V32.0.3
+# Final Arc mobile game · V33.6.0
 
 [Store listing and review notes](listing/Store.md) · [Privacy](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/privacy.html) · [Support](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/support.html) · [Online game](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/)
 
@@ -8,7 +8,7 @@ The release script writes the local verification report to `mobile/Artifacts.md`
 
 The included source builds two native app targets with local, installation-time game assets. Android uses the system WebView. Apple uses WKWebView and a local URL scheme. Cloud rankings, opt-in flight sync and live weather require connectivity. The game, all bundled airports, conditions, local records and replay work from the app package. The host handles sharing a score card or text, exporting logs, haptic feedback and app backgrounding. A native build never downloads a replacement game from the Worker. Web updates require a new store build to reach installed apps.
 
-The source contains **no production signing key, Apple team or Google Play enrollment**. The bundled privacy and support pages include an email contact. Verify that the inbox works before publishing. `games.finalarc.flight` is proposed. Confirm availability with the publishing accounts before committing to an ID. Android and Apple IDs do not require the same value. Keep them stable after release. Each app has independent data storage and will create its own pilot ID. Shared standings use the existing Worker.
+The source contains **no production signing key, Apple team or Google Play enrollment**. The bundled privacy and support pages include an email contact. Verify that the inbox works before publishing. `games.finalarc.flight` is proposed. Confirm availability with the publishing accounts before committing to an ID. Android and Apple IDs do not require the same value. Keep them stable after release. Each app stores its own local history and generates a fresh receipt per run. Shared standings use the existing Worker.
 
 ## Emergency flights
 
@@ -17,6 +17,13 @@ Choose **Emergency flights** to practise five incidents with prompts. **Emergenc
 - In **Half flaps** at San Francisco, tap FLAPS once for 50%. Set power to 30%, then raise it to 45% at 150 kt. Cross the 1 km gate at 146–154 kt and within 30 ft of the glide path. Hold 50% flaps through touchdown.
 - In **Hydraulic loss** at Madeira, tap SPLR to arm the backup spoilers before touchdown. Once the wheels settle, tap REV and hold BRAKE. Tap REV again near 60 kt and keep braking to stop before 1,600 m.
 - On the Sydney departure in **Surprise check**, watch for an ABORT call before rotation. Close the throttles and hold the brake to stop before 1,320 m. If there is no call, rotate at 136 kt.
+
+## New go-around missions
+
+- **Touch and go** starts on final at Chennai. Lower the gear. Touch down in the first 700 m. When the wheels settle, use full thrust and leave the brake alone. Pull at 136 kt and release after liftoff.
+- **Late clearance** starts in Mumbai. Lower the gear and wait for the tower before adding power. Pull briefly and release as the nose rises. Climb to 500 ft without touching down.
+
+The winds and tower call change with the UTC date. Retry uses the same dispatch.
 
 ## Touch controls
 
@@ -42,6 +49,8 @@ The browser accepts each code at `/refresh?mission=CODE`. The mobile targets reg
 | drop | Lifeline | Drop a life raft near a rescue boat |
 | turn | Monsoon turn | Depart Kochi and hold the requested heading |
 | scan | Valley survey | Complete three level-wing scans at Innsbruck |
+| reject | Touch and go | Touch down in Chennai and take off again |
+| tower | Late clearance | Wait for the tower call and climb away over Mumbai |
 | glide | Silent final | Land and stop over the Malé lagoon without engine power |
 | carrier | Catch the wire | Fly the daylight carrier approach |
 | crosswind | Crosswind watch | Arrest on the ship at dusk |
@@ -145,6 +154,6 @@ The Android origin is `https://appassets.androidplatform.net`. Apple uses `final
 
 - Check offline cold launch with airplane mode enabled on first start. Verify an approach, carrier mission, repeated retry, two-finger controls, crash, replay and export. Confirm no install page appears.
 - On the actual apps, check foreground and background audio, haptics, native share, phase changes, resize/cutouts, scrollable results, alert presentation, iPad share popover and Windows/Android back behavior.
-- On staging check callsigns, verification receipts, consent refusal, synchronization after opt-in, disconnection/reconnection, withdrawal, export and deletion. Verify no score is published without explicit action. Verify the origins directly on the devices.
+- On staging check anonymous and explicitly named scores, verification receipts, consent refusal, synchronization after opt-in, disconnection/reconnection, withdrawal, export and deletion. Verify no score is published without explicit action. Verify the origins directly on the devices.
 - Check an install and upgrade on store testing tracks. Follow a full 20-minute route on a midrange Android and iPhone. Record battery, heat, frame pacing and memory. No desktop emulation result is a device certification.
 - Public listing images in this folder are **drafts from browser emulation of the packaged game**. Verify or replace them with physical-device or official-simulator captures of the shipping archive before submission.

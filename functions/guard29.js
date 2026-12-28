@@ -33,7 +33,7 @@ export async function gateway(request,forward) {
   const origin=request.headers.get('Origin')
   const {pathname}=url
   if (!validIdentity(request,url.searchParams))return fail(400)
-  const deletion=pathname==='/api/erase'
+  const deletion=pathname==='/api/erase'||(pathname==='/api/runs'&&request.method==='DELETE')
   if (!['GET','POST','DELETE'].includes(request.method) || (request.method==='DELETE')!==deletion)
     return fail(405)
   if (request.method==='GET')return forward(request)
@@ -41,7 +41,7 @@ export async function gateway(request,forward) {
     origin!=='finalarc://localhost')return fail(403)
   if (request.headers.has('content-encoding'))return fail(415)
   try{
-    const body=await readBounded(request,deletion?0:pathname==='/api/log'?10000:2048)
+    const body=await readBounded(request,deletion?0:pathname==='/api/runs'?14000:pathname==='/api/log'?10000:2048)
     if(body===null)return fail(413)
     const headers=new Headers(request.headers)
     headers.delete('content-length')

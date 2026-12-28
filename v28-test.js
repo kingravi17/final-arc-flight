@@ -91,7 +91,7 @@ test('Direct bank responds consistently across frame rates. A light correction c
   assert.deepEqual(rows[0].trace,rows[2].trace)
   assert.deepEqual(rows[1].trace,rows[2].trace)
   const f=carrierStart(direct)
-  for(let i=0;i<4400&&!f.done;i++)carrierStep(f,direct,{x:i>=60&&i<66?1:0,throttle:57},dt)
+  for(let i=0;i<4400&&!f.done;i++)carrierStep(f,direct,{x:i>=60&&i<66?1:0,gear:1,throttle:f.wire?0:57},dt)
   assert.ok(f.wire && carrierGrade(f).score>800)
 })
 test('Direct guidance allows time to release. Delayed cue followers can finish the daylight landing.',()=>{
@@ -102,7 +102,7 @@ test('Direct guidance allows time to release. Delayed cue followers can finish t
       const cue=carrierCue(f)
       if(cue!==last){changes++;last=cue}
       q.push(cue==='NUDGE RIGHT'?travel:cue==='NUDGE LEFT'?-travel:0)
-      carrierStep(f,direct,{x:q.length>lag?q.shift():0,throttle:57},dt)
+      carrierStep(f,direct,{x:q.length>lag?q.shift():0,gear:1,throttle:f.wire?0:57},dt)
     }
     assert.ok(f.wire && changes<26,JSON.stringify({travel,lag,changes,wire:f.wire}))
   }
@@ -120,7 +120,7 @@ test('Power-on assisted turns roll out gently instead of commanding a full count
     assert.ok(Math.abs(f.roll)<2 && f.yaw*sign>10)
   }
 })
-test('The extra circuit budget survives recapture of final and expires in both modes',()=>{
+test('Carrier circuits and recaptured finals can continue past the former timer while fuel lasts',()=>{
   for (const mode of [direct,day]){
     const f=carrierStart(mode),end=mode.directBank?210:120
     Object.assign(f,{t:end-1,circuit28:true,z:-7550})
@@ -130,7 +130,7 @@ test('The extra circuit budget survives recapture of final and expires in both m
     carrierStep(f,mode,{throttle:57},dt)
     assert.ok(!f.done && !f.circuit28)
     for(let i=0;i<64;i++)carrierStep(f,mode,{throttle:57},dt)
-    assert.ok(f.done && f.failed)
+    assert.ok(!f.done && !f.failed && f.fuelKg < f.startFuelKg && f.t > end)
   }
 })
 
@@ -146,6 +146,6 @@ test('An extended turn in storm does not command a hard correction on release, e
 })
 test('On top of the wire the rapidly changing bearing does not call for an extra bank',()=>{
   const f=carrierStart(direct)
-  Object.assign(f,{z:69,deckBearing:-82,lineCue:0,x:3,t:59})
+  Object.assign(f,{z:69,gear:1,deckBearing:-82,lineCue:0,x:3,t:59})
   assert.equal(carrierCue(f),'HOLD · NO FLARE')
 })

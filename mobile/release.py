@@ -9,7 +9,7 @@ from verify import DIST, project, validate
 WORK=ROOT.parents[2]/'work'
 CACHE=WORK/'native25'
 LIST=ROOT/'listing'
-ROUTES={'carrier','crosswind','storm','drop','glide','wave','turn','scan','energy','qualify','emergency','gear','engine','brakes','flaps','reserve'}
+ROUTES={'carrier','crosswind','storm','drop','glide','wave','turn','scan','energy','qualify','emergency','gear','engine','brakes','flaps','reserve','reject','tower'}
 def check(condition,message):
     if not condition:
         raise RuntimeError(message)
@@ -86,7 +86,7 @@ def tests(folder):
                  'fighter30-test.js','calibration30-test.js','control301-test.js',
                  'fleet32-test.js','emergency32-test.js','route32-test.js','surprise32-test.js',
                  'instruments33-test.js','traction33-test.js','flaps33-test.js',
-                 'reserve33-test.js','mixed33-test.js'):
+                 'reserve33-test.js','mixed33-test.js','goaround34-test.js'):
         source=(ROOT.parent/name).read_text(encoding='utf-8-sig')
         # Extracted assets are already at the root. Only rewrite the import prefix.
         source=source.replace("'./public/","'./").replace("readFileSync('public/","readFileSync('")

@@ -1,3 +1,4 @@
+import { shadowSlopes37 } from './daylight37.js'
 import * as T from './three.js'
 import { random } from './flight.js'
 
@@ -298,6 +299,7 @@ export function parkedStands(c, scene, safe, boxes, contact) {
     livery = mesh(paint, false)
   jets.name = 'Parked jets'
   scene.add(jets, livery)
+  if(typeof document!=='undefined')jets.add(standShade(c,occupied))
   const now = new T.Object3D()
   const palette = [
     0x194687, 0xd33134, 0x089086, 0x802546, 0xe9721b, 0x1c375c, 0x3885be,
@@ -370,4 +372,79 @@ export function parkedStands(c, scene, safe, boxes, contact) {
     g.restore()
   })
   g.restore()
+}
+
+// The coarse airport texture still anchors distant stands. This single
+// transparent batch adds local tyre contact and projected airframe shade
+// at sub-metre resolution. Nothing is rendered into a shadow map per frame.
+function standShade(c,slots){
+  const canvas=document.createElement('canvas')
+  canvas.width=512
+  canvas.height=256
+  const g=canvas.getContext('2d')
+  g.scale(256/48,256/48)
+  g.translate(24,24)
+  const spot=(x,z,w,d,opacity)=>{
+    g.save()
+    g.translate(x,z)
+    g.scale(w,d)
+    const gradient=g.createRadialGradient(0,0,0,0,0,1)
+    for(const [r,a] of [[0,1],[.26,.87],[.64,.31],[1,0]])
+      gradient.addColorStop(r,'rgba(7,12,20,'+opacity*a+')')
+    g.fillStyle=gradient
+    g.fillRect(-1,-1,2,2)
+    g.restore()
+  }
+  // Local axes and contact points match the model above.
+  spot(0,0,5.8,21,.53)
+  spot(0,2,19,5.6,.29)
+  spot(0,-14,1.65,1.35,.86)
+  for(const s of [-1,1]){
+    spot(s*3.65,2,2.1,1.8,.88)
+    spot(s*5.6,-2,2.85,4.25,.6)
+  }
+  g.translate(48,0)
+  const cast=c.time==='Night'?.14:c.vis==='Fog'?.19:c.vis==='Haze'?.36:.48
+  g.globalAlpha=cast
+  g.filter='blur(2.5px)'
+  g.fillStyle='#0b1624'
+  g.beginPath()
+  g.moveTo(0,-18.8)
+  const half=[[1.9,-15],[2,-4.3],[4.3,-3],[4.3,-4.2],[6.9,-4.2],
+    [6.9,-1.5],[17.8,4.2],[17.8,5.7],[2,4.1],[1.7,12],[6.7,16.7],
+    [6.7,18],[1,16.1],[0,19]]
+  for(const [u,v] of half)g.lineTo(u,v)
+  for(const [u,v] of half.reverse())g.lineTo(-u,v)
+  g.closePath()
+  g.fill()
+  const slope=shadowSlopes37(c)
+  const xyz=[],uv=[],indices=[]
+  for(const o of slots)for(const layer of [0,1]){
+    const base=xyz.length/3
+    // Interpolate a short grid over the site's actual apron grade.
+    for(let iz=0;iz<=4;iz++)for(let ix=0;ix<=4;ix++){
+      const u=(ix-2)*12*o.scale,v=(iz-2)*12*o.scale
+      const h=layer*3.65*o.scale
+      const x=o.x+o.cs*u-o.sn*v+h*slope.east
+      const z=o.z+o.sn*u+o.cs*v+h*slope.forward
+      xyz.push(x,c.geo.altitude(x,z)+.17,-z)
+      uv.push((ix/4+layer)/2,1-iz/4)
+      if(ix<4&&iz<4){
+        const k=base+ix+5*iz
+        indices.push(k,k+1,k+5,k+1,k+6,k+5)
+      }
+    }
+  }
+  const geometry=new T.BufferGeometry()
+  geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+  geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+  geometry.setIndex(indices)
+  const map=new T.CanvasTexture(canvas)
+  map.colorSpace=T.SRGBColorSpace
+  const shade=new T.Mesh(geometry,new T.MeshBasicMaterial({
+    map,transparent:true,depthWrite:false,polygonOffset:true,
+    polygonOffsetFactor:-1,polygonOffsetUnits:-2
+  }))
+  shade.name='Stand contact and projected shadows'
+  return shade
 }

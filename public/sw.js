@@ -1,4 +1,4 @@
-const version = 'final-arc-v32.0.3'
+const version = 'final-arc-v33.6.0'
 const shell = [
   '/',
   '/index.html',
@@ -25,12 +25,13 @@ const shell = [
   '/people.js',
   ...Array.from({ length: 15 }, (_, i) => '/m' + i + '.webp'),
   '/app.js',
+  '/packs39.js', '/rotation38.js', '/survey38.js', '/scene38.js', '/flyover38.js', '/outlook38.js', '/outlook38.css',
+  '/daily37.js', '/survey37.js', '/chart37.js', '/chart37.css', '/ground37.js', '/daylight37.js',
   '/radio.js',
   '/comms.js',
   '/comms.css',
-  '/comms.json',
-  '/tower19.mp3',
-  '/pilot19.mp3',
+  '/lines36.js', '/clips36.js',
+  '/mira36.mp3', '/dev36.mp3', '/atc36.mp3',
   '/cover-SXM-Day.webp',
   '/cover-INN-Dusk.webp',
   '/cover-HND-Night.webp',
@@ -66,6 +67,11 @@ const shell = [
   '/checkride27.js', '/sorties26.js', '/sorties26.css', '/emergency32.js', '/emergencyExam32.js',
   '/op32-gear.webp', '/op32-engine.webp', '/op32-brakes.webp',
   '/op33-reserve.webp', '/op33-flaps.webp', '/reserve33.js', '/flaps33.js', '/traction33.js',
+  '/mayday35.js', '/voice35.js', '/clips35.js',
+  '/crew35.mp3', '/crewAlt35.mp3', '/pilot35.mp3', '/pilotAlt35.mp3', '/tower35.mp3',
+  '/radio34.js', '/radio34.css', '/goaround34.js', '/fuel34.js', '/diversion34.js',
+  '/ledger34.js', '/runView34.js', '/runs34.js', '/runs34.css',
+  '/cover-MAA-Day.webp', '/cover-BOM-Dusk.webp',
   ...['wave','turn','scan','drop','glide'].map(id=>'/op26-'+id+'.webp'),
   '/light16.js',
   '/lens16.js',
@@ -139,7 +145,27 @@ self.addEventListener('message', (e) => e.ports[0]?.postMessage(version))
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url)
   if (e.request.method !== 'GET' || u.origin !== location.origin) return
+  if(/^\/scenery\/20\d\d-\d\d-\d\d\/[a-f0-9]{64}\/(map\.json|ground\.webp|poster\.webp)$/.test(u.pathname)){
+    e.respondWith((async()=>{
+      const cache=await caches.open(version+'-maps')
+      const cached=await cache.match(u.pathname)
+      if(cached)return cached
+      const r=await fetch(e.request)
+      if(r.status===200){
+        try{
+          await cache.put(u.pathname,r.clone())
+          const keys=await cache.keys()
+          for(const k of keys.slice(0,Math.max(0,keys.length-18)))await cache.delete(k)
+        }catch{}
+      }
+      return r
+    })())
+    return
+  }
   const site =
+    /^\/(?:aerial|detail)38-(?:HYD|SFO|ZRH)\.(?:js|webp)$/.test(u.pathname) ||
+    /^\/still38-(?:HYD|SFO|ZRH)\.webp$/.test(u.pathname) ||
+    ['/aerial38.json','/detail38.json','/CDLA-Permissive-2.0.txt'].includes(u.pathname) ||
     /^\/(walls|ground)26(-1)?\.webp$/.test(u.pathname) ||
     /^\/(parcels27|district28)(-1)?\.webp$/.test(u.pathname) ||
     /^\/terraces25(-1)?\.webp$/.test(u.pathname) ||

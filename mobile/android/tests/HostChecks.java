@@ -35,7 +35,7 @@ import static org.robolectric.Shadows.shadowOf;
 @RunWith(RobolectricTestRunner.class)
 @Config(sdk=36)
 public class HostChecks {
-    private final String[] codes={"carrier","crosswind","storm","drop","turn","glide","scan","energy","qualify","emergency","gear","engine","brakes","flaps","reserve","wave"};
+    private final String[] codes={"carrier","crosswind","storm","drop","turn","glide","scan","energy","qualify","emergency","gear","engine","brakes","flaps","reserve","reject","tower","wave"};
     private Intent link(String code){
         return new Intent(Intent.ACTION_VIEW,Uri.parse("finalarcflight://mission/"+code)).addCategory(Intent.CATEGORY_BROWSABLE);
     }
@@ -84,7 +84,7 @@ public class HostChecks {
             assertEquals(GameActivity.ROOT,shadowOf(w).getLastLoadedUrl());
             w.getWebViewClient().onPageFinished(w,GameActivity.ROOT);
             String previous=shadowOf(w).getLastEvaluatedJavascript();
-            for(String code:new String[]{"unknown","carrier?test=1","energy#foo","wave/extra","/glide","flaps?score=1000","reserve#gear","reserve/extra"}){
+            for(String code:new String[]{"unknown","carrier?test=1","energy#foo","wave/extra","/glide","flaps?score=1000","reserve#gear","reserve/extra","reject?points=1","tower/extra"}){
                 c.get().onNewIntent(link(code));
                 assertEquals(previous,shadowOf(w).getLastEvaluatedJavascript());
             }

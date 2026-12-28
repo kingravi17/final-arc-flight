@@ -1,5 +1,6 @@
 // Local daily proficiency flight. It uses the day's airport and winds.
 // Commands are only read here. Flight physics and pilot inputs are unmodified.
+import {mountBriefRadio} from './radio34.js'
 import {daily,measure,clamp} from './flight.js'
 const $=id=>document.getElementById(id)
 const n=Math.round
@@ -121,13 +122,14 @@ export function dailyTest27(page,launch,get,save,replay,prepare){
         <p>Start at ${c.sortie.initial.v} kt. Pass three checks in the same landing.</p>
         <div class="op26-place">${c.a.city} · RWY ${c.a.rwy} · ${c.time} · ${Math.abs(c.cross)} kt crosswind</div>
       </div>
-      <div class="op26-read"><div class="op26-head"><h3>${hot?'Fast entry':'Slow entry'}</h3><span>Local only</span></div>
+      <div class="op26-read"><div class="op26-head"><h3>${hot?'Fast entry':'Slow entry'}</h3><span>Three checks</span></div>
       <ol><li>Hold ${hot?'21%':'76%'} thrust (±5) for at least 1 s. Trim to 48% on cue. At 3.2 km hold 137–143 kt within 12 m of the glide path.</li>
       <li>Pull down at 25 ft for about a second. Land at ≤380 ft/min.</li>
       <li>Brake on cue. Stop within 100 m of the ${c.target} m line. Earn 100 points for centring.</li></ol>
       <div class="op26-go"><select id="energyView" aria-label="Starting view"><option>Chase</option><option>Cockpit</option></select>
       <button id="flyEnergy" class="primary">Fly checkride →</button></div>
-      <div class="op26-foot"><small>${best(c)?'Best '+best(c)+' / 1,000':'Unranked'} · Resets at 00:00 UTC</small></div></div></section>`)
+      <div class="op26-foot"><small>${best(c)?'Local best '+best(c)+' / 1,000':'No local best yet'} · Resets at 00:00 UTC</small></div></div></section>`)
+    mountBriefRadio(c,document.querySelector('.op26-read'))
     $('energyView').selectedIndex=c.pilotView?1:0
     $('flyEnergy').onclick=()=>launch(checkride(c.date,$('energyView').selectedIndex===1))
     prepare?.(c.a,c)

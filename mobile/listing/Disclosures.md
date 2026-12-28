@@ -1,20 +1,21 @@
 # Final Arc · Privacy and ratings worksheet
 
-This worksheet describes the V29 source. Before answering the consoles, compare it with the signed app, enabled backend logging and actual provider agreements. It makes no legal attestations. The linked [privacy page](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/privacy.html) is available both inside the app and on the web. [Support](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/support.html) accepts requests at ravi.dypcoe@gmail.com.
+This worksheet describes the V33 local release candidate. Before answering the consoles, compare it with the signed app, enabled backend logging and actual provider agreements. It makes no legal attestations. The linked [privacy page](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/privacy.html) must be checked against the bundled policy after an approved deployment. [Support](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/support.html) accepts requests at ravi.dypcoe@gmail.com.
 
 ## Data flows
 
 | Trigger | Data and destination | Retention or choice |
 |---|---|---|
-| Start game | Local storage holds a random installation ID, preferences, nickname, personal progress and flight logs. The online home screen requests daily statistics without including the pilot ID. The host sees the request IP. | The game can start offline. Confirm Cloudflare request logging and retention even for players who never submit. |
-| Submit score | Cloudflare receives the pilot ID, attempt ID, generated callsign, country selection, date, score and landing measurements. Published boards show generated callsigns, flag, score and attempt count. | Explicit submission. Scores contribute to past and aggregate standings. Player-entered nicknames stay local. |
-| Enable path sharing | Cloudflare receives future flight results and paths, simulated positions, time, aircraft, mission, airports and device-linked IDs. Radar displays shared flights. | Starts off. Disabling pauses pending uploads. Re-enabling can send the earlier queue. Flights created while off stay private. |
-| View personal records | Personal history and eligible personalized rankings supply the pilot ID. | Private IDs and deletion receipts are excluded from public leaderboards. |
-| Submit to the server | The backend keeps a dated IP-derived value for anti-abuse controls with game records. | Kept beyond the rate-limit window until removal. Do not mark this processing ephemeral. |
+| Start game | Preferences and individual simulated flights remain on the device. The online home screen requests a daily summary without a pilot ID. | No account. The host sees network requests. |
+| Share anonymous totals | A separate random receipt for each attempt, time, seed, mission, version, aircraft, airport, outcome, score and validation measurements go to Cloudflare. | Off by default. Records contribute to aggregated history. |
+| Publish a score | Anonymous public listings need a separate choice. With automatic sharing off, a player can choose to disclose a nickname and country for one submitted score. | Public score, mission, date and elapsed time. Named submissions exclude paths. |
+| Enable path sharing | An additional opt-in for future simulated flight paths and results on public radar. | Turning sharing off cancels queued automatic uploads using that option. |
+| View personal records | Local history is read on the device. No access receipt appears on the public board. | Device identifiers from pre-update versions may be used to erase legacy records. |
+| Submit to the server | Submission rate limits use a transient in-memory network bucket. The new table contains no network identifiers. | Review hosting logs separately. Pre-update tables retain historical data. |
 | Choose live weather | Open-Meteo receives simulated airport and route coordinates, with request IP. The game does not use device location. | Manual weather avoids this request. Open-Meteo describes troubleshooting logs retained for up to 90 days in its [terms](https://open-meteo.com/en/terms). |
 | Share, export or email | The player chooses the destination in the system share or mail app. Support receives the sender's address and details they send. | The game does not automatically upload exports or support mail. Review mailbox retention. |
 
-**Removal.** On the same installation, use My logbook → Recording & privacy → Remove my shared data while online. The server checks the saved pilot ID and an unpublished attempt receipt. It deletes matching flight, journey and callsign rows in the active database. Clear local storage only after removal. Lost receipts may prevent verification. Previously shared files and provider backups have separate retention. This is a record removal flow. The game creates no sign-in account.
+**Removal.** Use My logbook → Privacy & sharing → Remove my shared flights. Keep the original app storage until deletion succeeds. This erases shared rows using a separate receipt for each run. Older linked records use the separate pre-update control. Deletion leaves local history in place.
 
 ## Apple App Privacy
 
@@ -22,7 +23,8 @@ Answer Yes to collection. The packaged privacy manifest declares the following t
 
 | Type in the manifest | Use |
 |---|---|
-| Device ID | Installation identifier used to match submissions, history and deletion. |
+| Device ID | Check the legacy deletion flow and host logs. V33 submissions carry no device ID. |
+| Name | Player-entered nickname only when explicitly published. |
 | Gameplay Content | Scores, attempts, flight records, achievements measured during play and simulated path samples. |
 | Product Interaction | Mission choices, outcomes and session activity reflected in uploads. |
 | Other Data Types | Country selection, simulated flight inputs and network-derived rate-limiting data. |
@@ -35,9 +37,10 @@ Proposed console answers under [Data safety guidance](https://support.google.com
 
 | Type | Collected | Purpose |
 |---|---|---|
-| Device or other IDs | Yes. The pilot ID accompanies submissions, personalized reads and history. Treat provider network identifiers as required if retained for all online launches. | App functionality and fraud prevention. |
+| Device or other IDs | Review legacy deletion and hosting logs. V33 submissions use one random receipt per attempt. Treat provider network identifiers as required if retained for all online launches. | App functionality and fraud prevention. |
 | App activity → Other actions | Yes, optional and retained. Gameplay scores, attempted landings, outcomes and shared simulated tracks. | App functionality and verification. |
 | App activity → App interactions | Yes, optional for the mission choices and sessions in uploaded logs. Check server analytics separately. | App functionality. |
+| Personal info → Name | Optional public nickname. | Player-chosen score attribution. |
 | Personal info → Other info | Conservatively include the optional country/flag sent with a published score. | App functionality. |
 
 - Online requests use HTTPS. The game requests no GPS, camera, contacts, microphone or advertising ID. A simulated crash is a gameplay outcome. No device crash reporting SDK is integrated. Review any IP-derived physical location processing by providers independently.
@@ -47,7 +50,7 @@ Proposed console answers under [Data safety guidance](https://support.google.com
 
 ## Content and distribution
 
-The game depicts fictional civil and naval aviation with non-graphic accidents, warning sounds and fire or smoke effects. The jet has no weapons or combat gameplay. No open chat, public free-text nickname, loot boxes, gambling, real currency, subscription, in-app purchase or ads are integrated. Players can publish generated callsigns, flags and simulated flight records. Include that functionality when completing interactive-content questions. Answer age and target-audience questionnaires using actual content, release regions and publisher intent. This document assigns no rating.
+The game depicts fictional civil and naval aviation with non-graphic accidents, warning sounds and fire or smoke effects. The jet has no weapons or combat gameplay. No open chat, public free-text nickname, loot boxes, gambling, real currency, subscription, in-app purchase or ads are integrated. Players can publish optional nicknames, flags and simulated flight records. Review public names and moderation before distribution. Include that functionality when completing interactive-content questions. Answer age and target-audience questionnaires using actual content, release regions and publisher intent. This document assigns no rating.
 
 Confirm distribution rights for bundled maps, scenery, fonts and audio using the [credits](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/credits.html). Preserve attribution. Confirm eligibility for [Open-Meteo’s noncommercial free service](https://open-meteo.com/en/terms) and its quotas before launch. Commercial use needs appropriate provider terms. Check publisher identity, contact and applicable trader requirements before selecting release countries.
 

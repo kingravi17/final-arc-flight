@@ -1,6 +1,6 @@
 import { runwayPaint } from './field14.js'
 import { airside, rubber } from './airside18.js'
-import { skyFor, skyPainter, hasSky } from './sky14.js'
+import { skyFor, skyPainter, hasSky, solarVector } from './sky14.js'
 import { woodland, oceanMap } from './relief.js'
 import { skyline } from './skyline.js'
 import { atmosphere, valley } from './weather.js'
@@ -162,11 +162,7 @@ export function buildWorld(c, scene) {
     night ? 0.63 : dusk ? 1.82 : 2.06,
   )
   if (rain) sun.intensity *= 0.47
-  sun.position.set(
-    c.time === 'Dawn' ? 370 : -370,
-    night ? 380 : dusk ? 142 : 530,
-    -700,
-  )
+  sun.position.fromArray(solarVector(c)).multiplyScalar(800)
   scene.add(
     sun,
     new T.HemisphereLight(
@@ -175,7 +171,7 @@ export function buildWorld(c, scene) {
       night ? 1.18 : 1.76,
     ),
   )
-  const skyKey = [c.time, c.vis, c.seed, a.id].join(':')
+  const skyKey = [c.time, c.vis, c.seed, a.id, a.hdg, c.date, c.wet].join(':')
   const paint = skyPainter(c, horizon)
   const width = typeof innerWidth === 'number' && innerWidth < 760 ? 3072 : 4096
   const skyMap =

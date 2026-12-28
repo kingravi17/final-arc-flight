@@ -4,6 +4,7 @@ import {
   moraine19,
   terrainSource,
 } from './surface15.js'
+import {shadowSlopes37} from './daylight37.js'
 import { noiseSource, reliefData } from './terrain.js'
 import { ruralTile } from './skyline.js'
 import * as T from './three.js'
@@ -1445,7 +1446,7 @@ export function localDetail(c, scene, material, texture) {
     span = 1920
   const mountain = c.a.type === 'mountains'
   if (mountain && c.vis === 'Clear') scene.fog.density = 0.000095
-  if (mountain) peaks(c, scene, texture)
+  if (mountain && !geo.extended34) peaks(c, scene, texture)
   geology(c, material, texture)
   const cells = []
   const sample = (x, z) => geo.altitude(x, -z)
@@ -1774,9 +1775,8 @@ export function routeWoodland(c, group, atCell, size) {
   const shelter = noiseSource(34493)
   const mobile = matchMedia('(pointer:coarse)').matches
   const samples = mobile ? 49 : 67
-  const low = c.time === 'Dawn' || c.time === 'Dusk'
-  const sunX = (c.time === 'Dawn' ? -1 : 1) * (low ? 1.42 : 0.69),
-    sunZ = low ? 2.6 : 1.31
+  const {east:sunX,forward}=shadowSlopes37(c)
+  const sunZ=-forward
   const distance = Math.hypot(sunX, sunZ)
   // Render one instanced set of soft canopy shadows per visible belt,
   // tilted to the exact local triangle. Mesh and material are shared.

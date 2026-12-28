@@ -4,6 +4,7 @@ import { urbanPlanner, kitShape, siteDesign26, siteModel26 } from './architectur
 import { cityKit, localModel, regionalSlot, parcelKey } from './district23.js'
 import { farmland, terrainSource, cityPlates24, terraces25, scrub26, parcelImage27, usesParcels27, prepareParcels27 } from './surface15.js'
 import * as T from './three.js'
+import {airportLight37} from './daylight37.js'
 import { random } from './flight.js'
 
 // Buildings share a small kit of stepped footprints. Each ring is defined
@@ -184,11 +185,7 @@ export function facade(c, detailed = false) {
       shader.uniforms.faRoofSurvey = { value: maps[4] }
     }
     shader.uniforms.faSun = {
-      value: new T.Vector3(
-        c.time === 'Dawn' ? 370 : -370,
-        warm ? 142 : 530,
-        -700,
-      ).normalize(),
+      value: new T.Vector3(...airportLight37(c).direction),
     }
     shader.uniforms.faRoof = { value: styles }
     // Region-dependent structural grid and glazing percentage. Reuse the
@@ -3173,6 +3170,9 @@ export function streets(c, surface, texture, contacts) {
   const fields = gulf27?roofField27(art27,seed27):ruralTile(texture)
   if(['DEL','BOM'].includes(c.a.id))surface.defines={...surface.defines,FA_LANES27:1}
   if(gulf27)surface.defines={...surface.defines,FA_CREEK27:1}
+  // Separate the shader cache entry from fallback airports, including a
+  // reload after an optional photo becomes available.
+  if(c.geo?.photo38)surface.defines={...surface.defines,FA_PHOTO38:1}
   fields.wrapS = fields.wrapT = T.RepeatWrapping
   fields.anisotropy = 2
   // A transparent placeholder keeps the original brush and terrain
@@ -3201,6 +3201,7 @@ export function streets(c, surface, texture, contacts) {
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
+      vec3 fieldAlbedo37=diffuseColor.rgb;
       vec2 gridCity=arcSurface.xz;
       vec2 citySpace=mat2(cityAxis.x,cityAxis.y,-cityAxis.y,cityAxis.x)*gridCity;
       float cityMask=smoothstep(.45,.7,diffuseColor.a)*(1.-smoothstep(.77,.966,diffuseColor.a));
@@ -3238,7 +3239,13 @@ export function streets(c, surface, texture, contacts) {
       diffuseColor.rgb=mix(diffuseColor.rgb,blue*(.58+.85*reflection),river);
       vec2 localUV=vec2(gridCity.x,-gridCity.y+1024.)/vec2(5120.,8192.);
       float coverage=1.-smoothstep(.454,.499,max(abs(localUV.x),abs(localUV.y)));
-      vec3 streetInfo=texture2D(cityContact,.5+localUV,-.65).rgb*coverage;
+      vec4 contact37=texture2D(cityContact,.5+localUV,-.65);
+      vec3 streetInfo=contact37.rgb*coverage;
+      float fieldMask37=smoothstep(.04,.58,1.-contact37.a)*coverage*offRunway*(1.-river);
+      // Preserve mapped plot boundaries and directional swaths even when
+      // blending into the fine soil atlas. No additional texture lookup.
+      vec3 crop37=fieldAlbedo37*(.79+.47*bankRough.g);
+      fineField=mix(fineField,crop37*(.79+1.28*fineField.g),fieldMask37*.84);
       float roadside=smoothstep(.018,.146,streetInfo.r)*(1.-river);
       cityMask*=smoothstep(.035,.52,classes.b)*offRunway*(1.-roadside);
       vec3 vergeGrass=mix(vec3(.128,.161,.061),vec3(.264,.214,.123),arcArid);
@@ -3321,6 +3328,8 @@ export function streets(c, surface, texture, contacts) {
         block=mix(block,roofs*tint28*(1.02+.61*cityAxis.z),roofs28*painted);
         cityMask=max(cityMask,.97*roofs28);
       }
+      cityMask*=1.-fieldMask37;
+      diffuseColor.rgb=mix(diffuseColor.rgb,crop37,fieldMask37*.82);
       vec3 shade=clamp(diffuseColor.rgb/vec3(.228,.179,.159),.54,1.);
       float grit=texture2D(arcGrain,lots*.0257).b;
       // Broad weathering and neighbourhood colour variation in world space.
@@ -3330,6 +3339,21 @@ export function streets(c, surface, texture, contacts) {
       vec3 district=block*mix(shade,vec3(1.),cityAxis.z)*(.48+.49*edgeWarp.r+.56*grit);
       district*=mix(patina25,vec3(.91+.27*grain25.b),cityAxis.z);
       diffuseColor.rgb=mix(diffuseColor.rgb,district,.89*cityMask);
+      #ifdef FA_PHOTO38
+      // Neutral, non-water pixels within the airport are often parking
+      // lots or concrete gaps between mapped apron polygons. Reuse the
+      // georeferenced sample and exclude fields by relative chroma.
+      float max38=max(max(fieldAlbedo37.r,fieldAlbedo37.g),fieldAlbedo37.b);
+      float min38=min(min(fieldAlbedo37.r,fieldAlbedo37.g),fieldAlbedo37.b);
+      float neutral38=smoothstep(.64,.84,min38/max(.025,max38));
+      float airport38=coverage*(1.-smoothstep(1500.,2050.,abs(gridCity.x)))
+                     *(1.-smoothstep(190.,510.,endDistance))*(1.-river);
+      // The packed mask starts at 8/255 on secondary runways. Higher
+      // values already belong to taxiways and aprons drawn below.
+      float paving38=max(airport38*neutral38,smoothstep(.006,.026,streetInfo.b));
+      vec3 photo38=fieldAlbedo37*(.91+.21*grit);
+      diffuseColor.rgb=mix(diffuseColor.rgb,photo38,.83*(1.-river)*(1.-.22*vergeMask));
+      #endif
       vec3 verge=mix(vergeGrass,vec3(.208,.183,.142),.34+.55*edgeWarp.r);
       diffuseColor.rgb=mix(diffuseColor.rgb,verge*(.73+.52*grit),roadside*.87);
       float artery=smoothstep(.223,.376,streetInfo.r)*(1.-river);
@@ -3351,10 +3375,24 @@ export function streets(c, surface, texture, contacts) {
         vec3 asphaltTaxi=vec3(.079,.084,.089)*(.49+1.47*min(.40,streetInfo.b));
         vec3 concreteRamp=vec3(.245,.235,.212)*slab*(.41+1.82*min(.41,streetInfo.b));
         vec3 pavement=mix(asphaltTaxi,concreteRamp,apronMask);
+        #ifdef FA_PHOTO38
+        // Retain measured patches and stains beneath the expansion joints.
+        pavement*=1.+clamp((dot(fieldAlbedo37,vec3(.21,.72,.07))-.34)*.92,-.22,.28)*apronMask;
+        #endif
         float marking=smoothstep(.427,.638,streetInfo.b);
         vec3 rampColor=mix(pavement,vec3(.79,.506,.091),marking);
         diffuseColor.rgb=mix(diffuseColor.rgb,rampColor*(.71+.37*grit+.23*bankRough.r),taxi);
       }
+      #ifdef FA_PHOTO38
+      // Protect real paved surfaces through the subsequent turf and canopy
+      // passes, using the existing infield material mask. Keep painted
+      // taxi lines, roads, contact shade and cloud shadows on top.
+      float unmarked38=paving38*(1.-max(taxi,artery));
+      vec3 slab38=photo38*(.69+.17*bankRough.r);
+      diffuseColor.rgb=mix(diffuseColor.rgb,slab38,unmarked38);
+      apronMask=max(apronMask,unmarked38);
+      taxi=max(taxi,unmarked38);
+      #endif
       float occlusion=min(1.,streetInfo.g);
       diffuseColor.rgb*=mix(vec3(1.),vec3(.20,.26,.34),occlusion);
     `,

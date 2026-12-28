@@ -180,7 +180,7 @@ export function hangar(page, launch, get, save, replay, preload) {
   }
   function card(m) {
     const info = levelDescription(m)
-    const bestScore = get('flightBest20-' + m.index)
+    const bestScore = get('flightBest34-' + m.index)
     const best = m.options.gates ? get('gates11-' + m.index) : null
     const record = Number.isFinite(best)
       ? `<span class="gateBest" title="Your lowest average distance from ring centre on this device">Best avg · ${best.toFixed(1)} m</span>`
@@ -330,7 +330,7 @@ export function hangar(page, launch, get, save, replay, preload) {
     const photo = 'm' + m.index
     page(`<section class="sortie briefing${m.options.carrier ? ' navalBrief' : ''}"><div class="plan20">${m.options.carrier ? `<nav class="seaTabs24" aria-label="Carrier conditions">${decks.map(d=>`<button data-op="${d.options.operation}" type="button" aria-pressed="${d===m}">${atSea(d)}</button>`).join('')}</nav>` : ''}<div class="briefHero20" style="background-image:linear-gradient(0deg,#0a1423 0%,transparent 136%),url('${photo}.webp')"><div class="missionLine">${symbol(m)} ${m.type} · ${m.id} ${badge(m)}</div><h2>${m.name}</h2><div class="leg20"><span>${info.skill}</span> <span>~${info.duration}</span></div></div><div class="objective"><b>${m.goal}</b>${m.options.carrier ? `<span class="firstBank24">${m.options.offset < 0 ? "→ Bank right" : "← Bank left"} first, then release. Hold 145 kt.</span>` : ""}</div>${zoneCard(m) || briefingDiagram(m)}
  <p>${m.a.city} · ${m.options.carrier ? 'Resolute · 24 kt' : 'RWY ' + m.a.rwy} · ${m.options.time || 'Day'} · ${m.options.vis || 'Clear'}<br>Crosswind ${Math.abs(m.options.cross || 0)} kt ${m.options.cross ? (m.options.cross > 0 ? '→' : '←') : ''} · ${m.options.carrier ? 'Moving deck' : m.options.wet ? 'Wet runway' : 'Dry runway'}</p>
- ${coach(m.tip + (m.options.gates ? ' Put the small flight path symbol inside the ring. Amber means correct now.' : ''), guided ? 'Guided landing · Follow the prompts' : 'Flight plan')}
+ ${coach((m.options.carrier?'Lower GEAR on final. Reduce thrust after the wire catches. ':m.type==='Landing'||m.options.to?'Lower GEAR on approach. After contact, bring thrust to zero. ':'')+m.tip + (m.options.gates ? ' Put the small flight path symbol inside the ring. Amber means correct now.' : ''), guided ? 'Guided landing · Follow the prompts' : 'Flight plan')}
  <div class="goldBadge"><b>★ Optional gold</b> <span></span></div>
  </div>
  <div class="choices20"><h3>Flight setup</h3><form id="missionPlan20"><label>Aircraft<select id="craft"${m.options.carrier ? ' disabled' : ''}>${m.options.carrier ? '<option>Kestrel F7 · Fighter</option>' : fleetOptions()}</select></label>${m.options.carrier ? '' : '<div id="missionAircraft"></div>'}<label>Camera<select id="seat"><option>Chase</option><option>Cockpit</option></select></label>
@@ -543,7 +543,7 @@ export function hangar(page, launch, get, save, replay, preload) {
     }
     if (!drill && ok && !completed().includes(m.index))
       save('completed6', [...completed(), m.index])
-    if (!drill && ok && f.logScore > (get('flightBest20-' + m.index) || 0)) save('flightBest20-' + m.index, f.logScore)
+    if (!drill && ok && f.logScore > (get('flightBest34-' + m.index) || 0)) save('flightBest34-' + m.index, f.logScore)
     const rows = ok ? missionBreakdown(c, f) : []
     const focus = missionFocus(rows)
     const focusCard = focus

@@ -1,9 +1,18 @@
+import {addSurvey38} from './survey38.js'
+import { extendSurvey } from './diversion34.js'
 import { clamp } from './flight.js'
-const cache = new Map()
+import {pack39} from './packs39.js'
+const cache = new Map(),versions=new Map()
 export async function loadSite(a) {
-  if (cache.has(a.id)) return cache.get(a.id)
+  const revision=pack39(a.id)?.id
+  if (cache.has(a.id)&&versions.get(a.id)===revision) return cache.get(a.id)
+  versions.set(a.id,revision)
   const request = import(`./site-${a.id}.js`)
-    .then(({ default: data }) => decode(data, a))
+    .then(({ default: data }) => addSurvey38(decode(data, a)))
+    .then(m=>{
+      if(revision&&!m.pack39&&versions.get(a.id)===revision)cache.delete(a.id)
+      return m
+    })
     .catch((e) => {
       console.warn('Local generic scenery for ' + a.id, e)
       cache.delete(a.id)
@@ -66,5 +75,5 @@ function decode(data, a) {
     const cap = Math.max(0, -z * 0.033 - 9) + Math.max(0, d - 215) * 0.95
     return Math.min(h, cap)
   }
-  return { ...data, cover, dem, ground, altitude }
+  return { ...data, cover, dem, ...extendSurvey(a, altitude, ground) }
 }

@@ -40,6 +40,8 @@ __pycache__/
 .idea/
 *.bak
 *.tmp
+*.dpapi
+__pycache__/
 coverage/
 test-results/
 playwright-report/

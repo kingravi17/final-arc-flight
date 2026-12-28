@@ -89,27 +89,26 @@ export function localBoard(list, pilot) {
   const best = new Map()
   for (const r of list) {
     const prev = best.get(r.pilot)
+    const score = r.m?.crash ? 0 : r.score
     best.set(r.pilot, {
-      ...(prev && prev.score >= r.score ? prev : r),
+      ...(prev && prev.score >= score ? prev : {...r,score}),
       attempts: (prev?.attempts || 0) + 1,
     })
   }
-  const rows = [...best.values()]
+  const ranked = [...best.values()].filter(r=>r.score>0)
     .sort((a, b) => b.score - a.score)
+  const rows = ranked
     .map(({ name, country, score, attempts }) => ({
       name,
       country,
       score,
       attempts,
     }))
-  const rank =
-    [...best.values()]
-      .sort((a, b) => b.score - a.score)
-      .findIndex((r) => r.pilot === pilot) + 1
+  const rank = ranked.findIndex((r) => r.pilot === pilot) + 1 || null
   return {
     rows: rows.slice(0, 50),
     rank,
-    pilots: rows.length,
+    pilots: best.size,
     attempts: list.length,
     crashes: list.filter((x) => x.m.crash).length,
     local: true,

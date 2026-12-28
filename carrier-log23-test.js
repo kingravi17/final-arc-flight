@@ -40,7 +40,7 @@ function flight(n, edit = () => {}) {
   const initial = rec.snapshot(f)
   let checkpoint
   for (let i = 0; !f.done && i < 60 * 125; i++) {
-    const input = { throttle: 57, x: i < 60 ? 1 : 0, y: 0 }
+    const input = { throttle: f.wire ? 0 : 57, gear: 1, x: i < 60 ? 1 : 0, y: 0 }
     edit(f, input, i / 60)
     step(f, c, input, 1 / 60)
     progress(c, f)

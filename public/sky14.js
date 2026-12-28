@@ -1,3 +1,4 @@
+import { airportLight37, skyLongitude37 } from './daylight37.js'
 import { random } from './flight.js'
 // Ray-marched upper hemispheres, baked in the scenery notebook. Decode only
 // the selected weather. Keep the last two images for rapid retries and routes.
@@ -43,10 +44,7 @@ export const skyReady = { then(resolve, reject) { return skyFor({time:'Day'}).th
 // The visible sun and moon share the bearing and elevation of the scene
 // light. The same two slopes govern distant building and tree shadows.
 export function solarVector(c) {
-  const x = c.time === 'Dawn' ? 370 : -370
-  const y = c.time === 'Night' ? 380 : /Dusk|Dawn/.test(c.time) ? 142 : 530
-  const r = Math.hypot(x, y, 700)
-  return [x / r, y / r, -700 / r]
+  return airportLight37(c).direction
 }
 
 export function skyPainter(c, horizon) {
@@ -74,13 +72,10 @@ export function skyPainter(c, horizon) {
       const source = dome.image
       g.save()
       if (dome.full) {
-        // Dome u = 0.75 faces the runway. Dawn mirrors the sun about this
-        // axis. Two continuous draws preserve the wrap at both meridians.
-        const turn = ((rng() - .5) * (wet ? .62 : low ? .018 : .09))
-        if (c.time === 'Dawn') {
-          g.translate(w * 1.5, 0)
-          g.scale(-1, 1)
-        }
+        // The brightest portion of the amber hemisphere is at u=.822.
+        // Keep it behind the simulated sun for either runway direction.
+        const turn=skyLongitude37(solarVector(c))-.822+
+          (rng()-.5)*(wet?.62:low?.008:.09)
         const shift = Math.round(w * turn)
         for (let i = -1; i <= 1; i++)
           g.drawImage(source, shift + i * w, 0, w, h / 2)
@@ -154,29 +149,33 @@ export function skyPainter(c, horizon) {
       }
     }
     if (!wet) {
-      g.save()
-      const [dx, dy, dz] = solarVector(c)
-      g.translate(
-        w * (1 + Math.atan2(dz, -dx) / (Math.PI * 2)),
-        h * (Math.acos(dy) / Math.PI),
-      )
-      g.scale(w / (2048 * Math.hypot(dx, dz)), h / 1024)
-      g.globalCompositeOperation = 'screen'
-      const glow = g.createRadialGradient(0, 0, 2, 0, 0, low ? 196 : 142)
-      for (const [r, col] of [
-        [0, '#fffde2'],
-        [0.06, night ? '#dcefff95' : '#ffebace0'],
-        [0.27, night ? '#b1dbff30' : low ? '#ff9947bc' : '#ffec9f73'],
-        [1, '#ffba6500'],
-      ])
-        glow.addColorStop(r, col)
-      g.fillStyle = glow
-      g.fillRect(-200, -200, 400, 400)
-      g.beginPath()
-      g.arc(0, 0, low ? 5 : 3.6, 0, Math.PI * 2)
-      g.fillStyle = '#fffdeb'
-      g.fill()
-      g.restore()
+      const direction=solarVector(c)
+      const [dx,dy,dz]=direction
+      const centre=skyLongitude37(direction)
+      const radius=.1/Math.hypot(dx,dz)
+      // Draw only the neighbouring copy intersected by the halo.
+      for(let n=centre>1-radius?-1:0;n<=(centre<radius?1:0);n++){
+        g.save()
+        g.globalAlpha = fog ? .12 : c.vis==='Haze' ? .57 : c.wet ? .75 : 1
+        g.translate(w*(centre+n),h*(Math.acos(dy)/Math.PI))
+        g.scale(w / (2048 * Math.hypot(dx, dz)), h / 1024)
+        g.globalCompositeOperation = 'screen'
+        const glow = g.createRadialGradient(0, 0, 2, 0, 0, low ? 196 : 142)
+        for (const [r, col] of [
+          [0, '#fffde2'],
+          [0.06, night ? '#dcefff95' : '#ffebace0'],
+          [0.27, night ? '#b1dbff30' : low ? '#ff9947bc' : '#ffec9f73'],
+          [1, '#ffba6500'],
+        ])
+          glow.addColorStop(r, col)
+        g.fillStyle = glow
+        g.fillRect(-200, -200, 400, 400)
+        g.beginPath()
+        g.arc(0, 0, low ? 5 : 3.6, 0, Math.PI * 2)
+        g.fillStyle = '#fffdeb'
+        g.fill()
+        g.restore()
+      }
     }
     if (wet)
       gradient([

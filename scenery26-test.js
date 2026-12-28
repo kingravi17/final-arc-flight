@@ -2,6 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
+import {sortieFlight} from './public/sorties26.js'
 import {villageEdges26,occupiedStreets26} from './public/skyline.js'
 import {shoreMaterial26,keepInland26} from './public/relief.js'
 
@@ -107,17 +108,21 @@ test('Coastal plant positions use the visible land contour and trees remain in s
  mat.dispose()
 })
 
-test('New operations are reachable from the cache updater and work without a ranking record',()=>{
+test('Special operations have offline briefings, cache updater links and the shared attempt journal',()=>{
  const update=readFileSync('public/refresh.html','utf8')
  const app=readFileSync('public/app.js','utf8')
  const cache=readFileSync('public/sw.js','utf8')
- for(const m of ['wave','turn','scan','drop','glide']) {
+ for(const m of ['wave','turn','scan','drop','glide','tower','reject']) {
    assert.ok(update.includes("'"+m+"'"))
-   assert.ok(readFileSync('public/op26-'+m+'.webp').length>3600)
-   assert.ok(cache.includes("'"+m+"'"))
+   const art=sortieFlight(m).sortie.art || 'op26-'+m+'.webp'
+   assert.ok(readFileSync('public/'+art).length>3600,art)
+   assert.ok(cache.includes('/'+art) || art==='op26-'+m+'.webp' && cache.includes("'"+m+"'"),art)
  }
  assert.ok(app.includes('express.open(location.hash.slice(1))'))
- assert.ok(app.includes('c.sortie ? null : journal'))
- for (const module of ['sorties26.css','sorties26.js']) assert.ok(cache.includes('/'+module))
+ assert.match(app,/\n\s*journal,\s*held,?\s*\)/)
+ assert.match(readFileSync('public/controls.js','utf8'),/journal\?\.begin\(c, f\)/)
+ for (const module of ['sorties26.css','sorties26.js','goaround34.js','radio34.js','ledger34.js','runs34.js']) {
+   assert.ok(cache.includes('/'+module),module)
+ }
 })
 

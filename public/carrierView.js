@@ -1,6 +1,7 @@
 // Deck coordinates are metres relative to the stern. Positive Z in the
 // flight model is bow-wards (negative WebGL Z); Y=0 is the mean deck.
 import * as T from './three.js'
+import { trackTower } from './diversion34.js'
 import {
   deckRoll,
   deckHeight,
@@ -2477,6 +2478,7 @@ export function makeCarrierView(engine, c) {
       camera.fov = narrow ? 48 : 34
     } else if (view === 2 && !f.impact) {
       camera.position.set(16 + orbit * 14, 23 + lift * 49, -116)
+      trackTower(camera.position, jet.position, 3650)
       const range = Math.max(1, camera.position.distanceTo(jet.position))
       camera.fov =
         (2 * Math.atan(Math.max(narrow ? 23 : 14, 0.025 * range) / range)) / rad

@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import { solarVector } from './sky14.js'
+import { cloudCover37 } from './daylight37.js'
 
 const clamp = (x) => Math.max(0, Math.min(1, x))
 const up = new T.Vector3(0, 1, 0)
@@ -266,11 +267,15 @@ export function lightRig(scene, c, engine, terrain, jet) {
     const advect =
       (terrain.clouds.position.x + jet.position.x) * 0.0019 -
       jet.position.z * 0.0011
-    const clouds = clamp(
+    const scattered = clamp(
       0.5 +
         0.36 * Math.sin(theta + advect + seconds * 0.061) +
         0.19 * Math.sin(theta * 2 - advect * 0.63 + seconds * 0.099),
     )
+    // Project each bank onto the aircraft along the same ray as the
+    // shadow map. Only a handful of multiply-adds per visible bank.
+    const clouds=cruise?scattered:.26*scattered+
+      .74*cloudCover37(terrain.clouds,jet.position,direction)
     const strength =
       (c.live
         ? clamp((c.cover ?? 60) / 100)
@@ -280,7 +285,7 @@ export function lightRig(scene, c, engine, terrain, jet) {
             ? 0.76
             : night
               ? 0.15
-              : 0.38) * (cruise ? 0.42 : 1)
+              : c.wet ? .65 : 0.46) * (cruise ? 0.42 : 1)
     const shade = clamp(cover + clouds * strength * 0.44)
     sun.intensity = daylight * (1 - shade)
     hemi.intensity = skyPower * (1 + 0.19 * shade)
@@ -342,7 +347,7 @@ export function lightRig(scene, c, engine, terrain, jet) {
       sun.target.position.copy(center)
       sun.position.copy(center).addScaledVector(direction, 405)
     }
-    map.intensity = enabled ? (night ? 0.64 : rain ? 0.69 : 0.97) : 0
+    map.intensity = enabled ? (night ? 0.64 : rain ? 0.69 : 0.97)*(1-.54*shade) : 0
     if (local && depth > 480) {
       // Cross-fade into the far-field stamp before reaching the far plane.
       // Restore self-shadowing when the ground is outside the map.
@@ -350,7 +355,7 @@ export function lightRig(scene, c, engine, terrain, jet) {
     }
     // As the map runs out of depth bring back the high-altitude proxy.
     if (stamp?.visible) {
-      stamp.material.opacity *= 1 - weight
+      stamp.material.opacity *= (1-weight)*(1-.54*shade)
       stamp.visible = stamp.material.opacity > 0.01
     }
     if (refresh) roofs?.(

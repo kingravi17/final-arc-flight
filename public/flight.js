@@ -1,7 +1,9 @@
 import { carrierStart, carrierStep } from './carrier.js'
 import { airframe, monitor } from './fleet.js'
+import { fuelState, burnFuel } from './fuel34.js'
 import { trackFlare } from './flare17.js'
 import ports from './ports.js'
+import {design37} from './daily37.js'
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 export const day = (offset = 0) =>
   new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10)
@@ -16,7 +18,7 @@ export const goals = [
   'Stop within 40 m of the line',
   'Crosswind · land within 8 m and bank under 6°',
 ]
-export function daily(date = day()) {
+export function daily(date = day(),draw38) {
   const n = Date.parse(date) / 86400000,
     rand = random(Math.imul(n, 2654435761)),
     pick = (a) => a[Math.floor(rand() * a.length)]
@@ -29,7 +31,7 @@ export function daily(date = day()) {
       (a.id === 'FNC' ? 5 : 0),
   )
   const objective = Math.floor(rand() * (speed >= 10 ? 5 : 4))
-  return {
+  return design37({
     a,
     date,
     seed: n,
@@ -45,7 +47,7 @@ export function daily(date = day()) {
     target: Math.min(a.len - 180, 1450 + Math.floor(rand() * 5) * 100),
     side: pick([-1, 1]),
     hard,
-  }
+  },draw38)
 }
 import {
   initial,
@@ -56,6 +58,33 @@ import {
   yawResponse,
   resolvedForces,
 } from './realistic.js'
+// Short lessons and existing scripted faults retain their authored setup.
+export function manualRollout(c) {
+  return !(c.flareDrill || c.deckDrill || c.sortie?.emergency ||
+    c.sortie?.id === 'energy' || c.sortie?.powerOut)
+}
+
+function wheelsAtEntry(c) {
+  if (c.early || c.sortie?.gearUp) return 0
+  if (c.takeoff || c.flareDrill || c.sortie?.emergency || c.sortie?.id === 'energy') return 1
+  return 0
+}
+
+// Off-course navigation is advisory. The intercept is fixed in airfield
+// coordinates so the indicated turn always points back to a stable final.
+export function runwayGuide(c,f) {
+  const along = c.route && c.sector !== 2
+    ? c.route.length - (f.s ?? f.z) : -f.z
+  const forward = along - 3000
+  const relative = Math.atan2(-f.x,forward)*180/Math.PI
+  const course = f.course ?? c.a?.hdg ?? 0
+  return {
+    distance:Math.hypot(f.x,forward),
+    bearing:(360+relative+course)%360,
+    turn:wrapHeading(relative-(f.heading ?? 0)),
+  }
+}
+
 export function start(c) {
   const jet = airframe(c)
   return {
@@ -69,7 +98,8 @@ export function start(c) {
     yaw: 0,
     t: 0,
     power: 48,
-    gear: c.early ? 0 : 1,
+    gear: wheelsAtEntry(c),
+    ...fuelState(c),
     flaps: c.early ? 0.5 : 1,
     slip: 0,
     headwind: c.head,
@@ -223,6 +253,7 @@ export function wrapHeading(degrees) {
 export function step(f, c, u, dt) {
   if (f.done || !(dt > 0)) return
   if (c.carrier) return carrierStep(f, c, u, dt)
+  burnFuel(f,c,dt)
   const last = f.v
   if (c.flareDrill) trackFlare(f, u.y, dt)
   physics(f, c, u, dt)
@@ -264,7 +295,7 @@ function physics(f, c, u, dt) {
     return
   }
   if (f.rolling) {
-    f.power = follow(f.power, u.throttle, 0.87 * profile.spool)
+    f.power = follow(f.power, f.fuelOut ? 0 : u.throttle, 0.87 * profile.spool)
     f.brakePressure = follow(f.brakePressure, u.brake || f.parking ? 1 : 0, 5)
     const steer = clamp(u.x + (u.rudder || 0), -1, 1)
     f.heading = follow(
@@ -297,7 +328,11 @@ function physics(f, c, u, dt) {
     f.x += f.vx * dt
     if (Math.abs(f.x) > 25 || f.z > c.a.len) return fail('Runway excursion')
     if (f.v > profile.vr + 52) return fail(f.rejectAt32 ? 'Abort missed' : 'Rotation missed')
-    if (f.t - (f.parkTime || 0) > 130) return fail('Departure timed out')
+    if (f.fuelOut && f.groundSpeed < .5) {
+      f.failed = 'Fuel exhausted before takeoff'
+      f.done = true
+      return
+    }
     if (f.parking) f.parkTime = f.t
     if (lift > mass * gravity * 1.015 && f.v >= profile.vr - 4) {
       f.rolling = false
@@ -310,17 +345,22 @@ function physics(f, c, u, dt) {
     return
   }
   const rudder = clamp(u.rudder || 0, -1, 1)
+  const rejected = c.sortie?.id === 'reject' && f.liftoff != null
   if (c.sortie?.moveGear) c.sortie.moveGear(f, u, dt)
-  else f.gear = clamp(f.gear + clamp((u.gear ?? 1) - f.gear, -dt / 5, dt / 5))
+  else if (!f.ground && (!f.contact || rejected)) f.gear = clamp(f.gear + clamp((u.gear ?? f.gear) - f.gear, -dt / 5, dt / 5))
   if (c.sortie?.moveFlaps) c.sortie.moveFlaps(f,u,dt)
   else f.flaps = clamp(f.flaps + clamp((u.flaps ?? 1) - f.flaps, -dt / 8, dt / 8))
   if (f.ground) {
     f.roll = follow(f.roll, 0, 4)
     f.pitch = follow(f.pitch, 0, 2)
     f.attitude = follow(f.attitude ?? f.pitch, 0, 2)
-    f.power = follow(f.power, 0, 1.64)
+    // The lever stays live. Propulsive force opposes deceleration until
+    // the pilot reduces thrust. Wheel braking alone never reverses an engine
+    // with an open throttle.
+    const lever = manualRollout(c) && !f.fuelOut ? clamp(u.throttle, 0, 100) : 0
+    f.power = follow(f.power, lever, lever > f.power ? .87*profile.spool : 1.64)
     f.brakePressure = follow(f.brakePressure, u.brake ? 1 : 0, 4.5)
-    if (!c.sortie?.groundForce) f.reverse = follow(f.reverse, !c.sortie?.powerOut && u.brake && f.v > 52 ? 1 : 0, 2.25)
+    if (!c.sortie?.groundForce) f.reverse = follow(f.reverse, !f.fuelOut && !c.sortie?.powerOut && lever<=3 && u.brake && f.v > 52 ? 1 : 0, 2.25)
     f.heading = follow(f.heading, clamp(u.x + rudder, -1, 1) * 4, 1.96)
     const speed = f.v * kt,
       relative = speed + wind.head * kt
@@ -331,7 +371,8 @@ function physics(f, c, u, dt) {
       0.51 +
       0.000108 * relative ** 2 +
       f.brakePressure * gravity * profile.brakes * (f.grip32 ?? 1) * (f.surfaceGrip33 ?? 1) * (c.wet ? 0.135 : 0.202) +
-      f.reverse * 0.38)
+      f.reverse * 0.38 -
+      (manualRollout(c) ? profile.thrust / mass * (f.power / 100) ** 1.5 : 0))
     f.v = Math.max(0, (speed - decel * dt) / kt)
     f.groundSpeed = f.v
     f.vz = f.v * kt * Math.cos(f.heading * rad)
@@ -364,7 +405,7 @@ function physics(f, c, u, dt) {
   f.v = (V * rhoRatio) / kt
   // Follow the same boundary-layer taper as the wind field. Correcting
   // for the full wind at altitude all the way to the wheels over-crabbed.
-  const crab = -Math.asin(clamp((0.82 * c.cross * windGradient(f.h) * kt) / V, -0.6, 0.6))
+  const crab = -Math.asin(clamp((0.82 * c.cross * windGradient(f.h) * kt) / Math.max(1,V), -0.6, 0.6))
   const bias = c.manual ? 0 : crab
   f.yaw = wrapHeading((track - bias) / rad)
   let bankDemand = c.manual || c.real
@@ -401,7 +442,7 @@ function physics(f, c, u, dt) {
   f.roll = clamp(f.roll + dt * f.rollRate, -53, 53)
   f.power = follow(
     f.power,
-    c.sortie?.powerOut ? 0 : u.throttle,
+    f.fuelOut || c.sortie?.powerOut ? 0 : u.throttle,
     (u.throttle > f.power ? 0.79 : 1.16) * profile.spool,
   )
   // Short pulls flare. Sustained back pressure can exceed the critical angle.
@@ -443,7 +484,7 @@ function physics(f, c, u, dt) {
     ? f.pitch * rad
     : c.route
       ? (f.trim + f.pitch) * rad
-      : c.takeoff
+      : c.takeoff || rejected
         ? (9.5 + clamp((f.v - profile.ref - 15) * 0.1, -3, 4) + f.pitch * 0.78) * rad
         : trimAngle + 5.4 * rad + f.pitch * rad
   f.attitude = pitch / rad
@@ -458,7 +499,9 @@ function physics(f, c, u, dt) {
     f.heading = wrapHeading(track / rad + f.slip)
   }
   const bank = f.roll * rad
-  const ground = clamp(1 - f.h / 15) ** 1.6
+  const diverted = Math.abs(f.x)>550 || f.z< -5300 || f.z>c.a.len+80
+  const heightAGL = diverted ? f.clearance ?? f.h : f.h
+  const ground = clamp(1 - heightAGL / 15) ** 1.6
   // Once separated, the wing must unload several degrees below the
   // original critical angle before airflow can attach again. Lift and
   // drag use the same state as the warning and control response.
@@ -487,9 +530,9 @@ function physics(f, c, u, dt) {
   const qS = 0.5 * rho * V * V * area
   const lift = CL * qS,
     drag = CD * qS
-  const indicatedThrust = c.sortie?.powerOut ? 0 : c.real
+  const indicatedThrust = f.fuelOut || c.sortie?.powerOut ? 0 : c.real
     ? rated(c, rho, V) * (f.power / 100) ** 1.5
-    : c.takeoff && !c.route
+    : (c.takeoff || rejected) && !c.route
       ? profile.thrust * 0.96444 * (f.power / 100) ** 1.22
       : Math.max(
           2000,
@@ -497,7 +540,13 @@ function physics(f, c, u, dt) {
             mass * gravity * Math.sin(3 * rad) +
             (f.power - 48) * 1980 * ratio * boost,
         )
-  const thrust = indicatedThrust * (f.thrustScale32 ?? 1)
+  // The assisted 48% approach detent is speed-trimmed for landing.
+  // Compensate for the absent gear drag until the wheels extend, fading
+  // out off the detent. Manual/realistic modes retain raw gear drag.
+  const trimAssist = c.real || c.manual || c.route || c.takeoff || c.sortie ? 0 :
+    clamp(1 - Math.abs(f.power - 48) / 9)
+  const trimReduction = trimAssist * (1 - f.gear) * .019 * qS
+  const thrust = Math.max(0, indicatedThrust - trimReduction) * (f.thrustScale32 ?? 1)
   const forces = c.real
     ? resolvedForces(f, thrust, lift, drag, qS, gamma)
     : null
@@ -529,51 +578,32 @@ function physics(f, c, u, dt) {
   f.stall = f.separation > (f.stall ? 0.11 : 0.18)
   f.nearStall = f.alpha > critical - 2.4 || f.v < minimum + 6
   f.stallSpeed = minimum
-  if (c.takeoff) {
+  // Use runway datum over the strip and actual terrain on a diversion.
+  // Leaving an elevated airport can put a jet below runway height without
+  // hitting anything. The same rule applies after a rejected landing.
+  const outside = f.z < 0 || f.z > c.a.len || Math.abs(f.x) > 25
+  const water = outside && (c.geo ? c.geo.ground?.(f.x,f.z) === 7 :
+    ['coast','island'].includes(c.a.type) && f.z < -80)
+  const floor = !outside || !c.geo ? 0 : water ? -c.a.elev*.3048 :
+    c.geo.altitude(f.x,f.z)
+  if (diverted || f.clearance != null) f.clearance = Math.max(0,f.h-floor)
+  if (outside && f.h <= floor) {
+    f.h = floor
+    if (water) return fail('Water impact')
+    if (floor > 0) return fail('Terrain strike')
+    if (!c.takeoff && !rejected) return fail('Off runway')
+  }
+  if (c.takeoff || rejected) {
     f.peak = Math.max(f.peak || 0, f.h)
-    if (f.h <= 0) return fail(f.stall ? 'Stall' : 'Ground impact')
-    if (f.h < (c.geo?.altitude(f.x, f.z) ?? 0) && c.geo.ground(f.x, f.z) !== 7)
-      return fail('Terrain strike')
-    if (!c.route && f.h >= 152.4) {
-      f.done = true
-      return
-    }
-    if (
-      f.v > 230 ||
-      f.v < 55 ||
-      f.t - (f.parkTime || 0) > (c.route ? Infinity : 120)
-    )
-      return fail('Climb incomplete')
+    if (f.h <= floor) return fail(f.stall ? 'Stall' : 'Ground impact')
+    if (!c.route && !rejected && f.h >= 152.4) f.done = true
     return
   }
-  // A turn through 90° has no runway-relative forward component. Keep
-  // flying until actual terrain, airspeed or the local scenery boundary.
-  if (f.v > 215 || f.v < 45 || Math.abs(f.x) > 6000 || f.z < -10500)
-    return fail('Missed runway')
-
-  if (f.t > (c.route ? Infinity : 130) || f.z > c.a.len)
-    return fail('Missed runway')
-  if (
-    c.geo &&
-    f.h > 0 &&
-    f.h < c.geo.altitude(f.x, f.z) &&
-    c.geo.ground(f.x, f.z) !== 7
-  )
-    return fail('Terrain strike')
-  if (!c.geo && c.a.type === 'mountains' && Math.abs(f.x) > 340 + f.h * 1.6)
-    return fail('Terrain strike')
-  if (f.h > 0) return
+  if (f.h > floor) return
+  // Arriving below a raised runway is an embankment strike, even if the
+  // aircraft cleared water below the threshold on the preceding step.
+  if (f.h < -Math.abs(f.vs)*dt-.25) return fail('Terrain strike')
   f.h = 0
-  if (f.z < 0 || Math.abs(f.x) > 25)
-    return fail(
-      (
-        c.geo
-          ? c.geo.ground(f.x, f.z) === 7
-          : ['coast', 'island'].includes(c.a.type) && f.z < -80
-      )
-        ? 'Water impact'
-        : 'Off runway',
-    )
   const impact = Math.abs(f.vs) * 196.85
   if (!f.contact)
     f.contact = {

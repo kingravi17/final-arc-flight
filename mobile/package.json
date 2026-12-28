@@ -1,6 +1,6 @@
 {
   "name": "final-arc-mobile-verification",
-  "version": "32.0.3",
+  "version": "33.6.0",
   "type": "module",
   "private": true,
   "devDependencies": {

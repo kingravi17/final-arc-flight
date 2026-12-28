@@ -87,6 +87,7 @@ main .op26-tile:focus-visible,main .op26-tile:hover{border-color:#82f7df;box-sha
 .op26-line{font:560 12px/1.3 var(--menu);color:#cde0ee;gap:3px;justify-content:space-between;flex-wrap:wrap}
 .op26-line small{font-size:12px;font-weight:690;color:var(--tone)}
 main #op26-drop{grid-row:span 2}
+@media(min-width:586px){main #op26-glide{grid-column:span 2}}
 #op26-drop strong{font-size:clamp(23px,2.4vw,30px)}
 #op26-drop .op26-mark svg{height:38px;width:45px}
 

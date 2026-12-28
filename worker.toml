@@ -2,15 +2,25 @@ name = "final-arc-landing-7f3a"
 main = "worker.js"
 compatibility_date = "2026-06-01"
 workers_dev = true
+[vars]
+SCENERY_PUB = "m9Yrl60Y4Ph6ZhF311Daw633H56hyW-_CLvoFvRPt6Q"
+[triggers]
+crons = ["1 0 * * *"]
 [assets]
 directory = "./public"
 binding = "ASSETS"
 [[durable_objects.bindings]]
 name = "SCORES"
 class_name = "FlightBoard"
+[[durable_objects.bindings]]
+name = "SCENERY"
+class_name = "SceneryShelf"
 [[migrations]]
 tag = "v1"
 new_sqlite_classes = ["FlightBoard"]
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["SceneryShelf"]
 [[rules]]
 type = "Text"
 globs = ["**/*.sql"]

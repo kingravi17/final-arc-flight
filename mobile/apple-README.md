@@ -4,13 +4,13 @@ The source includes a Swift app, an Xcode project, a WebKit simulator probe and 
 
 ## What passed on Windows
 
-- V32.0.3, build 320003. The app uses the proposed ID `games.finalarc.flight`. Both Xcode configurations carry the same versions. The project, Swift syntax, privacy manifest, icon, URL registration and local asset payload passed source checks.
+- V33.6.0, build 330600. The app uses the proposed ID `games.finalarc.flight`. Both Xcode configurations carry the same versions. The project, Swift syntax, privacy manifest, icon, URL registration and local asset payload passed source checks.
 - The [browser probe](apple-probe.mjs) runs the actual JavaScript embedded in the [Swift source](ios/FinalArc/Game.swift) with a mock WK message handler in Playwright WebKit. The storage marker survived navigation. A storm flight started, paused, resumed, paused again and returned home. No external requests escaped the offline fixture.
 - The browser fixture uses a simulated HTTPS origin. Windows cannot verify Apple compilation, the custom scheme, native link dispatch, provisioning, a physical device, signed upgrades, or App Store acceptance. Those checks remain open.
 
 ## Run locally
 
-The current browser probe checks 16 links at startup and while running. Verify that `flaps` opens Half flaps and `reserve` opens Hydraulic loss.
+The current browser probe checks 18 links at startup and while running. Verify that `flaps` opens Half flaps and `reserve` opens Hydraulic loss.
 
 From Windows or macOS with Python 3.9 or newer, run `python3 -B apple-release.py check` (use `python` on Windows). To reproduce the browser check with the mobile npm dependencies installed, use the commands below. Use an empty staging folder.
 
@@ -29,7 +29,7 @@ Use a Mac with [Xcode 26 or later and a current iOS SDK](https://developer.apple
 python3 -B apple-release.py smoke
 ```
 
-The runner creates and disposes of two fresh simulators. It builds an instrumented simulator app, checks its asset hashes, and uses the OS to open all 16 mission links on fresh and warm launches. An offline probe verifies the corresponding briefing, a local storage marker after a same-build reinstall, and the start, pause, resume and quit sequence for a storm flight. Controls in that sequence receive programmatic clicks. Check simultaneous fingers, haptics, audio, physical orientation, and safe areas on real hardware. The runner leaves screenshots, an Xcode log and a JSON report in a unique directory under your home folder.
+The runner creates and disposes of two fresh simulators. It builds an instrumented simulator app, checks its asset hashes, and uses the OS to open all 18 mission links on fresh and warm launches. An offline probe verifies the corresponding briefing, a local storage marker after a same-build reinstall, and the start, pause, resume and quit sequence for a storm flight. Controls in that sequence receive programmatic clicks. Check simultaneous fingers, haptics, audio, physical orientation, and safe areas on real hardware. The runner leaves screenshots, an Xcode log and a JSON report in a unique directory under your home folder.
 
 ## Produce and verify the signed local archive
 

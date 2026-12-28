@@ -88,7 +88,7 @@ export function alertId(s) {
 export function radio() {
   let lastThreat,
     lastTime = -10,
-    previous,
+    previous, previousGear,
     wasAP,
     rotated = false,
     climbed = false
@@ -100,17 +100,25 @@ export function radio() {
     previous = height
     wasAP = f.ap
     if (!ctx || f.done || f.ground) return
-    const threat = alertId(warning)
+    // In the glide, selecting DOWN immediately can put the wheels a few
+    // frames short of lock at 500 ft. Keep the warning visible and allow
+    // the height call only while the last part of extension is advancing.
+    const locking=c.sortie?.id==='glide'&&warning==='GEAR NOT DOWN'&&
+      height>400&&f.gear>.82&&f.gear>previousGear
+    previousGear=f.gear
+    const threat = locking ? undefined : alertId(warning)
     if (threat != null) {
       const elapsed = ctx.currentTime - lastTime
       if (
-        (threat !== lastThreat || elapsed > 2.4) &&
+        (threat !== lastThreat || elapsed > (threat===0&&c.sortie?.id==='glide'?7:2.4)) &&
         say(ctx, threat, [1, 2, 16].includes(threat) ? 3 : 2)
       ) {
         lastThreat = threat
         lastTime = ctx.currentTime
       }
-      return
+      // During the unpowered descent the initial sink warning and any
+      // escalation still take priority. Keep subsequent height calls audible.
+      if(c.sortie?.id!=='glide'||threat!==0||transmitting(ctx))return
     }
     if (disconnected) {
       say(ctx, 15, 1)

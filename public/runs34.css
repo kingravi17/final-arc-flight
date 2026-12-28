@@ -1,0 +1,82 @@
+#game #power #fuel34 {
+  position:absolute;z-index:2;left:0;right:0;
+  color:#d8faff;background:#081d2ce0;border-radius:3px;
+  font:700 11px/1.28 system-ui;text-align:center;letter-spacing:-.3px;
+  white-space:nowrap;pointer-events:none;
+}
+#game #power #fuel34.low {background:#732812;color:#fff3ca}
+.fuelReadout34 {color:#90dfea}
+.runs34,.entry34,.runResult34 {text-align:left;min-width:0;overflow-wrap:anywhere}
+.runs34 button[aria-pressed=true] {color:#031c2b;background:#73edcf}
+.prefs34,.entry34 {margin:16px 0;border:1px solid #354c5e;border-radius:14px;padding:4px 14px;background:#0b2032}
+.prefs34 summary,.entry34 summary {padding:14px 0;font-weight:700;color:#8aeccd;cursor:pointer}
+.runs34 p,.entry34 p {font-size:14px;line-height:1.5}
+.runs34 .opt34,.entry34 .opt34 {display:flex;align-items:center;gap:12px;padding:6px 0;min-height:48px;line-height:1.35;font-size:15px;color:#fff;cursor:pointer}
+.runs34 .opt34 input,.entry34 .opt34 input {width:22px;height:22px;flex-shrink:0;min-height:22px;margin:0;accent-color:#7beacd}
+.filter34,.grid34 {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0}
+.filter34 label,.filter34 select,.filter34 input {min-width:0;max-width:100%;width:100%;font-size:14px}
+.filter34 select,.filter34 input {min-height:44px}
+.grid34 {grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.grid34 div {background:#142a40;padding:12px 8px;border-radius:10px}
+.grid34 small,.record34 small,.history34 small {display:block;color:#a5bbcb;line-height:1.5;font-weight:500}
+.grid34 small {font-size:12px}
+.grid34 strong {display:block;font-size:25px;color:#e2fbff;font-variant-numeric:tabular-nums}
+.record34 {display:flex;align-items:center;gap:10px;border-bottom:1px solid #354854;padding:12px 0;font-size:15px}
+.record34 span {flex:1}
+.podium34 b {color:#f6c776}
+.history34 {display:block;width:100%;text-align:left;margin-bottom:8px;padding:12px}
+#erase34,#legacy34 {margin:8px 0;color:#ffa88b}
+.moreBoards.dailyLinks40 {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:12px}
+.moreBoards.dailyLinks40 button {padding:6px 2px;font-size:clamp(13px,3.6vw,16px);line-height:1.25}
+.switch40 {
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;
+  background:#071929;border:1px solid #2d4a60;padding:4px;border-radius:15px;margin:12px 0
+}
+main .switch40 button {
+  min-height:44px;padding:6px 3px;font-weight:700;
+  font-size:clamp(13px,3.6vw,16px);line-height:1.2;letter-spacing:0;
+  border:0;background:transparent;color:#c1d4e3;border-radius:10px;white-space:normal
+}
+main .switch40 button[aria-pressed=true] {color:#062533;background:#7cedd5}
+main .sort40 {display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
+  gap:6px;font-size:14px;margin:0 0 10px;color:#c3d7e7}
+main .sort40 select {width:auto;max-width:100%;min-height:44px;padding:6px 10px;margin:0;font-size:15px}
+main .source40,.standings40 p {margin:10px 0 15px;line-height:1.45;font-size:14px;color:#b5cbde}
+.standings40 {text-align:left;margin:18px 0 24px;font-variant-numeric:tabular-nums}
+.standings40 h3 {margin:0;font-size:clamp(19px,4.2vw,24px);line-height:1.18}
+.standings40 .empty40 {padding:20px 12px;border:1px dashed #476177;border-radius:13px;text-align:center}
+.key40 {display:flex;align-items:center;justify-content:space-between;margin:12px 4px 6px;
+  font-size:12px;font-weight:750;letter-spacing:1px;color:#a6cbdd;text-transform:uppercase}
+.standings40 ol {margin:0;padding:0;list-style:none}
+.place40 {display:grid;grid-template-columns:32px minmax(0,1fr) max-content;
+  gap:10px;align-items:center;padding:12px 8px;border-bottom:1px solid #293f54}
+.place40:nth-child(-n+3) {border-radius:12px;margin:4px 0;background:#142d43;border-color:transparent}
+.place40:first-child {background:linear-gradient(108deg,#382f22,#142c3d 70%);box-shadow:inset 3px 0 #ffbd60}
+.index40 {text-align:center;font:700 16px/32px system-ui;color:#b7ccdc}
+.place40:nth-child(-n+3) .index40 {color:#281903;background:#ffcd78;border-radius:50%}
+.place40:nth-child(2) .index40 {background:#c8dce7}
+.place40:nth-child(3) .index40 {background:#e8a47f}
+.place40 strong {font-size:16px;line-height:1.24;overflow-wrap:anywhere}
+.place40 small {display:block;color:#b2ccdc;letter-spacing:0;font-size:13px;line-height:1.36;margin-top:4px;
+  text-transform:none;overflow-wrap:anywhere}
+.points40 {color:#a4fee9;text-align:right;max-width:9ch;font-weight:750;font-size:clamp(17px,4.9vw,22px);
+  letter-spacing:-.4px;line-height:1.25;overflow-wrap:anywhere}
+.mine40 {outline:2px solid #7cedd5;outline-offset:-2px}
+.entry34 button.primary {width:100%;white-space:normal}
+.entry34 #namePanel34 label {display:block}
+.entry34 #namePanel34 :is(input,select) {width:100%;max-width:100%;font-size:16px}
+@media(max-width:380px){
+  .place40 {grid-template-columns:26px minmax(0,1fr) max-content;gap:6px;padding:10px 4px}
+  .index40 {font-size:14px;line-height:26px}
+  .place40 strong {font-size:15px}
+  .place40 small {font-size:12px}
+  main .switch40 button {font-size:12px}
+  .grid34 div {padding:9px 5px}
+  .grid34 small {letter-spacing:0;font-size:11px}
+}
+@media(max-width:420px){
+  .filter34 label:nth-child(n+3){grid-column:span 2}
+  .filter34 label {margin:0}
+  .runs34 .actions button {font-size:13px;padding:8px}
+  .grid34 strong {font-size:21px}
+}

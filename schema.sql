@@ -32,3 +32,25 @@ CREATE VIEW IF NOT EXISTS activity13 AS
  FROM flights f WHERE NOT EXISTS(SELECT 1 FROM journeys j WHERE j.attempt=f.attempt AND j.pilot=f.pilot);
 
 
+
+-- Independent of the legacy named and flight-path tables. A receipt is an
+-- unguessable, single-flight capability and never appears in a read response.
+CREATE TABLE IF NOT EXISTS runs34 (
+  receipt TEXT PRIMARY KEY, rules TEXT NOT NULL, version INTEGER NOT NULL,
+  mission TEXT NOT NULL, seed INTEGER NOT NULL, day TEXT NOT NULL, started INTEGER NOT NULL,
+  airport TEXT NOT NULL, dest TEXT NOT NULL, craft INTEGER NOT NULL,
+  outcome TEXT NOT NULL CHECK(outcome IN ('success','failure','crash','abandoned')),
+  seconds REAL NOT NULL, score INTEGER CHECK(score BETWEEN 0 AND 1000),
+  metrics TEXT NOT NULL, published INTEGER NOT NULL DEFAULT 0,
+  nickname TEXT, country TEXT, path TEXT,
+  CHECK(nickname IS NULL OR published=1)
+);
+CREATE INDEX IF NOT EXISTS runs34_event ON runs34(rules,version,mission,day,score DESC);
+CREATE INDEX IF NOT EXISTS runs34_day ON runs34(rules,version,day,mission);
+
+-- Only future opt-ins. The country is coarse edge metadata, separate from
+-- a nickname's chosen flag. Each row expires with its single-flight receipt.
+CREATE TABLE IF NOT EXISTS runCountries40 (
+  receipt TEXT PRIMARY KEY REFERENCES runs34(receipt) ON DELETE CASCADE,
+  country TEXT NOT NULL CHECK(country GLOB '[A-Z][A-Z]')
+);

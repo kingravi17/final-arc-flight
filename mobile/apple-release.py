@@ -25,7 +25,7 @@ SOURCE = ROOT / 'ios/FinalArc'
 ROUTES = dict(wave='Runway closed', drop='Lifeline', turn='Monsoon turn', scan='Valley survey',
               glide='Silent final', carrier='Catch the wire', crosswind='Crosswind watch',
               storm='Black squall', emergency='Emergency flights', gear='Gear jam', engine='Engine out', brakes='Anti-skid loss',
-              flaps='Half flaps', reserve='Hydraulic loss', energy='Daily checkride', qualify='Carrier flights')
+              flaps='Half flaps', reserve='Hydraulic loss', reject='Touch and go', tower='Late clearance', energy='Daily checkride', qualify='Carrier flights')
 HISTORY = ['#startMission', '#pause', '#resume', '#pause', '#quit']
 
 

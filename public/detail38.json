@@ -1,0 +1,154 @@
+{
+  "summary": "Airport geometry for Final Arc. Local metres right and forward from the model runway origin. For visual simulation only, not suitable for navigation.",
+  "sources": [
+    {
+      "author": "© OpenStreetMap contributors",
+      "data": "Building footprints, tagged heights, taxiways, aprons and reference alignment checks",
+      "url": "https://www.openstreetmap.org/copyright",
+      "via": "https://overpass-api.de/api/interpreter",
+      "license": "https://opendatacommons.org/licenses/odbl/1-0/"
+    },
+    {
+      "author": "OurAirports",
+      "data": "Runway endpoints, width, length, elevation and displaced threshold reference",
+      "url": "https://ourairports.com/data/runways.csv",
+      "license": "Public domain",
+      "sha256": "901d838f0984ceaf50bc685553c2ee6361476fb88c0a4fc0eb08c5402c5e6e03"
+    },
+    {
+      "author": "Microsoft",
+      "data": "Global ML Building Footprints. Hyderabad only. Image-derived outlines with unknown heights. Quadkey 123301333, source batch 2026-02-03.",
+      "url": "https://minedbuildings.z5.web.core.windows.net/global-buildings/2026-02-03/global-buildings.geojsonl/RegionName=India/quadkey=123301333/part-00198-4feead82-d499-422b-94cb-c036c212127a.c000.csv.gz",
+      "license": "CDLA Permissive 2.0",
+      "terms": "CDLA-Permissive-2.0.txt",
+      "sha256": "f327500f62412b823747a39b5e785a5bf9d2c57095a3045f57283b5e43d435f0"
+    }
+  ],
+  "license": "The adapted OSM database is made available under ODbL 1.0. Separately identifiable Microsoft rows retain CDLA Permissive 2.0.",
+  "buildings": "[area m², height metres or 0, flat XZ outer ring, source of height (0 unknown, 1 OSM height tag, 2 estimated 3.1 m per level), overlaps a base footprint (0/1), Microsoft (1) or OSM (0)]",
+  "runways": "[designator, start X, start Z, end X, end Z, width metres]. Physical ends, not allowed landing intervals.",
+  "taxi": "Flat XZ polylines from taxiway tags. The apron layer contains closed XZ boundaries.",
+  "precision": "One metre rounded source geometry. Repeated vertices, very small footprints and unsafe runway overlaps are culled. Source.complete lists retained cell bands [x0,z0,x1,z1], exclusive upper bounds. Not a guarantee all real buildings have been surveyed. Paved-end alignment is compared to the nearest end of a mapped OSM runway segment, not a survey. Aircraft scoring stays on the game runway.",
+  "sites": {
+    "HYD": {
+      "file": "detail38-HYD.js",
+      "count": 4000,
+      "taxiways": 169,
+      "aprons": 10,
+      "date": "2026-12-28T04:48:35Z",
+      "bounds": [
+        -3250,
+        -5000,
+        3250,
+        5250
+      ],
+      "alignment": {
+        "runway": "09R",
+        "lengthM": 4259.9,
+        "widthM": 60,
+        "pavedEnd": [
+          17.228572,
+          78.412823
+        ],
+        "axisTrueDeg": 89.206,
+        "referenceHeadingTrueDeg": 90.0,
+        "displacedM": 0.0,
+        "thresholdApprox": [
+          17.228572,
+          78.412823
+        ],
+        "runwayEndElevationFt": 1969.0,
+        "osmStartXZ": [
+          0,
+          -5
+        ],
+        "startDifferenceM": 5.0
+      },
+      "heightTags": 0,
+      "levelEstimates": 0,
+      "unknownHeights": 4000,
+      "microsoft": 3751,
+      "baseOverlap": 30
+    },
+    "SFO": {
+      "file": "detail38-SFO.js",
+      "count": 4000,
+      "taxiways": 257,
+      "aprons": 18,
+      "date": "2026-12-28T04:48:35Z",
+      "bounds": [
+        -3250,
+        -5000,
+        3250,
+        5250
+      ],
+      "alignment": {
+        "runway": "28R",
+        "lengthM": 3618.0,
+        "widthM": 61,
+        "pavedEnd": [
+          37.613538,
+          -122.35716
+        ],
+        "axisTrueDeg": 297.8575,
+        "referenceHeadingTrueDeg": 298.0,
+        "displacedM": 91.44,
+        "thresholdApprox": [
+          37.6139218,
+          -122.3580768
+        ],
+        "runwayEndElevationFt": 13.0,
+        "osmStartXZ": [
+          0,
+          -3
+        ],
+        "startDifferenceM": 3.0
+      },
+      "heightTags": 76,
+      "levelEstimates": 106,
+      "unknownHeights": 3818,
+      "microsoft": 0,
+      "baseOverlap": 68
+    },
+    "ZRH": {
+      "file": "detail38-ZRH.js",
+      "count": 4000,
+      "taxiways": 263,
+      "aprons": 14,
+      "date": "2026-12-28T04:48:35Z",
+      "bounds": [
+        -3250,
+        -5000,
+        3250,
+        5250
+      ],
+      "alignment": {
+        "runway": "16",
+        "lengthM": 3700.0,
+        "widthM": 60,
+        "pavedEnd": [
+          47.475601,
+          8.53595
+        ],
+        "axisTrueDeg": 155.0193,
+        "referenceHeadingTrueDeg": 155.0,
+        "displacedM": 0.0,
+        "thresholdApprox": [
+          47.475601,
+          8.53595
+        ],
+        "runwayEndElevationFt": 1390.0,
+        "osmStartXZ": [
+          -4,
+          -12
+        ],
+        "startDifferenceM": 12.6
+      },
+      "heightTags": 74,
+      "levelEstimates": 297,
+      "unknownHeights": 3629,
+      "microsoft": 0,
+      "baseOverlap": 178
+    }
+  }
+}

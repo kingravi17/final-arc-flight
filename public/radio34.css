@@ -1,0 +1,70 @@
+/* Leave the original flight steps in the same grid cell so the launch controls
+   stay still through every transmission and when the player skips the radio. */
+.missionBrief34 {
+  display:grid;
+  grid-template-columns:minmax(0,1fr)
+}
+.missionBrief34 > * {grid-area:1/1}
+.missionBrief34.playing ol {visibility:hidden}
+.briefText34[hidden]{display:none}
+main .briefTools34 {display:flex;gap:6px;align-items:center}
+main .op26-read .briefTools34 .captain35 {
+  width:78px; min-height:44px; font:650 14px var(--title); padding:5px;
+  color:#ffe0b5; border-color:#805f44; background:#281e19; margin:0;
+}
+main .briefTools34{max-width:100%;flex-wrap:wrap}
+main .op26-read .briefTools34 button {
+  min-height:44px;min-width:58px;padding:6px 10px;
+  font:650 14px var(--title);border:1px solid #44607b;background:#173551;color:#d0ecff
+}
+main .op26-read .briefTools34 button:disabled {opacity:1;color:#b1c4d8}
+main .op26-read .briefPlay34[aria-pressed=true] {background:#133c47;color:#8ef4d6;border-color:#43867d}
+main .op26-read:has(.briefTools34) .op26-head {margin-bottom:6px;gap:6px}
+main .op26-read:has(.briefTools34) .op26-head h3 {font-size:clamp(15px,3.4vw,19px)}
+main .op26-read .op26-head h3 span{display:block;letter-spacing:.02em;font-size:11px;margin-top:3px}
+.briefText34 {
+  align-self:center;
+  padding:14px 13px;margin:7px 0 14px;
+  background:#081c2d;border-radius:10px;
+  border-left:3px solid #80e8d5
+}
+.briefText34:has(.pilot){border-left-color:#ffbc7a}
+.briefText34 b,#missionRadio34 b {
+  color:#80e8d5;font:700 12px/1.25 var(--title);letter-spacing:.05em;
+  text-transform:uppercase;
+}
+.briefText34 b.pilot,#missionRadio34 b.pilot {color:#ffbc7a}
+main .briefText34 p {
+  font:550 17px/1.43 var(--menu);margin:7px 0 0;
+  color:#f2f8ff
+}
+@media(max-width:380px),(max-height:420px){
+  main .op26-read .briefTools34 button{font-size:13px;padding-inline:8px}
+  main .op26-read:has(.briefTools34) .op26-head h3{font-size:15px}
+  .briefText34{padding:8px 10px;margin:3px 0 6px}
+  main .briefText34 p{font-size:14px;margin-top:4px}
+  .briefText34 b{font-size:11px}
+}
+#game #hud #missionRadio34 {
+  pointer-events:none;
+  user-select:none;
+  margin:5px auto 0;
+  width:fit-content;
+  max-width:min(90%,405px);
+  border-radius:7px;
+  background:#041728ea;color:#fbfbff;
+  text-align:center;
+  padding:6px 10px;
+  font:600 15px/1.25 Barlow,sans-serif;
+  text-wrap:balance
+}
+#missionRadio34 b {margin-right:8px}
+#missionRadio34[hidden],
+#game:has(#movingMap:not([hidden]),#zoomGlass:not([hidden]),#pauseMenu:not([hidden])) #missionRadio34 {display:none}
+@media(max-width:900px),(max-height:520px) {
+  #game #hud #missionRadio34{font-size:14px;line-height:1.16;padding:4px 8px;margin-top:3px}
+  #missionRadio34 b{font-size:11px}
+}
+@media(orientation:landscape) and (max-height:460px) {
+  #game #hud #missionRadio34{font-size:13px;max-width:min(65vw,370px);padding:3px 6px}
+}

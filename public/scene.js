@@ -1,3 +1,4 @@
+import {airportLight37} from './daylight37.js'
 import { waterLayout } from './traction33.js'
 import { airframe } from './fleet.js'
 import { clamp, papi, random } from './flight.js'
@@ -70,28 +71,30 @@ export function draw(
   }
   const tower = view === 2,
     pit = view === 1,
+    towerRange = Math.hypot(f.x-130,f.z-600),
+    trackDistance = towerRange > 4800 ? 4800 + 1300*Math.tanh((towerRange-4800)/1300) : towerRange,
     F = tower
-      ? Math.hypot(130, f.z - 600) * Math.min(w, h) * 0.011
+      ? Math.max(24,trackDistance) * Math.min(w, h) * 0.011
       : Math.max(w * 0.83, Math.min(h * 1.2, w * 1.55))
   const distance = hero
     ? (F * 36) / Math.min(w * 0.52, h * 1.25)
     : pit
       ? 7
       : tower
-        ? Math.hypot(130, f.z - 600)
+        ? Math.max(24,trackDistance)
         : (F * 36) / Math.min(w * 0.53, h * 0.68)
   // Follow full circles without snapping across the ±180° heading wrap.
   const attitudeYaw = ((f.heading || 0) * pi) / 180
   const yaw = hero
     ? -0.34
     : tower
-      ? Math.atan2(-130, f.z - 600) + orbit
+      ? Math.atan2(f.x-130, f.z - 600) + orbit
       : pit ? attitudeYaw + orbit : chaseBearing(f, c) - orbit
   const Y = pit
     ? f.h + 5
     : tower
-      ? 44
-      : Math.max(4, f.h + distance * (hero ? 0.19 : 0.184 + lift))
+      ? 44 + (f.h+160)*clamp((towerRange-4800)/4200)
+      : Math.max(4+(c.geo?.altitude(f.x,f.z) ?? 0), f.h + distance * (hero ? 0.19 : 0.184 + lift))
   const X = f.x - sin(yaw) * distance,
     Z = f.z - cos(yaw) * distance
   const H = hero
@@ -163,9 +166,10 @@ export function draw(
   )
   // Keep the celestial and sea references moving through a full turn,
   // even when the runway has gone out of view over open water.
-  const azimuth = 0.51 - yaw
+  const [sunX, sunY, sunZ] = airportLight37(c).direction
+  const azimuth = Math.atan2(sunX,-sunZ) - yaw
   const sun = w * (0.5 + Math.atan2(sin(azimuth), cos(azimuth)) * 0.53),
-    sy = H - h * 0.155
+    sy = H - h * Math.asin(sunY)*.75
   const glow = g.createRadialGradient(sun, sy, 0, sun, sy, h * 0.38)
   glow.addColorStop(0, night ? '#ffffff55' : '#fff6b9e0')
   glow.addColorStop(1, '#fff5ab00')
@@ -257,6 +261,29 @@ export function draw(
       a.type === 'island' ? 440 : 2800,
       a.len + 240,
     )
+  // A bounded patch of the same terrain follows the plane on low-end
+  // devices. Draw the far cells first so nearby slopes occlude the horizon.
+  if (Math.max(Math.abs(f.x),Math.abs(f.z)) > 5100 && c.sector!==1) {
+    const step=384, ox=Math.round(X/step), oz=Math.round(Z/step)
+    const rows=[]
+    for(let j=oz-7;j<=oz+7;j++)for(let i=ox-7;i<=ox+7;i++){
+      const x=i*step,z=j*step
+      if (Math.max(Math.abs(x),Math.abs(z)) < 5300) continue
+      const p=local(x+step/2,0,z+step/2)
+      if(p[2]<-300 || Math.abs(p[0])>p[2]*w/F+600)continue
+      rows.push([x,z,p[2]])
+    }
+    rows.sort((a,b)=>b[2]-a[2])
+    const point=(x,z)=>[x,c.geo?.altitude(x,z) ?? 0,z]
+    for(const [x,z] of rows) {
+      const water=c.geo ? c.geo.ground(x,z)===7 : sea
+      const light=sin(x*.0022+z*.001)+cos(z*.002-x*.0004)>0
+      const colour=night ? water?'#0c2032':light?'#18283a':'#122232' :
+        water ? light?'#26728c':'#236c84' : dusk ? light?'#805e60':'#73565e' :
+        desert ? light?'#cdac7e':'#ba976b' : light?'#587460':'#506e60'
+      surface(colour,[point(x,z),point(x+step,z),point(x+step,z+step),point(x,z+step)])
+    }
+  }
   // Approach roads, service lanes and blocks give optical flow near the ground.
   if (!sea) {
     const span = mount ? 340 : 1700

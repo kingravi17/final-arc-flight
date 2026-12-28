@@ -10,7 +10,7 @@ PKG='games.finalarc.flight'
 TITLES={'carrier':'Catch the wire','crosswind':'Crosswind watch','storm':'Black squall',
         'wave':'Runway closed','drop':'Lifeline','turn':'Monsoon turn','scan':'Valley survey',
         'glide':'Silent final','emergency':'Emergency flights','gear':'Gear jam','engine':'Engine out','brakes':'Anti-skid loss',
-        'flaps':'Half flaps','reserve':'Hydraulic loss','energy':'Daily checkride','qualify':'Carrier flights'}
+        'flaps':'Half flaps','reserve':'Hydraulic loss','reject':'Touch and go','tower':'Late clearance','energy':'Daily checkride','qualify':'Carrier flights'}
 HERE=Path(__file__).resolve().parent
 def parse_ui(raw):
     # Do not store a whole accessibility tree, since it may contain pilot details.

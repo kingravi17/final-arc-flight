@@ -11,13 +11,21 @@ import {
   clamp,
 } from './public/flight.js'
 import { validate, localBoard } from './public/board.js'
+import { describe, makeRun } from './public/runs34.js'
+import { validRun } from './functions/runs34.js'
+function verifyFlight(c,f) {
+  const run = makeRun(describe(c),c,f)
+  const body = JSON.parse(JSON.stringify({...run,receipt:'a'.repeat(32),scope:'stats'}))
+  assert.equal(body.outcome,'success',body.id)
+  assert.ok(validRun(body),JSON.stringify(body))
+}
 function sim(c, control) {
   const f = start(c)
   for (let i = 0; !f.done && i < 15000; i++)
     step(
       f,
       c,
-      { x: 0, y: 0, throttle: 48, brake: true, ...control(f, c) },
+      { x: 0, y: 0, throttle: f.ground ? 0 : 48, gear: 1, brake: true, ...control(f, c) },
       1 / 60,
     )
   assert.ok(f.done)
@@ -192,7 +200,7 @@ test('takeoff and climb to 500 ft on all runways', async () => {
 test('terrain lookahead, suppressed runway warning, impact deceleration', () => {
   const f = { ...start(c), z: -1000, h: 30, vz: 72, vs: -5, x: 0 }
   assert.match(warning(c, f), /TERRAIN/)
-  assert.equal(warning(c, { ...f, z: 100 }), '')
+  assert.equal(warning(c, { ...f, z: 100, gear: 1 }), '')
   assert.ok(impactFrame(f, 1).v < f.v)
 })
 test('land and water short of threshold both produce named zero-score crashes', () => {
@@ -215,6 +223,7 @@ test('route navigation, configuration, crosswind approach and autobrake at all d
     const d = {
       ...daily('2026-12-24'),
       route,
+      practice: true,
       cross: i % 2 ? -19 : 17,
       head: i % 10,
       wet: true,
@@ -231,6 +240,7 @@ test('route navigation, configuration, crosswind approach and autobrake at all d
       f.done && !f.crash && f.ground && f.v === 0,
       route.from.id + '-' + route.to.id + ' ' + f.crash,
     )
+    verifyFlight(d,f)
     assert.ok(f.contact && Math.abs(f.contact.offset) < 5 && f.z < route.to.len)
     assert.ok(
       phases.has('CLIMB') &&
@@ -340,7 +350,7 @@ test('All mission objectives are achievable with every airframe', async () => {
                 : 0,
           gear: c.takeoff && f.h > 8 ? 0 : 1,
           flaps: c.takeoff ? 0.5 : 1,
-          throttle: c.takeoff ? (f.abortNow ? 0 : 100) : 48,
+          throttle: c.takeoff ? (f.abortNow ? 0 : 100) : f.ground ? 0 : 48,
           brake: f.abortNow || (f.ground && !c.wet && f.z > 380),
         }
         // Track lateral velocity rather than using a fixed crab correction for all wings.
@@ -374,6 +384,7 @@ test('All mission objectives are achievable with every airframe', async () => {
         evaluate(c, f),
         JSON.stringify([m.name, ac, f.crash, f.z, f.contact]),
       )
+      verifyFlight(c,f)
     }
 })
 test('engine spool, stall onset and recovery, missed gate', () => {
@@ -433,7 +444,7 @@ test('clearance, building footprint, tip and tail contact', () => {
   monitor(tail, c)
   assert.equal(tail.crash, 'Tail strike')
 })
-import { data, density } from './public/realistic.js'
+import { data, density, initial } from './public/realistic.js'
 const jet7 = {
   ...daily(),
   a: { elev: 39, len: 3509 },
@@ -452,7 +463,7 @@ const jet7 = {
 function fly7(opts, armed = true, rev = true) {
   const c = { ...jet7, ...opts },
     f = start(c),
-    power = f.power
+    power = c.takeoff ? 0 : initial(c,1).power // add thrust with gear extension
   let flare
   f.armed = armed
   for (let i = 0; i < 10000 && !f.done; i++) {

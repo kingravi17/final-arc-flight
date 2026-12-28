@@ -15,9 +15,10 @@ import { airframe } from './fleet.js'
 import { progress, directive, gateTrend, zoneCue, alignmentCue } from './missions.js'
 import { initRoute, routeStep } from './route.js'
 import { initDock } from './dock.js'
+import { audio35 } from './voice35.js'
 import { warmUp, silence, paintSound, radio } from './radio.js'
 import { gearWarning, warning, impactFrame, impactSound } from './alerts.js'
-import { start, step, clamp, papi } from './flight.js'
+import { start, step, clamp, papi, manualRollout, runwayGuide } from './flight.js'
 import { panel } from './instruments.js'
 import { hitDeck, commandDeck } from './cockpit.js'
 import { meter } from './performance15.js'
@@ -110,7 +111,7 @@ export function initSound(warmedContext) {
     if (!ctx) {
       ctx =
         warmedContext ||
-        new (window.AudioContext || window.webkitAudioContext)()
+        audio35()
       warmUp(ctx)
       engine = ctx.createOscillator()
       engine.type = 'triangle'
@@ -150,6 +151,8 @@ $('#audio').onclick = () => {
 }
 export function fly(c, exit, finish, journal, held = {}) {
   const tape = []
+  const manualPower=manualRollout(c)
+  let lastFuelWarning=''
   // A tap can begin and end between animation frames. Preserve one release
   // until it reaches the physics integrator. Ordinary brakes stay continuous.
   let pendingDrop = false
@@ -206,7 +209,7 @@ export function fly(c, exit, finish, journal, held = {}) {
   const transmit = radio()
   // Short final needs the height callouts, without an ATC exchange or
   // advancing the alternating radio conversation for the next free flight.
-  const comms = (currentRadio = c.flareDrill || c.carrier || c.sortie
+  const comms = (currentRadio = c.flareDrill
     ? null
     : flightComms(c, game, enabled ? ctx : null))
   let eventAge = 0, stopImpact
@@ -275,7 +278,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     }
   }
   function engage(on) {
-    f.ap = !!on && !f.handFinal
+    f.ap = !!on && !f.handFinal && !f.fuelOut
     if (f.ap) f.selectedGear = f.selectedFlaps = f.configUntil = undefined
     on = f.ap
     $('#ap').textContent = f.handFinal ? 'HAND' : on ? 'AP ON' : 'AP OFF'
@@ -286,7 +289,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     }
   }
   engage(!!trip && c.autopilot)
-  const recording = c.deckDrill ? null : journal?.begin(c, f)
+  const recording = journal?.begin(c, f)
   $('#ap').onclick = () => engage(!f.ap)
   const updateCrew = crewDisplay(c, () => {
     if (active && !paused && !f.done) engage(!f.ap)
@@ -321,7 +324,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     // selector clear of the whole cluster and the live flight gauges.
     const row = config.getBoundingClientRect()
     const obstacles = Array.from(game.querySelectorAll(
-      '#hud .gauge,#hud .air-band,#advanced button,#stick,#power,#brake,#tools button,#airRadio,#avionics button'
+      '#hud .gauge,#hud .air-band,#advanced button,#stick,#power,#brake,#tools button,#airRadio,#missionRadio34,#avionics button'
     ), el => el.getBoundingClientRect()).filter(r => r.width && r.height)
     // The fallback renderer draws its instruments into a canvas, so
     // include their screen area along with the DOM flight gauges.
@@ -468,8 +471,9 @@ export function fly(c, exit, finish, journal, held = {}) {
   }
   // Store commands separately from actuator travel. A second tap in
   // transit reverses the lever, not the instantaneous wheel position.
+  const contactLock=()=>!!f.contact && !(c.sortie?.id==='reject'&&f.liftoff!=null)
   function paintConfiguration() {
-    const locked = f.ground || !!f.contact
+    const locked = f.ground || contactLock()
     if(reserve){
       config.hidden=false
       gear.hidden=flaps.hidden=true
@@ -534,7 +538,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     paintConfiguration()
   }
   gear.onclick = () => {
-    if (reserve || paused || f.done || f.ground || f.rolling || f.contact) return
+    if (reserve || paused || f.done || f.ground || f.rolling || contactLock()) return
     f.selectedGear = u.gear = 1 - u.gear
     f.configNote = u.gear ? 'GEAR DOWN' : 'GEAR UP'
     manualConfig()
@@ -543,7 +547,7 @@ export function fly(c, exit, finish, journal, held = {}) {
   flaps.setAttribute('aria-keyshortcuts', 'F 4 5 6')
   flaps.onclick = () => selectFlaps(u.flaps >= 1 ? 0 : u.flaps + .5)
   function selectFlaps(value) {
-    if (reserve || paused || f.done || f.ground || f.contact) return
+    if (reserve || paused || f.done || f.ground || contactLock()) return
     f.selectedFlaps = u.flaps = value
     f.configNote = 'FLAPS ' + round(u.flaps*100) + '%'
     manualConfig()
@@ -651,6 +655,12 @@ export function fly(c, exit, finish, journal, held = {}) {
           hint.textContent = advice
           headline.after(hint)
         }
+      }
+      if(Number.isFinite(f.fuelKg)){
+        const fuel=document.createElement('p')
+        fuel.className='fuelReadout34'
+        fuel.textContent='Fuel remaining · '+Math.ceil(f.fuelKg)+' kg / '+Math.ceil(f.startFuelKg)+' kg · '+Math.ceil(f.fuelPct)+'%'
+        coach.append(fuel)
       }
       comms?.pause(coach)
       reportFrames()
@@ -845,7 +855,16 @@ export function fly(c, exit, finish, journal, held = {}) {
         u.y = stickAxis((e.clientY - py) / 60,1)
       }
       if (action === 'throttle')
-        u.throttle = clamp(initial + (py - e.clientY) * 0.62, 0, 100)
+        {
+          // The two 3D handles are linked. Either one can reach both stops
+          // even if the pilot grabs the quadrant near the bottom of a phone.
+          const delta=py-e.clientY
+          const travel=delta<0 ? Math.min(162,Math.max(12,world.getBoundingClientRect().bottom-py-5))
+            : Math.min(162,Math.max(12,py-world.getBoundingClientRect().top-5))
+          u.throttle=clamp(initial+delta*(delta<0?initial:100-initial)/travel,0,100)
+          if(e.clientY>=world.getBoundingClientRect().bottom-3)u.throttle=0
+          paintPower()
+        }
       if (action) return
       orbit = ((px - e.clientX) * 5) / world.clientWidth
       lift = clamp((e.clientY - py) / world.clientHeight, -0.16, 0.33)
@@ -862,6 +881,39 @@ export function fly(c, exit, finish, journal, held = {}) {
     trackSteering = c.guided ? approachInputs() : null,
     previous = c.flareDrill ? f.h * 3.28084 : 999
   const pressed = (...names) => +names.some((k) => keys[k])
+  function guidance34(input){
+    const air=!f.ground&&!f.rolling&&!f.done
+    const guidance=air&&!f.ap&&!c.carrier&&!c.gates&&(!trip||c.sector===2)&&
+      (!c.takeoff||c.sector===2)&&!c.sortie&&
+      (Math.abs(f.x)>600||f.z>c.a.len||Math.abs(f.heading)>70||f.z< -5500)
+    if(guidance){
+      const g=runwayGuide(c,f)
+      if(g){
+        set('airCourse','JOIN '+round(g.bearing)+'° · '+(g.distance/1000).toFixed(1)+' km')
+        set('airPhase',Math.abs(g.turn)<3?'TRACK TO FINAL':(g.turn<0?'← ':'→ ')+round(Math.abs(g.turn))+'° TO FINAL')
+        if(!warning(c,f))set('airPrompt',f.fuelOut?'GLIDE · HOLD SPEED':'RETURN TO '+c.a.id)
+      }
+    }
+    if(air&&!f.ap&&f.gear<1-1e-8&&!c.sortie?.gearUp&&!c.takeoff&&!c.gates&&
+      !c.deckDrill&&!c.check32&&(!c.sortie||['wave','glide','tower','reject'].includes(c.sortie.id))&&
+      !guidance && !warning(c,f) && f.t<5 && !u.gear)
+      set('airPrompt',keyTips?'G · LOWER GEAR':'TAP GEAR ↓')
+    if(f.ground && manualPower && !f.ap && !f.done && !f.fuelOut && u.throttle>3)
+      set('airPrompt',keyTips?'HOLD S · IDLE':'THRUST ↓ 0%')
+    if(f.fuelWarning && air) {
+      set('airWind',f.fuelWarning+' · '+Math.ceil(f.fuelPct)+'%')
+      if(f.fuelOut&&!warning(c,f))set('airPrompt','GLIDE · KEEP SPEED')
+      if(lastFuelWarning!==f.fuelWarning && enabled && ctx){
+        const tone=ctx.createOscillator(), g=ctx.createGain(), t=ctx.currentTime
+        tone.frequency.value=f.fuelOut?390:620
+        g.gain.setValueAtTime(.065,t)
+        g.gain.exponentialRampToValueAtTime(.0001,t+.32)
+        tone.connect(g).connect(ctx.destination)
+        tone.start(t);tone.stop(t+.33)
+      }
+      lastFuelWarning=f.fuelWarning
+    }
+  }
   function instruments(input) {
     paintConfiguration()
     if (c.carrier) {
@@ -912,6 +964,7 @@ export function fly(c, exit, finish, journal, held = {}) {
       hook.disabled = !!(f.contact || f.ground || f.bolter)
       $('#hud').classList.toggle('warning', danger)
       transmit(enabled ? ctx : null, c, f, danger ? cue : '', rate)
+      comms?.tick(enabled ? ctx : null, f, danger ? cue : '', rate)
       return paintControls(input)
     }
     const alt = round(f.h * 3.28084),
@@ -1263,12 +1316,23 @@ export function fly(c, exit, finish, journal, held = {}) {
       actual = round(f.power)
     const engineFault = !!f.engineAt32
     $('#power').classList.toggle('powerLoss', engineFault || !!c.sortie?.powerOut)
-    const idle = f.ground && !c.real && (!c.carrier || f.wire)
+    const idle = f.ground && (f.ap || !manualPower) && !c.real && (!c.carrier || f.wire)
     const engine = $('#engineLevel')
     $('#power b').textContent = lever + '%'
     engine.classList.toggle('split32',engineFault)
     engine.classList.toggle('synced', !c.sortie?.powerOut && !engineFault && !idle && actual === lever)
-    engine.textContent = engineFault ? (f.rightOut32 ? 'L '+actual+'% · R 0' : 'L 0 · R '+actual+'%') : c.sortie?.powerOut ? 'ENG OFF' : idle ? 'AUTO IDLE' : 'ENG ' + actual + '%'
+    const fuel=$('#fuel34')
+    if(fuel){
+      fuel.hidden=!Number.isFinite(f.fuelPct)
+      if(!fuel.hidden){
+        const caption='F '+Math.ceil(f.fuelPct)+'%'
+        if(fuel.textContent!==caption)fuel.textContent=caption
+        fuel.classList.toggle('low',!!f.fuelWarning)
+        fuel.style.bottom=lever>50?'7%':'auto'
+        fuel.style.top=lever>50?'auto':'7%'
+      }
+    }
+    engine.textContent = f.fuelOut ? 'FUEL OUT' : engineFault ? (f.rightOut32 ? 'L '+actual+'% · R 0' : 'L 0 · R '+actual+'%') : c.sortie?.powerOut ? 'ENG OFF' : idle ? 'AUTO IDLE' : 'ENG ' + actual + '%'
     engine.style.setProperty('--engine', actual + '%')
   }
   function frame(t) {
@@ -1338,14 +1402,16 @@ export function fly(c, exit, finish, journal, held = {}) {
         u.gear = 0
         input.gear = 0
       }
-      if (f.ground && !c.real && (!c.carrier || f.wire)) u.throttle = 0
+      if (f.ground && !manualPower && !c.real && (!c.carrier || f.wire)) u.throttle = 0
       if (c.sortie?.powerOut) u.throttle = 0
       input.throttle = u.throttle
       f.stickX = input.x
       f.stickY = input.y
       f.lever = input.throttle
       if (trip) {
+        const hadAP=f.ap
         routeStep(f, c, input, dt)
+        if(hadAP&&f.fuelOut) { engage(false); debt=dt }
         // Taper very high cruise rates to keep the arrival scenery in view
         // even when the simulation could cross the airport in one frame.
         if (inCruise && c.sector === 1 && rate > 10 && f.d <= 14500) {
@@ -1388,27 +1454,33 @@ export function fly(c, exit, finish, journal, held = {}) {
         // drill's simulation clock briefly slows around release cues.
         (f.done || Math.round((f.practiceClock ?? f.t) * 60) % 2 === 0)
       )
-        if (!f.parking || tape.length < 2) tape.push({ ...f })
+        if (!f.parking || tape.length < 2) {
+          // Keep a bounded rolling replay on long diversions.
+          if(tape.length>=5400)tape.splice(0,600)
+          tape.push({ ...f })
+        }
       debt -= dt
     }
     recording?.checkpoint()
     if (enabled && c.carrier) {
       if (!fighterSound) fighterSound=jetAudio(ctx,c.vis==='Storm')
-      fighterSound.update(f,view)
+      fighterSound.update(f,view,comms?.speaking)
       wind.gain.setTargetAtTime(0,ctx.currentTime,.06)
     } else if (enabled) {
+      // Keep the pilot and ATC intelligible over the engine on a phone.
+      const bed=comms?.speaking ? .43 : 1
       engine.frequency.setTargetAtTime(
         47 + f.power * 0.85,
         ctx.currentTime,
         0.09,
       )
       gain.gain.setTargetAtTime(
-        0.018 + f.power * 0.00027,
+        f.fuelOut || c.sortie?.powerOut ? 0 : bed * (0.018 + f.power * 0.00027),
         ctx.currentTime,
         0.05,
       )
       wind.gain.setTargetAtTime(
-        Math.min(0.17, f.v * 0.00058) + (f.ground && input.brake ? 0.14 : 0),
+        bed * (Math.min(0.17, f.v * 0.00058) + (f.ground && input.brake ? 0.14 : 0)),
         ctx.currentTime,
         0.12,
       )
@@ -1448,6 +1520,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     if (!(c.flareDrill && f.done) && (hudTime - lastHUD > cadence || releaseNow || f.done)) {
       if (!c.carrier) panel(f, c, view === 1)
       instruments(input)
+      guidance34(input)
       lastHUD = hudTime
     }
     if (

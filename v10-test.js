@@ -9,7 +9,7 @@ import ports from './public/ports.js'
 import { readFileSync } from 'node:fs'
 test('Distinct voice priorities for terrain, descent rate, and stall', () => {
   const c = daily()
-  const f = { ...start(c), h: 85, z: 150, vs: -7, vz: 71 }
+  const f = { ...start(c), h: 85, gear: 1, z: 150, vs: -7, vz: 71 }
   assert.equal(alertId(warning(c, f)), 0)
   assert.equal(alertId(warning(c, { ...f, h: 39, vs: -11 })), 1)
   assert.equal(alertId(warning(c, { ...f, stall: true })), 2)

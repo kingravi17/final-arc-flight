@@ -1,4 +1,4 @@
-import { routeSurface, position } from './earth.js'
+import { routeSurface, routeHeight, position } from './earth.js'
 import { conditions } from './live.js'
 import { enroute, departureSpeed } from './enroute.js'
 import { airframe } from './fleet.js'
@@ -41,12 +41,39 @@ export function plan(from, to) {
 export function track(r, s) {
   return 0
 }
+// Extend the two endpoint surveys into the same route DEM as the field
+// border, even after a diversion beyond the original terminal approach.
+function terminalSite(r,arrival) {
+  const site=arrival ? r.destGeo : r.originGeo
+  if (!site || !r.sample) return site
+  const a=arrival ? r.to : r.from, offset=arrival ? r.length : 0
+  const base=a.elev*.3048
+  function altitude(x,z) {
+    const d=Math.max(Math.abs(x),Math.abs(z))
+    const local=site.altitude(x,z)
+    if(d<=7680)return local
+    const s=z+offset, source=r.sample(x,s)
+    const back=arrival && z>7680 && a.type==='mountains'
+    const cruise=routeHeight(r,x,s,source.h)-base
+    const slope=back ? Math.max(cruise,source.h-base) : cruise
+    const relief = back ? clamp((slope-440)/1350) * (
+      87*Math.sin(x*.0045-z*.0037)+40*Math.sin(-z*.009-x*.012)+
+      26*Math.sin(x*.021-z*.015)) : 0
+    const t=clamp((d-7680)/1560)
+    return local+(slope+relief-local)*t*t*(3-2*t)
+  }
+  function ground(x,z) {
+    return Math.max(Math.abs(x),Math.abs(z))<9240 ? site.ground(x,z) :
+      r.sample(x,z+offset).sea ? 7 : 1
+  }
+  return {...site,altitude,ground}
+}
 export function initRoute(c) {
   const r = c.route
   conditions(c, 0, 0, r.from.hdg)
   Object.assign(c, {
     a: r.from,
-    geo: r.originGeo,
+    geo: terminalSite(r,false),
     takeoff: true,
     target: Math.min(1600, r.to.len - 180),
     sector: 0,
@@ -72,7 +99,7 @@ export function routeStep(f, c, u, dt) {
     f.h -= r.to.elev * 0.3048
     f.clearance = undefined
     c.a = r.to
-    c.geo = r.destGeo
+    c.geo = terminalSite(r,true)
     c.takeoff = false
   }
   const d = L - s
@@ -146,7 +173,11 @@ export function routeStep(f, c, u, dt) {
         brake: false,
       })
   } else if (!f.ground) {
-    u.gear = f.selectedGear ?? (climb && h > 8 ? 0 : 1)
+    // Pilot-selected gear persists, including during final handoff.
+    // A full AP flight may configure itself. Hand-flown arrivals and the
+    // timed AP-disconnect mission wait for an explicit gear command.
+    u.gear = f.selectedGear ?? (climb ? (h > 8 ? 0 : 1)
+      : auto && !c.mission ? 1 : u.gear ?? 0)
     const clean = h > 90 && v > profile.ref + 10
     u.flaps = f.selectedFlaps ?? (!climb ? 1 : clean ? 0 : 0.5)
     // Limit the initial pull while the flight path catches up to rotation.

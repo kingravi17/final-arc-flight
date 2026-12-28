@@ -26,6 +26,11 @@ try{
  await p.goto(base+'/?test=1#wave',{waitUntil:'domcontentloaded'})
  await p.waitForSelector('#launch26')
  assert.match(await p.innerText('.op26-brief h2'),/Runway closed/i)
+ for(const [code,title] of [['reject','Touch and go'],['tower','Late clearance']]){
+   assert.equal(await p.evaluate(id=>window.arcMission(id),code),true)
+   assert.equal((await p.innerText('.op26-brief h2')).trim(),title)
+   assert.ok(await p.isVisible('#launch26'))
+ }
  for(const [code,title] of [['flaps','Half flaps'],['reserve','Hydraulic loss']]){
    assert.equal(await p.evaluate(id=>window.arcMission(id),code),true)
    assert.equal((await p.innerText('.incident32-brief h2')).trim(),title)

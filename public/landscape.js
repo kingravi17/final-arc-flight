@@ -1,3 +1,7 @@
+import {composite38} from './survey38.js'
+import {city38} from './scene38.js'
+import { shadowSlopes37 } from './daylight37.js'
+import { addSigns37, boards37, fieldGuard37, hallFace37, paintFields37, plotMask37, roadVehicle37 } from './ground37.js'
 import { populate28, registerInfill28 } from './district28.js'
 import { harbour } from './harbour15.js'
 import { routeHeight } from './earth.js'
@@ -1101,14 +1105,16 @@ export function landscape(
   }
   fc.putImageData(pixels, 0, 0)
   const runways = [[a.rwy, 0, 0, 0, a.len, 50], ...m.others]
-  const resolution = c.overflight ? 1024 : 2048
+  const resolution = c.overflight ? 1024 : m.inset38&&innerWidth>=1100&&!matchMedia('(pointer:coarse)').matches?4096:2048
   const terrainMap = texture(resolution, resolution, (g, w) => {
     const step = w / 15360
     g.drawImage(field, 0, 0, w, w)
+    composite38(g,w,m)
     // The high-resolution crop texture supplies field boundaries and wheel
     // tracks. Leave the low-resolution land-class map free of baked strips.
     g.translate(w / 2, w / 2)
     g.scale(step, -step)
+    if(!m.photo38)paintFields37(g,m.osm.fields37)
     function path(arr) {
       g.beginPath()
       for (let j = 0; j < arr.length; j += 2) g.lineTo(arr[j], arr[j + 1])
@@ -1124,26 +1130,32 @@ export function landscape(
       g.save()
       g.translate(x, z)
       g.rotate(-Math.atan2(u - x, v - z))
-      g.fillStyle = sand ? '#968363' : '#75794f'
-      g.fillRect(-79, -32, 158, len + 64)
+      // Keep the shoulder visible in the registered image. The painted
+      // strip would also replace concrete at intersecting runways.
+      if (!m.photo38) {
+        g.fillStyle = sand ? '#968363' : '#75794f'
+        g.fillRect(-79, -32, 158, len + 64)
+      }
       g.fillStyle = '#363a3e'
       g.fillRect(-b / 2, 0, b, len)
       g.fillStyle = '#c9c9c7'
       for (let i = 48; i < len - 32; i += 60) g.fillRect(-2, i, 4, 28)
       g.restore()
     }
-    // Airport support lots border the taxi network. Cover the local
-    // street pattern here with apron shoulder material below the pavement.
-    for (const pts of m.osm.taxi) {
-      path(pts)
-      g.lineWidth = 77
-      g.strokeStyle = sand ? '#9b8966' : '#7b8063'
-      g.stroke()
-    }
-    for (const pts of m.osm.apron) {
-      path(pts)
-      g.fillStyle = '#8b8981'
-      g.fill()
+    // The procedural street grid needs shoulders, but a 77 m grass stroke
+    // across every taxi centreline erases the photographed apron between them.
+    if (!m.photo38) {
+      for (const pts of m.osm.taxi) {
+        path(pts)
+        g.lineWidth = 77
+        g.strokeStyle = sand ? '#9b8966' : '#7b8063'
+        g.stroke()
+      }
+      for (const pts of m.osm.apron) {
+        path(pts)
+        g.fillStyle = '#8b8981'
+        g.fill()
+      }
     }
     g.lineCap = 'round'
     g.lineJoin = 'round'
@@ -1178,6 +1190,7 @@ export function landscape(
     g.fillRect(0, 0, w, h)
     g.setTransform(w / 5120, 0, 0, -h / 8192, w * 0.5, h * 0.375)
     g.lineJoin = g.lineCap = 'round'
+    plotMask37(g,m.osm.fields37)
     const roads = new Map()
     for (const [width, pts] of approachRoads) {
       if (!roads.has(width)) roads.set(width, new Path2D())
@@ -1249,6 +1262,23 @@ export function landscape(
       g.lineTo(u, v)
       g.lineWidth = b + 55
       g.stroke()
+    }
+
+    if (m.photo38) {
+      // Reserve blue 8/255 just below the taxiway paint range. Secondary
+      // strips such as ZRH 14 extend beyond the main threshold and must
+      // not inherit emissive city lots from the underlying land survey.
+      g.save()
+      g.lineCap = 'butt'
+      g.strokeStyle = '#000008'
+      for (const [, x, z, u, v, b] of runways) {
+        g.beginPath()
+        g.moveTo(x, z)
+        g.lineTo(u, v)
+        g.lineWidth = b + 4
+        g.stroke()
+      }
+      g.restore()
     }
 
     for (const polygon of m.osm.apron) paintStands(g, polygon)
@@ -1517,7 +1547,7 @@ export function landscape(
     }
   }
   const cars = randomSite
-  let count = 0
+  let count = 0, detailedCars = 0
   for (const [width, pts] of approachRoads) {
     for (let i = 2; i < pts.length && count < 560; i += 2) {
       const dx = pts[i] - pts[i - 2],
@@ -1537,16 +1567,9 @@ export function landscape(
           continue
         const h = m.altitude(x, z)
         const ang = -Math.atan2(dx, dz)
-        boxes.push([
-          x,
-          z,
-          h + 0.15,
-          2,
-          1.35,
-          4.6,
-          cars() > 0.5 ? 0xe4e0d6 : 0x353637,
-          ang,
-        ])
+        const detail=!c.overflight && detailedCars<180 && Math.abs(x)<1000 && z> -4700
+        roadVehicle37(boxes,x,z,h,ang,cars(),detail)
+        if(detail)detailedCars++
         if (night) lamps.push([x, z, h + 1.3, side > 0 ? 0xff4729 : 0xffedbc])
         count++
       }
@@ -1582,7 +1605,7 @@ export function landscape(
         lamps.push([a, b, m.altitude(a, b) + 0.55, 0xffe2a0])
       }
   }
-  const shells = []
+  const shells = [], halls37 = []
   const ramp = hangarBays(night, a.id)
   const servicePads = []
   const edgeLimit = boxes.length + (c.overflight ? 0 : 1560)
@@ -1626,6 +1649,10 @@ export function landscape(
         ? ramp.terminalVault(pts, floor, height, area, a.id, style)
         : 0
     const eave = height - vault
+    if(!c.overflight && !serviceBay && area>1250 && z> -180 && z<a.len+180) {
+      const face=hallFace37(pts,floor,eave)
+      if(face && safe(face.x,face.z,120))halls37.push(face)
+    }
     if (!serviceBay) {
       const shape = new T.Shape(corners)
       const body = new T.ExtrudeGeometry(shape, {
@@ -1722,8 +1749,12 @@ export function landscape(
   // Reserve rotated buildings and actual road segments immediately. Compare
   // oriented footprints on both sets of axes so diagonal neighbours can share
   // a block without interpenetrating. The coarse index keeps lookups local.
+  const mappedFields=fieldGuard37(m.osm.fields37)
   const blocked = new Map()
+  let mapped38
   function occupied(x, z, w, d, angle, write = false) {
+    if(!write&&mapped38&&w>=5&&d>=5&&mapped38.covered(x,z))return true
+    if(!write && w>=7 && d>=7 && mappedFields?.(x,z,w,d))return true
     const cs = Math.cos(angle),
       sn = Math.sin(angle)
     const u = w * 0.5 + 0.75,
@@ -1828,9 +1859,23 @@ export function landscape(
         )
     }
   }
+  if(!c.overflight&&m.detail38){
+    mapped38=city38(m,safe,structures,occupied)
+    if(mapped38){
+      const model=new T.Mesh(mapped38.mesh,facade(c))
+      model.name='Mapped city '+a.id
+      scene.add(model)
+      scene.userData.mapped38=mapped38.records.length
+    }
+  }
   for (const [width,p] of m.osm.roads) reserveRoad(width,p)
   for (const p of m.osm.taxi) reserveRoad(65,p)
   for (const [x, z, , w, , d] of towerBounds) occupied(x, z, w, d, 0, true)
+  if(!c.overflight) {
+    const signs=boards37(m,safe).filter(({x,z,floor})=>structures.roof(x,z)<=floor)
+    for(const b of signs)occupied(b.x,b.z,b.width,1,Math.atan2(b.nx,-b.nz),true)
+    addSigns37(c,scene,texture,boxes,structures,halls37,signs)
+  }
   function dryFoundation(x, z, w, d, angle) {
     const c = Math.cos(angle),
       s = Math.sin(angle),
@@ -2474,10 +2519,8 @@ export function landscape(
   // Bake the building silhouettes into the ground map to avoid real-time shadow maps.
   if (!night) {
     const g = contact
-    const low = ['Dusk', 'Dawn'].includes(c.time)
     g.fillStyle = c.vis === 'Clear' ? '#00bb00' : '#006900'
-    const east = (c.time === 'Dawn' ? -1 : 1) * (low ? 1.43 : 0.699)
-    const forward = low ? -2.61 : -1.32
+    const {east,forward}=shadowSlopes37(c)
     // Sweep each footprint away from the light. Project in local building
     // axes so angled streets and the reversed dawn sun keep convex shadows.
     for (const item of [...buildings, ...boxes, ...towerBounds]) {
@@ -2508,8 +2551,8 @@ export function landscape(
 
     // Mapped hangars also occlude the apron. Project each perimeter edge,
     // filling all faces together to keep overlapping corners from darkening.
-    for (const [area, levels, p] of m.osm.buildings) {
-      const h = clamp(levels > 5 ? levels : Math.sqrt(area) * 0.089, 6, 48)
+    for (const [area, levels, p, survey] of (mapped38?[...m.osm.buildings,...mapped38.records]:m.osm.buildings)) {
+      const h = survey ? levels : clamp(levels > 5 ? levels : Math.sqrt(area) * 0.089, 6, 48)
       const a = east * h,
         b = forward * h
       g.beginPath()

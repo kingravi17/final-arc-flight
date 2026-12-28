@@ -74,7 +74,7 @@ def check_targets(entry):
         require(row["NSPrivacyCollectedDataTypeLinked"] and not row["NSPrivacyCollectedDataTypeTracking"]
                 and row["NSPrivacyCollectedDataTypePurposes"] == ["NSPrivacyCollectedDataTypePurposeAppFunctionality"],
                 "Privacy worksheet must be updated")
-    require(found == {"DeviceID", "GameplayContent", "ProductInteraction", "OtherDataTypes"},
+    require(found == {"DeviceID", "Name", "GameplayContent", "ProductInteraction", "OtherDataTypes"},
             "Disclosures changed")
 
 

@@ -85,13 +85,13 @@ export function jetAudio(ctx,storm=false) {
   const boom=storm?noise('lowpass',135,1.86,.75,master):null
   const fans=[shaft(.986),shaft(1.002),shaft(2.93)]
   let prev=-1, tick=-Infinity,stopped=false
-  function update(f,view) {
+  function update(f,view,transmitting=false) {
     if (stopped || f.t-tick<.032) return
     tick=f.t
     const now=ctx.currentTime
     const move=(param,n,delay=.075)=>param.setTargetAtTime(n,now,delay)
     const m=jetMix(f,view,storm),p=sat(f.power*.01)
-    move(master.gain,m.volume)
+    move(master.gain,m.volume*(transmitting?.46:1))
     move(canopy.frequency,m.lowpass,.11)
     move(low.level,m.rumble+m.buffeting)
     move(low.freq,95+275*p)

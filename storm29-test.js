@@ -46,7 +46,7 @@ test('An assisted 2.9-second night correction can still end with wire three at a
   const f=carrierStart(c)
   for(let i=0;i<4500&&!f.done;i++){
     const t=i/60
-    carrierStep(f,c,{x:t<2.9?1:t>=28&&t<29.6?-1:0,y:t>=44&&t<45.45?1:0,throttle:57},1/60)
+    carrierStep(f,c,{x:t<2.9?1:t>=28&&t<29.6?-1:0,y:t>=44&&t<45.45?1:0,gear:1,throttle:f.wire?0:57},1/60)
   }
   assert.ok(f.done&&!f.crash && f.wire===3 && carrierGrade(f).score>930)
 })

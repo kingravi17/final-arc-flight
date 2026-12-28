@@ -213,7 +213,7 @@ test('Emergency board, camera choice, brief, retry, replay, local bests and exam
     }
     assert.equal(menu.emergencyCount(),3)
     assert.match(html,/Practice 3\/5/)
-    assert.match(menu.home(),/0 \/ 5 cleared/)
+    assert.match(menu.home(),/0 \/ 7 cleared/)
     assert.equal(saved.size,3)
   } finally {
     globalThis.document = prior

@@ -33,11 +33,16 @@ export function apron(c, scene, safe, structures, texture) {
   }
   if (!site) return
   const { x, z, base, side } = site
+  // Mapped fields already have their actual airport buildings. Keep this
+  // demonstration gate for its two dedicated tours without adding a hidden
+  // obstacle or disabling the independent runway traffic that uses side.
+  const tourOnly = Boolean(m.detail38)
   const root = new T.Group()
+  root.visible = !tourOnly
   root.position.set(x, base + 0.26, -z)
   root.rotation.y = (-side * Math.PI) / 2
   scene.add(root)
-  structures.add(x + side * 6, z, 16, 84, base + 13)
+  if (!tourOnly) structures.add(x + side * 6, z, 16, 84, base + 13)
   const steel = 0x84929a,
     white = 0xe5edf3,
     ink = 0x202a37
@@ -322,11 +327,15 @@ export function apron(c, scene, safe, structures, texture) {
     side,
     reflect,
     update(f, tour) {
+      root.userData.tour = tour
+      if (tourOnly) {
+        root.visible = Boolean(tour)
+        if (!tour) return
+      }
       const near =
         tour ||
         (Math.abs(f.z - z) < 650 && Math.abs(f.x - x) < 500 && f.h < 200)
       drive(near, f.t)
-      root.userData.tour = tour
       boardGate(near, f.t)
       people.visible = tug.visible = near
       if (!near) return

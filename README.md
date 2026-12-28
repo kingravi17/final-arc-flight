@@ -1,10 +1,23 @@
 # Final Arc
 
+[Automatic daily scenery and launch](CLOUD40.md) · [Open airport data](DETAIL38.md) · [Airport map data](MAPS37.md)
+
 [Play on GitHub Pages](https://kingravi17.github.io/final-arc-flight/) · [Online rankings and daily recap](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh) · [Night storm](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=storm)
 
 Land an airliner in a daily challenge or bring a fighter back to a moving deck. The browser game includes 36 airports, takeoffs, full flights, carrier qualifications, flight replays and training. It uses simplified flight mechanics and approximate scenery for entertainment.
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
+
+## V33 · Manual approaches and flight records
+
+- Normal airborne approaches start with gear UP. Lower it early with G or GEAR. The two cockpit throttle handles are linked. Either one, the HUD slider or W/S sets the same thrust demand. Bring it to idle after landing before braking for the target. Takeoff, configured drills, emergency systems and full-flight autopilot have their own schedules.
+- Open `/#reject` for Chennai. Touch down in the first 700 m, advance power within six seconds, rotate at 136 kt and climb to 500 ft. Open `/#tower` for Mumbai. Wait for the clearance change, apply power and climb without touching down. The UTC seed varies winds and the tower trigger. The original Singapore ring mission stays available.
+- `/#glide` features the dual-engine Mayday. Choose Mira Sen or Dev Rao in the briefing or tap a captain in Pilot mode for a radio check. The game remembers that choice on this device. All mission briefings, pilot and controller transmissions use bundled AI-generated recordings. You can also select the pilot voice in the flight settings. Carrier calls follow hook position, wire capture and missed approaches. Unavailable audio falls back to captions. No device speech service or microphone is used. Tap Radio on a fresh link to allow browser audio. Spoken warnings take precedence over scripted calls. Skip, mute or read the flight steps. Mission time runs independently of speech. These scenarios are for entertainment.
+- Fuel uses simulated elapsed time, actual engine power, reverse, engine failures and aircraft type. The initial supply depends on route length or a scenario override. The gauge warns at 20% and 8%. Fuel exhaustion removes engine power. The aircraft can glide. Beyond local airport surveys, procedural terrain uses a moving fixed-size grid. The same triangles supply the surface height for collision checks. The game retains a rolling replay and a longer sampled track.
+- My logbook saves starts and outcomes locally, including restarts and unsubmitted runs. Use the source, period, mission and seed controls to explore history. Private flights never become pending automatically. Anonymous totals, public Anonymous listings and public game paths are distinct choices for future flights. With automatic sharing off, a successful ranked run can be published once from its result, anonymously or with a nickname and country explicitly chosen for that run. Named submissions never send a path. The local export excludes credentials and names.
+- Individual ranks require a positive, successful score. Nickname averages combine publicly shared attempts with the same exact nickname and chosen flag. Names are unverified and may be shared by different players. With separate permission the country board totals points by approximate network country at upload. It can also rank by average. Shared crashes count as zero. Private attempts stay out of both public averages. The offline board groups saved flags. There is no unique player count or account tracking. Public totals cover participating flights only. Failed objectives and crashes are separate counts. Both count toward the unsuccessful rate. The percentage denominator is successes + failed objectives + crashes. Exits and restarts are separate no-results.
+- The Worker routes `/api/runs` to a separate SQLite table in the existing Durable Object. The additive schema is applied on initialization. Existing tables and endpoints remain for older clients. Every write uses a random single-run receipt, including retry and removal. Legacy device IDs are only used for archive access or removal in the new client. Change the rules identifier or increment the edition in `public/runs34.js` when changing score semantics. Keep stable mission IDs. The API only pools the matching edition and rules, with date and seed filters for historical comparisons. Pending explicit submissions can retry online, but new public rankings close at midnight UTC.
+- The standalone and GitHub Pages packages disable cloud submission. To direct a local packaging test to a separate file, run `python portable25.py --pages --output ../preview.zip`. The local Worker command below enables the full shared-board experience on a test database. Use a fresh `--persist-to` directory for isolated tests. Review the data disclosure and obtain release approval before deploying this version.
 
 ## V32 · Emergency flights
 
@@ -33,7 +46,7 @@ Pull the stick down to lift the nose. Push up to descend. Bank with the horizont
 
 Tap **GEAR** or press **G** in flight to raise or lower the wheels. Green **DOWN** means the gear has locked. Transit takes five seconds on the transports or three seconds on the fighter. A red warning and a callout flag unlocked gear on approach below 500 ft. **FLAPS** or **F** cycles 0%, 50% and 100%. To select a setting directly, hold **FLAPS**, slide onto a percentage and release, or press **4**, **5** or **6**. Keep steering with the other thumb. The bar shows actual flap movement. Full-flight automation manages both until a manual selection. Re-engage AP to resume the automatic schedule. **H** hides or restores just the stick. Keep pressing the brake through **HELD** until the aircraft stops or the release cue appears.
 
-Assisted controls help with quick course corrections. Hold a turn to bank continuously and let go to level. Heading can wrap through 360°. There are still bank limits for each mode and finite mission boundaries. Realistic mode holds bank until you apply opposite stick.
+Assisted controls help with quick course corrections. Hold a turn to bank continuously and let go to level. Heading can wrap through 360°. Each mode retains its bank limits. Diversions can leave the airport area. A missed objective, impact or fuel starvation can still affect the outcome. Realistic mode holds bank until you apply opposite stick.
 
 On the carrier approach start with 57% thrust and aim for 145 kt. In Direct bank release the stick to level on your new heading. Approach assist uses gentle automatic corrections after short inputs. A sustained turn at landing power can stall the aircraft. In the night storm watch for the low-path cue and fly through contact without a flare.
 
@@ -56,11 +69,11 @@ Open [localhost](http://127.0.0.1:8080). This uses the offline leaderboard fallb
 npx.cmd --yes wrangler@4.177.0 dev --config worker.toml --port 8788
 ```
 
-The UTC date seeds the shared challenge. The Worker validates telemetry, deduplicates attempts, applies rate limits and records the best score for each pilot. This is an arcade leaderboard. Client-side flight telemetry cannot establish a tamper-proof competition result.
+The UTC date seeds the shared challenge. The Worker validates telemetry, deduplicates attempts, applies rate limits and ranks consenting public scores per run. This is an arcade leaderboard. Client-side flight telemetry cannot establish a tamper-proof competition result.
 
 ## Distribution
 
-- `python portable25.py` creates `FinalArc-HTML5.zip` one level above the checkout. For GitHub Pages, run `python portable25.py --pages` to create `FinalArc-Pages.zip` with automatic callsigns and no pilot name or country fields. The gh-pages branch contains its extracted files and a .nojekyll marker. No Worker access or GitHub Action secrets are needed.
+- `python portable25.py` creates `FinalArc-HTML5.zip` one level above the checkout. For GitHub Pages, run `python portable25.py --pages` to create `FinalArc-Pages.zip` with device-only records and no public score submissions. The gh-pages branch contains its extracted files and a .nojekyll marker. No Worker access or GitHub Action secrets are needed.
 - For a different Cloudflare account, use a unique Worker name in worker.toml, then run `npx.cmd --yes wrangler@4.177.0 login` and `npx.cmd --yes wrangler@4.177.0 deploy --config worker.toml`. The binding and first migration are in the config. Review host and contact settings before distributing a fork.
 - [Android and iOS](mobile/README.md) use bundled game files. Each requires its own developer identity, signing, store checks and real device testing. Never commit credentials.
 

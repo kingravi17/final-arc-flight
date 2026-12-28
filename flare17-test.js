@@ -79,8 +79,8 @@ test('Normal practice, missions and daily flights still need rollout', () => {
   for (const c of [practice, mission, daily('2026-12-24')]) {
     const f = start(c)
     assert.equal(f.z, -4550)
-    Object.assign(f, { z: 320, x: 0, h: 0.01 })
-    step(f, c, { y: 0, x: 0, throttle: 48 }, 1 / 60)
+    Object.assign(f, { z: 320, x: 0, h: 0.01, gear: 1 })
+    step(f, c, { y: 0, x: 0, gear: 1, throttle: 48 }, 1 / 60)
     assert.ok(f.contact && !f.done)
   }
 })

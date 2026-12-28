@@ -206,7 +206,7 @@ test('Empty sticks, full missions and prolonged holds never get permanent slow m
   assert.equal(normal.coachRate,undefined)
 })
 
-test('A drill saves only its local record and offers a clean full-mission start',()=>{
+test('A drill is logged without a competitive result and offers a clean full-mission start',()=>{
   const elements={},saved=new Map()
   let html,flight
   globalThis.document={
@@ -240,7 +240,7 @@ test('A drill saves only its local record and offers a clean full-mission start'
     ops.result(full,follow(full,.05),[])
     assert.equal(saved.get('deckPractice25-12-final'),best)
     assert.ok(saved.get('deckPractice25-12-final-real')>0)
-    assert.match(readFileSync('public/controls.js','utf8'),/c\.deckDrill \? null : journal\?\.begin/)
+    assert.match(readFileSync('public/controls.js','utf8'),/const recording = journal\?\.begin\(c, f\)/)
     assert.match(readFileSync('public/app.js','utf8'),/if \(c\.mission && !c\.deckDrill\)/)
   }finally{
     delete globalThis.document

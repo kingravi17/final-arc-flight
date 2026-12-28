@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { daily, start, step, windAt } from './public/flight.js'
-import { density, rated, resolvedForces } from './public/realistic.js'
+import { density, rated, resolvedForces, initial } from './public/realistic.js'
 import ports from './public/ports.js'
 
 const baseline = {
@@ -45,12 +45,13 @@ function approach(opts = {}) {
 test('Realistic trim balances total airspeed, both wind components and thrust from the first frame', () => {
   for (let aircraft = 0; aircraft < 3; aircraft++)
     for (const cross of [-22, 0, 22]) {
-      const { c, f, tick } = approach({
+      const { c, f, u, tick } = approach({
         aircraft,
         cross,
         head: 11,
         a: ports.find((p) => p.id === 'IXL'),
       })
+      u.gear = f.gear // check the clean trim before commanding extension
       const { vs, vz, heading } = f
       close(Math.atan2(-vs, vz), Math.PI / 60, 1e-8)
       close(
@@ -136,7 +137,8 @@ test('Stall follows wing incidence and separation, with recovery after unloading
   assert.ok(!f.stall && f.separation < 0.1)
 })
 function land(opts = {}, armed = true, rudder = 0, hz = 60) {
-  const { f, u, tick } = approach(opts)
+  const { c, f, u, tick } = approach(opts)
+  u.throttle = initial(c,1).power // counter extra drag as gear extends
   f.armed = armed
   let flare, wheelLoad
   for (let i = 0; !f.done && i < hz * 130; i++) {

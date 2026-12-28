@@ -1,9 +1,20 @@
+import {line36} from './lines36.js'
+import { captainFor,clipFor,prime35,play35 } from './voice35.js'
+import { missionRadio } from './radio34.js'
 import { transmitting } from './radio.js'
 
 // Calls follow the aircraft, not a timeline. In fast flight a new sector
 // replaces the previous exchange, even if the old readback was pending.
 export function clearance(c, f) {
   if (f.done) return ['end']
+  if (c.carrier) {
+    // Never transmit a hook-down call with the hook retracted. A bolter
+    // overrides the approach, and a trap is only called after a real catch.
+    if (f.wire) return ['arrest','trap',...(f.power<6?['trapAck']:[])]
+    if (f.bolter) return ['missed','bolter','bolterAck']
+    if (f.ground || f.circuit28 || f.h-(f.deck??0)<35) return ['quiet']
+    return ['deck','paddles','ball','rogerBall']
+  }
   if (c.gates) return ['radar', 'tTrack']
   if (c.abort && f.abortNow) return ['abort', 'pAbort', 'tAbort']
   if (f.ground) return ['rollout', 'tGround', 'pGround']
@@ -35,88 +46,6 @@ export function windCheck(c, f) {
   )
   return String(from || 360).padStart(3, '0') + '° / ' + kt + ' KT'
 }
-const clips = {}
-let manifest, ready
-function prepare(ctx) {
-  if (!ready)
-    ready = fetch('/comms.json')
-      .then((r) => r.json())
-      .then((data) => {
-        manifest = data
-      })
-      .catch(() => {
-        ready = null
-      })
-  if (!ctx) return
-  carrier(ctx)
-  for (const id of ['tower19', 'pilot19']) {
-    if (clips[id]) continue
-    clips[id] = 'pending'
-    fetch('/' + id + '.mp3')
-      .then((r) => r.arrayBuffer())
-      .then((b) => ctx.decodeAudioData(b))
-      .then((buf) => {
-        clips[id] = buf
-      })
-      .catch(() => {
-        clips[id] = 'unavailable'
-      })
-  }
-}
-// Reuse a short burst of radio hiss, so keying the transmitter never
-// allocates a buffer or fills it with random samples during an approach.
-const carriers = new WeakMap()
-function carrier(ctx) {
-  if (!carriers.has(ctx)) {
-    const buf=ctx.createBuffer(1,Math.round(ctx.sampleRate/4),ctx.sampleRate)
-    const data=buf.getChannelData(0)
-    for(let i=0;i<data.length;i++) data[i]=Math.random()*2-1
-    carriers.set(ctx,buf)
-  }
-  return carriers.get(ctx)
-}
-function speak(ctx, [id, start, end]) {
-  if (!ctx || ctx.state !== 'running' || !clips[id]?.duration) return
-  const src = ctx.createBufferSource(),
-    hi = ctx.createBiquadFilter(),
-    lo = ctx.createBiquadFilter(),
-    out = ctx.createGain()
-  const at = ctx.currentTime,
-    duration = end - start
-  hi.type = 'highpass'
-  const tower = id === 'tower19'
-  hi.frequency.value = tower ? 340 : 220
-  lo.type = 'lowpass'
-  lo.frequency.value = tower ? 3350 : 4250
-  out.gain.value = tower ? 0.91 : 0.76
-  src.buffer = clips[id]
-  const emphasis=ctx.createBiquadFilter()
-  emphasis.type='peaking'
-  emphasis.frequency.value=tower ? 1850 : 1520
-  emphasis.Q.value=0.92
-  emphasis.gain.value=tower ? 3 : 1.4
-  src.connect(hi).connect(lo).connect(emphasis).connect(out).connect(ctx.destination)
-  // Low level carrier noise, with a slight squelch at key-up and release.
-  const buf = carrier(ctx)
-  const air = ctx.createBufferSource(),
-    gain = ctx.createGain()
-  air.buffer = buf
-  air.loop = true
-  air.connect(gain).connect(hi)
-  gain.gain.setValueAtTime(tower ? 0.065 : 0.033, at)
-  gain.gain.exponentialRampToValueAtTime(tower ? 0.016 : 0.006, at + 0.06)
-  gain.gain.setValueAtTime(tower ? 0.016 : 0.006, at + duration - 0.07)
-  gain.gain.linearRampToValueAtTime(0.04, at + duration - 0.025)
-  gain.gain.linearRampToValueAtTime(0, at + duration + 0.045)
-  air.start(at)
-  air.stop(at + duration + 0.05)
-  src.start(at, start, duration)
-  return () => {
-    src.stop()
-    air.stop()
-    out.disconnect()
-  }
-}
 // Omit the repeated call sign on compact displays. Keep every clearance
 // and the original wording in the accessible caption and pause log.
 function shortCall(text) {
@@ -127,6 +56,8 @@ function shortCall(text) {
     .replace(/^./, (letter) => letter.toUpperCase())
 }
 export function flightComms(c, game, ctx) {
+  if(c.sortie) return missionRadio(c,game,ctx)
+  const captain=captainFor(c)
   let sound = 'auto',
     captions = true
   try {
@@ -152,7 +83,7 @@ export function flightComms(c, game, ctx) {
             ? wind
             : channel.replace(' · RWY ', ' ')
         tag.textContent = who + ' · ' + (compact ? brief : channel)
-        if (who === 'Pilot') tag.className = 'onMic'
+        if (who === 'Pilot' || who === 'Mira' || who === 'Dev') tag.className = 'onMic'
         item.append(tag)
       }
       item.append(compact ? shortCall(text) : text)
@@ -161,7 +92,7 @@ export function flightComms(c, game, ctx) {
     label.replaceChildren(line(false), line(true))
   }
   game.append(strip)
-  prepare(ctx)
+  if(sound!=='off')prime35(ctx,c,captain)
   // Alternate the first contact on free approaches to the same airport.
   let pilotFirst = false
   if (c.practice && !c.mission && !c.takeoff && !c.route)
@@ -170,7 +101,7 @@ export function flightComms(c, game, ctx) {
       pilotFirst = previous % 2 === 1
       sessionStorage.setItem('arc-approach', String(previous + 1))
     } catch {}
-  let stop,
+  let voice,
     state,
     queue = [],
     until = 0,
@@ -184,8 +115,8 @@ export function flightComms(c, game, ctx) {
   }
   ack.onclick = readback
   function cut() {
-    stop?.()
-    stop = null
+    voice?.stop()
+    voice = null
     strip.hidden = true
     awaiting = pressed = false
     until = 0
@@ -199,10 +130,10 @@ export function flightComms(c, game, ctx) {
     const now = performance.now()
     if (ctx !== lastContext) {
       lastContext = ctx
-      if (ctx) prepare(ctx)
+      if (ctx) {if(sound!=='off')prime35(ctx,c,captain)}
       else {
-        stop?.()
-        stop = null
+        voice?.stop()
+        voice = null
       }
     }
     // Stay on an issued clearance with small heading/track variations.
@@ -219,25 +150,29 @@ export function flightComms(c, game, ctx) {
       if (phase === 'line') skipReady = true
       until = now + 180
     }
-    if (sound === 'off' || !manifest) return
-    if (warning || transmitting(ctx)) {
-      if (stop || !strip.hidden) cut()
+    if (sound === 'off') return
+    const urgentDeck = phase==='missed' && /BOLTER|POWER NOW/.test(warning)
+    if ((warning&&!urgentDeck) || transmitting(ctx)) {
+      if (voice || !strip.hidden) cut()
       until = now + 350
       return
     }
-    if (now < until) return
+    // A slow first fetch may finish after the nominal display interval.
+    if (voice?.failed) strip.hidden=false
+    if (now < until || (voice?.active && now < until+3200)) return
     if (!queue.length) {
-      if (!strip.hidden || stop) cut()
+      if (!strip.hidden || voice) cut()
       return
     }
-    const key = queue[0],
-      pilot = key[0] === 'p',
-      clip = manifest[key]
-    if (!clip) {
-      queue.shift()
+    const key=queue[0], cue=line36(key), selected=clipFor(key,captain)
+    if(!cue){queue.shift();return}
+    const [role,text]=cue, pilot=role==='Pilot'
+    if (key==='ball' && !f.hook) {
+      if (!strip.hidden) cut()
       return
     }
-    if (ctx && clips[clip[0]] === 'pending' && f.t < 4) return
+    if (key==='bolterAck' && f.power<88) return
+    if (key==='trapAck' && f.power>=6) {queue.shift();return}
     if (
       key === 'pFinal' &&
       (Math.abs(f.x) > Math.max(40, -f.z * 0.045) || Math.abs(f.heading) > 24)
@@ -255,7 +190,7 @@ export function flightComms(c, game, ctx) {
       !f.ap &&
       rate === 1 &&
       !pressed &&
-      key !== 'pAbort'
+      key !== 'pAbort' && key !== 'bolterAck' && key !== 'trapAck'
     ) {
       if (!awaiting) {
         cut()
@@ -265,33 +200,34 @@ export function flightComms(c, game, ctx) {
         ack.textContent =
           (key === 'pFinal' || key === 'pReady' ? 'Transmit' : 'Read back') +
           '  ·  K'
-        caption(!captions ? 'Pilot reply' : remember || clip[3])
+        caption(!captions ? 'Pilot reply' : remember || text)
       }
       return
     }
     cut()
     queue.shift()
-    const controller =
+    const controller = c.carrier ? 'Paddles' :
       phase === 'centre' || phase === 'descent' || phase === 'radar'
         ? 'Control'
         : phase === 'climb'
           ? 'Departure'
           : 'Tower'
-    const who = pilot ? 'Pilot' : controller
-    const channel =
+    const who = pilot ? (captain===0?'Mira':'Dev') : controller
+    const channel = c.carrier ? 'CV7' :
       c.a.id +
       (c.sector === 1 ? '' : ' · RWY ' + c.a.rwy) +
       (['tGo', 'tLand'].includes(key) ? ' · ' + windCheck(c, f) : '')
-    const text = clip[3]
     messages.unshift([stamp(f.t), who, channel, text])
     remember = text
     strip.hidden = !captions
     ack.hidden = true
     caption(text, who, channel)
     try {
-      stop = speak(ctx, clip)
-    } catch {}
-    until = now + (clip[2] - clip[1]) * 1000 + 300
+      if(selected&&ctx?.state==='running')
+        voice=play35(ctx,key,captain,!pilot,pilot?1.025:1.045)
+    } catch {voice=null}
+    if(!voice)strip.hidden=false
+    until=now+(voice?.duration??(selected?selected[2]-selected[1]:2))*1000+185
   }
   function pause(panel) {
     cut()
@@ -331,6 +267,7 @@ export function flightComms(c, game, ctx) {
     panel.append(details)
   }
   return {
+    get speaking(){return !!voice?.active},
     tick,
     pause,
     cut,
