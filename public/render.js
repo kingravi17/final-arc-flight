@@ -365,7 +365,7 @@ function build(c, key) {
     camera: new T.PerspectiveCamera(46, 1, 0.46, 15000),
   }
 }
-function sceneKey(c) {
+export function sceneKey(c) {
   return [
     c.aircraft ?? 0,
     c.mission?.index ?? -1,
@@ -375,6 +375,7 @@ function sceneKey(c) {
     c.route?.to?.id || '',
     !!c.takeoff,
     !!c.geo,
+    c.geo?.pack39?.id || '',
     c.a.id,
     c.a.hdg,
     c.date,

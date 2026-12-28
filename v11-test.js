@@ -33,7 +33,7 @@ test('Offline shell includes V11 modules and every server path exists', () => {
     .split('self.addEventListener')[0]
     .matchAll(/'\/([a-z0-9-]+\.[a-z0-9]+)'/g))
     assert.ok(readFileSync('public/' + file).length > 0, file)
-  assert.match(sw, /final-arc-v33\.6\.0/)
+  assert.match(sw, /final-arc-v33\.6\.1/)
 })
 test('There is a lightweight in-game preview for every airport in each light condition', () => {
   for (const { id } of ports)

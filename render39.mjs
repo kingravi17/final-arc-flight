@@ -65,10 +65,11 @@ export function browserPlan39(opts={},platform=process.platform){
     args.push('--enable-gpu')
     if(windows)args.push('--use-angle=d3d11')
   }
-  // The normal in-game lens retains lighting, atmosphere and sky at native
-  // resolution, while skipping the high preset's 4x MSAA and HDR targets.
+  // SwiftShader uses the game's adaptive-quality path. At 720p this draws an
+  // 864×486 scene with the existing ground projections, skipping the separate
+  // dynamic shadow pass. The final composite and all text stay native 720p.
   return {launch:{args,headless:true,...(channel&&channel!=='chromium'?{channel}:{})},
-    software,preset:software?'auto':'high',captureMs:software?1_200_000:480_000,
+    software,preset:software?'auto':'high',sceneScale:software?.675:1,captureMs:software?1_200_000:480_000,
     smokeMs:software?230_000:150_000}
 }
 export const defaultOutput39=process.platform==='win32'?'C:/ArcLive/daily/flyovers':

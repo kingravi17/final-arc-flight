@@ -1,4 +1,4 @@
-import {view38,refresh38,cache38,custom38} from './outlook38.js'
+import {view38,refresh38,cache38,custom38,watchOutlook38} from './outlook38.js'
 import {captainFor,chooseCaptain,radioCheck35,audio35,prime35,stopCheck35} from './voice35.js'
 import {stopBriefRadio} from './radio34.js'
 import { installStick28 } from './stick28.js'
@@ -135,7 +135,7 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.6.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.6.1</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   $('#trainingButton').onclick = training
   const seatChoice = main.querySelector('select#seat,select#command')
   if (seatChoice) {
@@ -286,28 +286,27 @@ const exam32 = examBoard(page,launch,get,save,(c,t)=>replay(c,t,draw),id=>expres
 const express = flightOps(page,launch,get,save,(c,t)=>replay(c,t,draw),briefingAssets,exam32)
 // Preview flights stay separate from the daily launch and its scoring.
 function desk38(){
-  const date=day()
   page(view38())
   const root=$('#dispatch38')
-  const timer=setInterval(()=>{if(day()!==date)refresh38().then(()=>{if(root.isConnected)desk38()})},15000)
-  const players=root.querySelectorAll('video')
-  endHub=()=>{clearInterval(timer);for(const p of players)p.pause()}
+  const stop=watchOutlook38(root)
+  endHub=()=>{stop();for(const p of root.querySelectorAll('video'))p.pause()}
   $('#back38').onclick=home
-  for(const player of players){
-    player.onplay=()=>{for(const p of players)if(p!==player)p.pause()}
-    player.onerror=()=>{player.hidden=true}
-  }
-  for(const control of root.querySelectorAll('[data-chart38],[data-view38]')){
-    control.onclick=async()=>{
-      const c=daily(day(+(control.dataset.chart38||control.dataset.view38)))
-      if(control.dataset.view38)return tour38(c)
-      const {briefing37,mount37}=await import('./chart37.js')
-      if(!root.isConnected)return
-      page(briefing37(c))
-      endHub=mount37($('#brief37'),c,launch,desk38,true)
-      $('#back').onclick=desk38
-      $('#back').textContent='← Flights'
-    }
+  // Delegate so replacement cards retain the same controls and playback rules.
+  root.addEventListener('play',e=>{
+    for(const p of root.querySelectorAll('video'))if(p!==e.target)p.pause()
+  },true)
+  root.addEventListener('error',e=>{if(e.target.matches('video'))e.target.hidden=true},true)
+  root.onclick=async e=>{
+    const control=e.target.closest('[data-chart38],[data-view38]')
+    if(!control)return
+    const c=daily(control.closest('.card38').querySelector('time').dateTime)
+    if(control.dataset.view38)return tour38(c)
+    const {briefing37,mount37}=await import('./chart37.js')
+    if(!root.isConnected)return
+    page(briefing37(c))
+    endHub=mount37($('#brief37'),c,launch,desk38,true)
+    $('#back').onclick=desk38
+    $('#back').textContent='← Flights'
   }
 }
 async function tour38(c){
@@ -406,7 +405,7 @@ function home() {
     pickView(Number(e.target.dataset.cam))
     preview()
   }
-  $('#outlook38').onclick=desk38
+  $('#outlook38').onclick=()=>{desk38();refresh38()}
   $('#map37').onclick = async e => {
     const control=e.currentTarget
     control.disabled=true
@@ -1177,7 +1176,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.6.0'))
+        .then(() => caches.open('final-arc-v33.6.1'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

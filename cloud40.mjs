@@ -65,7 +65,7 @@ export function enhance(f,stage,bake,destination){
    if(name===img.asset)writeFileSync(join(destination,name),ground)
    else copyFileSync(join(stage,name),join(destination,name))
  }
- meta.processing={renderer:record.gpu?'kaggle-cuda':'cpu',version:40,stage:source.id,originalSha256:img.sha256,
+ meta.processing={renderer:record.gpu?'kaggle-cuda':'cpu',version:40,accelerator:record.gpu?'NVIDIA Tesla T4':undefined,stage:source.id,originalSha256:img.sha256,
   buildings:source.count,taggedHeights:record.metrics.heightTags,
   description:'Satellite albedo with map-derived 3D contact shading. Heights without measurements are estimated.'}
  meta.files[img.asset]=img.sha256=hash39(ground)
@@ -127,7 +127,7 @@ export async function publishCloud(f,bundle,identity=credential){
  const latest=await outlook39(live)
  assert(latest.cloudDates.includes(date))
  assert.deepEqual(latest.packs.find(p=>p.date===date),info)
- console.log('Verified live pack '+date+' '+info.airport+' '+id)
+ if(identity===credential)console.log('Verified live pack '+date+' '+info.airport+' '+id)
 }
 
 if(import.meta.main){

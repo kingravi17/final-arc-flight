@@ -5,6 +5,52 @@ import {track} from './public/traffic.js'
 import {daily} from './public/flight.js'
 import {loadSite} from './public/geography.js'
 import ports from './public/ports.js'
+import {sceneKey} from './public/render.js'
+import {busyClip38,watchOutlook38} from './public/outlook38.js'
+
+test('A new scenery pack invalidates a warm same-airport level exactly once',()=>{
+  const c=daily('2026-12-29')
+  const key=id=>sceneKey({...c,geo:id?{pack39:{id}}:{}})
+  assert.notEqual(key(),key('a'))
+  assert.notEqual(key('a'),key('b'))
+  assert.equal(key('b'),key('b'))
+})
+
+test('Outlook refresh protects clips that are still playing, seeking or paused mid-flight',()=>{
+  assert.equal(busyClip38(null),false)
+  assert.equal(busyClip38({paused:true,currentTime:0}),false)
+  assert.equal(busyClip38({paused:false,currentTime:0}),true)
+  assert.equal(busyClip38({paused:true,currentTime:4}),true)
+  assert.equal(busyClip38({paused:true,seeking:true,currentTime:0}),true)
+  assert.equal(busyClip38({ended:true,currentTime:10}),false)
+  assert.equal(busyClip38({error:true,currentTime:3}),false)
+})
+
+test('Only changed forecast cards refresh and active clips wait for the end',async()=>{
+  const old=globalThis.document,root=new EventTarget(),updated=[]
+  const player={paused:false,currentTime:2}
+  const cards=['bundled','bundled','same'].map((revision,i)=>({
+    dataset:{revision},querySelector:()=>i===0?player:null,matches:()=>false,
+    contains:()=>false,replaceWith(card){cards[i]=card;updated.push(i)}
+  }))
+  const fresh=cards.map((card,i)=>({...card,dataset:{revision:i===2?'same':'new'}}))
+  root.isConnected=true
+  root.querySelectorAll=()=>cards
+  const close=watchOutlook38(root)
+  try{
+    globalThis.document={createElement:()=>({content:{querySelectorAll:()=>fresh}})}
+    root.dispatchEvent(new Event('outlook38'))
+    assert.deepEqual(updated,[1])
+    player.ended=true
+    root.dispatchEvent(new Event('ended'))
+    await Promise.resolve()
+    assert.deepEqual(updated,[1,0])
+  }finally{
+    close()
+    if(old===undefined)delete globalThis.document
+    else globalThis.document=old
+  }
+})
 
 test('All airports can pan, pass a building and follow traffic in camera 9',async()=>{
   for(const a of ports){

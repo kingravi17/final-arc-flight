@@ -40,10 +40,11 @@ export function checkFrames(data,frames,fps){
      if(i>=step)assert(longDelta/count>.11,'Stalled camera at frame '+i)
      lowMotion=Math.min(lowMotion,delta/count)
    }
-   // Check actual decoded glyphs in the mandatory attribution strip.
+   // Measure the central 16 px of the bold 20 px credits at 1/4 scale.
+   // The same test runs on the first captured image and both encodes.
    for(let y=172;y<176;y++)for(let x=12;x<130;x++)
      if(data[offset+y*width+x]>128)bright++
-   assert(bright>24,'Missing or unreadable attribution at frame '+i)
+   assert(bright>24,'Missing or unreadable attribution at frame '+i+' ('+bright+' bright pixels)')
    lowInk=Math.min(lowInk,bright)
  }
  return {frames,contrastMin:+lowContrast.toFixed(3),motionMin:+lowMotion.toFixed(3),creditPixelsMin:lowInk}

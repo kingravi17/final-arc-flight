@@ -205,21 +205,15 @@ class Kaggle:
             if not rows:
                 return False
             check(all(getattr(x,'ref',None) for x in rows),'Invalid Kaggle inventory')
-            if any(x.ref.lower()==ref for x in rows):
-                return True
+            for item in rows:
+                if item.ref.lower()==ref:
+                    return item
             if len(rows)<20:
                 return False
         raise Rejected('Could not verify all Kaggle inventory pages')
 
     def dataset(self):
-        if not self._exists(DATA):
-            return None
-        from kagglesdk.datasets.types.dataset_api_service import ApiGetDatasetRequest
-        request=ApiGetDatasetRequest()
-        request.owner_slug=self.user
-        request.dataset_slug=DATA
-        with self.api.build_kaggle_client() as client:
-            return client.datasets.dataset_api_client.get_dataset(request)
+        return self._exists(DATA) or None
 
     def kernel(self):
         if not self._exists(KERNEL):
@@ -240,7 +234,17 @@ class Kaggle:
         check(reply and not reply.error and str(reply.status).lower() not in ('error','failed'),'Private dataset upload failed')
 
     def dataset_status(self):
-        return json.loads(self.api.dataset_status(self.user+'/'+DATA,format='json'))
+        # Inspect the authenticated listing. A new upload can be invisible to
+        # the status API (403) before its private version finishes processing.
+        item=self.dataset()
+        if not item or not item.current_version_number or not item.total_bytes:
+            return None
+        version=owned_dataset(item,self.user+'/'+DATA)
+        entry=next((v for v in (item.versions or []) if v.version_number==version),None)
+        state=(entry.status or '').lower() if entry else ''
+        if not state:
+            state=self.api.dataset_status(self.user+'/'+DATA).lower()
+        return {'status':state,'current_version_number':version}
 
     def submit(self,folder):
         result=self.api.kernels_push(str(folder),timeout=str(SESSION_SECONDS),acc='NvidiaTeslaT4',no_run=False)
@@ -275,7 +279,9 @@ def ready_data(remote,folder,digest,ref):
     old=owned_dataset(item,ref) if item else 0
     if item:
         current=lookup(remote.dataset_status)
-        check(current['status']=='ready' and current['current_version_number']==old,'Prior dataset version is busy')
+        check(current and current['status']=='ready' and current['current_version_number']==old,'Prior dataset version is busy')
+        if any(v.version_number==old and v.version_notes=='Final Arc input '+digest for v in (getattr(item,'versions',None) or [])):
+            return old
     metadata(folder/'dataset-metadata.json',dict(id=ref,title=DATA_TITLE,subtitle=SUBTITLE,
         licenses=[{'name':'other'}],description=(
             'Final Arc private processing input. © OpenStreetMap contributors, adapted database under ODbL 1.0 '

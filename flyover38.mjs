@@ -13,7 +13,8 @@ import {readFileSync,existsSync,writeFileSync,renameSync} from 'node:fs'
 import {gameRoot as root,parseArgs,validateStage,privateOutput,ffmpegPath,validateMission,browserPlan39,defaultOutput39,encodeThreads39} from './render39.mjs'
 import {join,resolve,extname} from 'node:path'
 import {createRequire} from 'node:module'
-import {spawn} from 'node:child_process'
+import {spawn,execFileSync} from 'node:child_process'
+import {checkFrames} from './web-flyover38.mjs'
 import {once} from 'node:events'
 import {createServer} from 'node:http'
 import {strict as assert} from 'node:assert'
@@ -81,7 +82,7 @@ async function render(date){
      errors.push(m.text().slice(0,220))
  })
  await p.goto(origin)
- const info=await p.evaluate(async({date,salt,preset,strict,stage})=>{
+ const info=await p.evaluate(async({date,salt,preset,strict,stage,scale})=>{
   const {start,daily}=await import('/flight.js')
   const {loadSite}=await import('/geography.js')
   const {draw}=await import('/render.js')
@@ -111,10 +112,15 @@ async function render(date){
     throw Error('Missing imagery or detailed geometry at '+c.a.id)
   const title=await new FontFace('Arc','url(/space-grotesk.woff2)',{weight:'300 700'}).load()
   document.fonts.add(title)
+  const frame=document.createElement('canvas')
+  frame.width=innerWidth
+  frame.height=innerHeight
+  const g=frame.getContext('2d',{alpha:false})
+  g.imageSmoothingQuality='high'
   function caption(t){
-   const g=world.getContext('2d')
+   g.drawImage(world,0,0,frame.width,frame.height)
    g.save()
-   g.scale(world.width/1280,world.height/720)
+   g.scale(frame.width/1280,frame.height/720)
    const fade=g.createLinearGradient(0,t<3.25?510:660,0,720)
    fade.addColorStop(0,'rgba(5,13,24,0)');fade.addColorStop(1,'rgba(5,13,24,.85)')
    g.fillStyle=fade;g.fillRect(0,510,1280,210)
@@ -128,26 +134,29 @@ async function render(date){
      const wind=c.cross?Math.abs(c.cross)+' kt crosswind':c.head+' kt headwind'
      g.fillText(['Runway '+c.a.rwy,c.time,c.wet?'Wet runway':c.vis,wind].join('   ·   '),x,659)
    }
-   g.fillStyle='#f4f8ff';g.font='14px Arial';g.fillText(credits.join('  ·  '),50,700,1180)
+   // The decoded attribution band is inspected at 320×180. Use a bundled
+   // bold face and solid backing regardless of system fonts, sky or weather.
+   g.fillStyle='#05101d';g.fillRect(0,674,1280,46)
+   g.fillStyle='#fff';g.font='700 20px Arc';g.fillText(credits.join(' · '),48,703,1184)
    g.restore()
   }
   const f={...start(c),x:0,z:38,h:0,v:0,roll:0,attitude:0}
   window.frame38=t=>{
    f.t=t
-   draw(world,c,f,9,0,0,true,1,preset)
+   draw(world,c,f,9,0,0,true,scale,preset)
    if(document.body.classList.contains('basic')||!document.querySelector('#viewport')?.dataset.path)throw Error('WebGL2 unavailable; capture aborted.')
    const context=document.querySelector('#viewport').getContext('webgl2')
    if(!context||context.isContextLost()||context.getError()!==context.NO_ERROR)throw Error('Invalid WebGL frame')
    caption(t)
-   return world.toDataURL('image/jpeg',.966).split(',')[1]
+   return frame.toDataURL('image/jpeg',.966).split(',')[1]
   }
   // Reuse the first frame after warmup. SwiftShader can spend seconds on it.
   window.initial38=frame38(0)
   const gl=document.querySelector('#viewport').getContext('webgl2'),debug=gl.getExtension('WEBGL_debug_renderer_info')
   return {date,draw:salt38(date),stageId:stage?.id,photoYear:c.geo.photo38?(stage?.photoYear||2026):null,
     microsoft:!!c.geo.detail38?.buildings?.some(r=>r[5]),credits,detail,airport:c.a.id,runway:c.a.rwy,city:c.a.city,time:c.time,visibility:c.vis,wet:!!c.wet,crosswind:c.cross,headwind:c.head,seed:c.seed,
-    length:flyoverLength,width:world.width,height:world.height,gpu:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'WebGL 2',path:document.querySelector('#viewport').dataset.path}
- },{date,stage:staged&&{airport:staged.airport,year:staged.year,photoYear:staged.photoYear,id:staged.id,runway:staged.runway,count:staged.count},salt:salts?.[dates.indexOf(date)],strict:mode==='capture',preset:opts.preset||plan.preset})
+    length:flyoverLength,width:frame.width,height:frame.height,sceneWidth:world.width,sceneHeight:world.height,gpu:debug?gl.getParameter(debug.UNMASKED_RENDERER_WEBGL):'WebGL 2',path:document.querySelector('#viewport').dataset.path}
+ },{date,scale:plan.sceneScale,stage:staged&&{airport:staged.airport,year:staged.year,photoYear:staged.photoYear,id:staged.id,runway:staged.runway,count:staged.count},salt:salts?.[dates.indexOf(date)],strict:mode==='capture',preset:opts.preset||plan.preset})
  assert.equal(info.width,w)
  assert.equal(info.height,h)
  if(mode==='capture')validateMission(info,staged)
@@ -176,6 +185,15 @@ async function render(date){
      return window.frame38(t)
    },t),90000,'camera frame'),'base64')
    if(data.length<4096||data.equals(previous||Buffer.alloc(0)))throw Error('Blank or frozen image at '+date+' '+t)
+   // Catch missing glyphs before paying for a full software render. Final
+   // decoded master, web copy and poster still pass the same independent QA.
+   if(i===0&&!sample&&w===1280){
+     const preview=execFileSync(ffmpeg,['-v','error','-threads','1','-f','image2pipe','-vcodec','mjpeg','-i','pipe:0',
+       '-vf','scale=320:180:flags=area','-pix_fmt','gray','-f','rawvideo','pipe:1'],
+       {input:data,timeout:20000,windowsHide:true})
+     const report=checkFrames(preview,1,fps)
+     console.log('Opening frame',info.sceneWidth+'x'+info.sceneHeight,'scene, credit pixels',report.creditPixelsMin)
+   }
    previous=data
    if(sample)writeFileSync(label+'-'+i+'.jpg',data)
    else if(!encoder.stdin.write(data))await deadline(once(encoder.stdin,'drain'),30000,'encoder pipe')
