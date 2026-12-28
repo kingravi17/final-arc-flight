@@ -89,7 +89,7 @@ jobs:
       - name: Verify tools and prepare licensed map inputs
         run: |
           python -m pip install -r scenery39-requirements.txt
-          node --test cloud40-test.js github40-test.js shelf39-test.js render39-test.js
+          node --test cloud40-test.js schedule41-test.js github40-test.js shelf39-test.js render39-test.js
           python -m unittest stage38_test kaggle40_test
           node cloud40.mjs prepare "$DAY"
       - name: Install isolated Kaggle client
