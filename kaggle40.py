@@ -329,7 +329,7 @@ def launch(remote,data,script,digest,source):
     return version
 
 
-def run(stage,out,remote=None,resume=None):
+def run(stage,out,remote=None,resume=None,extended=False):
     check(stage.is_dir() and not stage.is_symlink() and not out.is_symlink()
           and out.resolve()!=stage.resolve() and stage.resolve() not in out.resolve().parents,
           'A separate output folder is required')
@@ -351,7 +351,7 @@ def run(stage,out,remote=None,resume=None):
             version=launch(remote,data,work/'script',key[1],worker(key[1]))
         # Manual reconnection checks an existing version only. Poll less often
         # on long queues and never charge the accelerator for time waiting.
-        for cycle in range(131 if resume else 47):
+        for cycle in range(131 if resume or extended else 47):
             state=lookup(lambda:remote.status(version),missing=True)
             if state=='COMPLETE':
                 break
@@ -381,6 +381,7 @@ def run(stage,out,remote=None,resume=None):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--extended',action='store_true')
     parser.add_argument('--resume',type=int)
     parser.add_argument('--stage',required=True,type=Path)
     parser.add_argument('--out',required=True,type=Path)
@@ -392,10 +393,10 @@ def main():
         def expired(*_):
             raise Deadline
         signal.signal(signal.SIGALRM,expired)
-        signal.alarm(RECHECK_SECONDS if args.resume else BROKER_SECONDS)
+        signal.alarm(RECHECK_SECONDS if args.resume or args.extended else BROKER_SECONDS)
     try:
         with open(os.devnull,'w') as sink,redirect_stdout(sink),redirect_stderr(sink):
-            run(args.stage,args.out,resume=args.resume)
+            run(args.stage,args.out,resume=args.resume,extended=args.extended)
     except Deadline:
         sys.exit('Kaggle broker deadline expired')
     except Rejected as exc:

@@ -278,7 +278,12 @@ def render(stage, out, require_gpu=False, cpu=False):
     device = torch.device('cuda:0' if gpu else 'cpu')
     torch.set_num_threads(min(torch.get_num_threads(), 4))
     if gpu:
-        torch.cuda.reset_peak_memory_stats(device)
+        # This is a fresh private process. Do not reset allocator counters
+        # before the first CUDA allocation on a lazy-initializing Kaggle VM.
+        torch.cuda.init()
+        torch.cuda.set_device(0)
+        gate=torch.ones(1,device=device)
+        require(gate.is_cuda and gate.item()==1, 'CUDA allocation check failed')
     stage, out = Path(stage).resolve(), Path(out).resolve()
     require(stage != out, 'Use a separate output directory')
     record, digest, geo, rgb = read_stage(stage)
@@ -303,9 +308,9 @@ def render(stage, out, require_gpu=False, cpu=False):
     report = {
         'version':40,'airport':record['airport'],'date':record['date'],'draw':record['draw'],
         'runway':record['runway'],'stageSha256':digest,'sourceSha256':info['sha256'],
-        'device':str(device), 'gpu':gpu,'deviceName':torch.cuda.get_device_name(device) if gpu else 'CPU',
+        'device':str(device), 'gpu':gpu,'deviceName':torch.cuda.get_device_name(0) if gpu else 'CPU',
         'torch':str(torch.__version__),'cuda':torch.version.cuda if gpu else None,
-        'peakCudaBytes':torch.cuda.max_memory_allocated(device) if gpu else 0,
+        'peakCudaBytes':torch.cuda.max_memory_allocated(0) if gpu else 0,
         'grid':{k:info[k] for k in ('lat','lon','ang','spanMetres','pixels')},
         'credits':credits,'sourceLegal':info['legal'],
         'metrics':{'buildings':len(rows),'heightTags':sum(row[3]==1 for row in rows),
