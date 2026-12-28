@@ -15,6 +15,12 @@ export function warning(c, f) {
   if (f.ground || f.rolling || f.done) return ''
   if (f.stall) return 'STALL · NOSE DOWN'
   if (f.nearStall) return 'STALL RISK · EASE STICK'
+  if(c.hudson){
+    if(f.gear>.035)return 'RETRACT GEAR'
+    if(Math.abs(f.roll)>15)return 'BANK ANGLE'
+    if(f.vs< -6&&f.h<45)return 'SINK RATE'
+    return ''
+  }
   if (f.shear) return 'WIND SHEAR'
   if (c.carrier) return gearWarning(c, f) ? 'GEAR NOT DOWN' : ''
   // A 2-second sampling interval can miss an entire building. Project the

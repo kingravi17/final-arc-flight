@@ -241,7 +241,8 @@ export function fly(c, exit, finish, journal, held = {}) {
   const sampler = meter()
   const mode = $('#renderMode')
   try {
-    sampler.select(localStorage.getItem('arc.renderMode'))
+    const saved = localStorage.getItem('arc.renderMode')
+    if (Array.from(mode.options).some(o=>o.value===saved)) sampler.select(saved)
   } catch {}
   mode.value = sampler.mode
   mode.onchange = () => {
@@ -1119,7 +1120,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     comms?.tick(enabled ? ctx : null, f, alert, rate)
     $('#hud').classList.toggle('warning', !!alert)
     if (f.ground && f.ap) cue = 'AUTOBRAKE'
-    if (f.ground && !f.ap && !c.real && !c.sortie?.emergency) {
+    if (f.ground && !f.ap && !c.real && !c.sortie?.emergency && !c.hudson) {
       let braking = 0,
         v = f.v * 0.514444,
         b = f.brakePressure,
@@ -1284,7 +1285,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     paintControls(input)
   }
   function paintBrake(pressed) {
-    brake.hidden = drop ? !!f.package26 : !!c.carrier || !(f.ground || f.rolling)
+    brake.hidden = c.hudson || (drop ? !!f.package26 : !!c.carrier || !(f.ground || f.rolling))
     brake.setAttribute('aria-pressed', String(!!pressed))
     if (brake.hidden) return
     // Show force buildup from the wheel model, never a timer that suggests
@@ -1480,7 +1481,7 @@ export function fly(c, exit, finish, journal, held = {}) {
         0.05,
       )
       wind.gain.setTargetAtTime(
-        bed * (Math.min(0.17, f.v * 0.00058) + (f.ground && input.brake ? 0.14 : 0)),
+        bed * (Math.min(0.17, f.v * 0.00058) + (c.hudson && f.ground ? .22*Math.min(1,f.v/95)+.12*Math.exp(-2*(f.t-f.touch)) : f.ground && input.brake ? 0.14 : 0)),
         ctx.currentTime,
         0.12,
       )

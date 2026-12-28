@@ -214,7 +214,11 @@ export function replayMarkers(c, tape) {
   if (!f) return []
   if (main?.landing && f.crash && !f.contact && main.index<tape.length-1) add('Impact',tape.length-1)
   if (main?.landing && f.crash==='Runway excursion' && main.index<tape.length-1) add('Exit',tape.length-1)
-  if (c.carrier) {
+  if(c.hudson){
+    add('35 ft',first(tape,s=>s.h<=10.67&&s.vs<0&&!s.ground))
+    add('Water entry',first(tape,s=>s.contact))
+    if(f.ground && !f.crash)add('Afloat',tape.length-1)
+  }else if (c.carrier) {
     if (c.deckDrill?.qualification) {
       add('Lower hook',first(tape,s=>s.hookAt28!=null))
       add('Power call',first(tape,s=>s.signal28!=null && c.deckDrill.stage==='bolter'))

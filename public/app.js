@@ -1,3 +1,4 @@
+import {riverBrief42,riverTile42,riverResult42} from './hudsonUI42.js'
 import {view38,refresh38,cache38,custom38,watchOutlook38} from './outlook38.js'
 import {captainFor,chooseCaptain,radioCheck35,audio35,prime35,stopCheck35} from './voice35.js'
 import {stopBriefRadio} from './radio34.js'
@@ -135,7 +136,13 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.7.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.8.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  const graphics = $('#renderMode')
+  if (graphics && !graphics.querySelector('[value="uhd"]') &&
+      !matchMedia('(pointer: coarse)').matches && (navigator.deviceMemory || 8)>4 &&
+      !navigator.connection?.saveData) {
+    graphics.add(new Option('UHD · up to 4K (GPU intensive)', 'uhd'))
+  }
   $('#trainingButton').onclick = training
   const seatChoice = main.querySelector('select#seat,select#command')
   if (seatChoice) {
@@ -143,7 +150,7 @@ function page(html, root = false) {
     setup.className = 'preflight'
     setup.innerHTML = `<summary>Graphics, ATC radio &amp; cockpit seat</summary>
     <label>Graphics<select id="flightGraphics">${$('#renderMode').innerHTML}</select></label>
-    <p>Auto adapts to your device. Cinema adds stronger lens effects. High prioritises detail. Eco saves power.</p>
+    <p>Auto adapts to your device. High and Cinema use 4K surface textures on supported devices. Cinema also adds lens effects. Eco saves power.</p>
     <div class="pair"><label>Pilot replies<select id="replyStyle"><option value="auto">Automatic</option><option value="manual">Manual</option><option value="off">Radio off</option></select></label>
     <label>Cockpit seat<select id="eyeHeight"><option value="normal">Normal</option><option value="high">Raised</option></select></label></div>
     <p>Manual replies use a tap or K. Raise the seat for a clearer view. Pause for radio history and captions.</p>`
@@ -173,7 +180,8 @@ function page(html, root = false) {
       const box = setup.querySelector(select)
       if (!box) continue
       try {
-        box.value = localStorage.getItem(key) || box.value
+        const saved = localStorage.getItem(key)
+        if (saved && Array.from(box.options).some(o=>o.value===saved)) box.value = saved
       } catch {}
       box.onchange = () => {
         try {
@@ -364,7 +372,7 @@ function home() {
  <div class="weatherLine">${c.time} &nbsp;·&nbsp; ${c.vis} &nbsp;·&nbsp; ${Math.abs(c.cross)} kt crosswind ${c.cross > 0 ? '→' : c.cross < 0 ? '←' : ''} &nbsp;·&nbsp; ${c.wet ? 'Wet' : 'Dry'}</div></div></div>
  <div class="launchRow"><div><small>Objective &nbsp; / &nbsp; 200 pts</small> <span class="dailyLevel20 ${difficulty}">${difficulty}</span><b>${goals[c.objective]}</b></div><button class="primary" id="play">${icon('play')} ${custom38(c.date)?'Practice':'Fly challenge'}</button></div><div class="tools38"><button id="map37"><b>3D map</b><span>RWY ${a.rwy} ↗</span></button><button id="outlook38">Next 3 flights <span>↗</span></button></div><div class="trainingRow20"><button id="firstLaunch20">${icon('logo')}<span>${newPilot?'<small>Start here · 30 s</small>':''}Easy takeoff ${newPilot?'→':'<small>30 s</small>'}</span></button><button id="guided"><strong>Guided landing →</strong></button></div></article>
  ${ops.carrierBoard()}
- ${express.home(`<button type="button" id="emergency32">
+ ${express.home(riverTile42+`<button type="button" id="emergency32">
     <svg viewBox="0 0 42 42" width="38" height="38" aria-hidden="true"><path d="M18.4 6q2.6-4.6 5.2 0l15.8 27.5Q41 37 37 37H5q-4 0-2.4-3.5Z" stroke="currentColor" stroke-width="2.5" fill="none"/><path d="M21 15v9m0 6v.2" stroke="currentColor" stroke-width="4" stroke-linecap="round"/></svg>
     <span><strong>Emergency flights</strong><small>Five emergencies · Two checks</small></span>
     <b>${express.emergencyCount()}/5 →</b></button>` + exam27.tile(c))}
@@ -388,6 +396,7 @@ function home() {
   }
   ops.bind()
   express.bind()
+  $('#hudson42').onclick=()=>riverBrief42(page,launch,get)
   $('#emergency32').onclick = () => express.open('emergency')
   $('#energy27').onclick=()=>exam27.brief()
   $('#openRadar').onclick = () => hub()
@@ -728,7 +737,7 @@ async function launch(c) {
     held.KeyW = held.KeyS = false
     hint.hidden = true
   })
-  const locationName = c.carrier ? 'Kestrel F7 · CV7' : c.route
+  const locationName = c.hudson ? 'NEW YORK · HUDSON RIVER' : c.carrier ? 'Kestrel F7 · CV7' : c.route
     ? c.route.from.id + ' → ' + c.route.to.id
     : c.a.id + ' · RWY ' + c.a.rwy
   loader.querySelector('small').textContent = locationName
@@ -737,9 +746,9 @@ async function launch(c) {
     c.time === 'Night' ? 'Night' : /Dusk|Dawn/.test(c.time) ? 'Dusk' : 'Day'
   loader.style.setProperty(
     '--flight-poster',
-    c.carrier ? 'url("/m' + c.mission.index + '.webp")' : 'url("/cover-' + port.id + '-' + light + '.webp")',
+    c.hudson ? 'url("./hudson42.webp")' : c.carrier ? 'url("/m' + c.mission.index + '.webp")' : 'url("/cover-' + port.id + '-' + light + '.webp")',
   )
-  loader.querySelector('b').textContent = c.route
+  loader.querySelector('b').textContent = c.hudson ? 'Hudson Magic' : c.route
     ? c.route.from.city + ' → ' + c.route.to.city
     : port.city + (c.takeoff ? ' departure' : ' approach')
   loader.querySelector('span').textContent = c.live
@@ -756,7 +765,12 @@ async function launch(c) {
       import('./render.js'),
       import('./controls.js'),
     ])
-    if (c.carrier) {
+    if(c.hudson){
+      loader.querySelector('span').textContent='Building the river and skyline…'
+      const [,scene] = await Promise.all([gameModules,import('./hudsonScene42.js'),
+        import('./sky14.js').then(m=>Promise.race([m.skyFor(c),new Promise(ok=>setTimeout(ok,1100))]))])
+      c.riverScene=scene.riverScene
+    } else if (c.carrier) {
       loader.querySelector('span').textContent = 'Preparing the fighter and flight deck…'
       await gameModules
     } else await Promise.all([
@@ -796,12 +810,13 @@ async function launch(c) {
     let preset = 'auto'
     try {
       preset = localStorage.getItem('arc.renderMode') || 'auto'
+      if(preset==='uhd' && !$('#renderMode').querySelector('[value="uhd"]')) preset='auto'
     } catch {}
     loader.querySelector('span').textContent =
       'Setting up the aircraft and lights…'
     if (c.route) initRoute(c)
     await modules[0].prepareFlight(c, start(c), preset, () => {
-      loader.querySelector('span').textContent = c.carrier ? 'Checking the arresting wires…' : 'Preparing the runway view…'
+      loader.querySelector('span').textContent = c.hudson ? 'Preparing water reflections…' : c.carrier ? 'Checking the arresting wires…' : 'Preparing the runway view…'
     })
     if (!controls) {
       controls = modules[1]
@@ -811,7 +826,7 @@ async function launch(c) {
     console.warn('Flight loading', e)
     loader.hidden = true
     page(
-      c.carrier ? '<h2>Carrier unavailable</h2><p>This mission needs WebGL 2. Try Chrome or Safari with graphics acceleration enabled.</p><button id="again" class="primary">Retry flight</button>' : '<h2>Flight data unavailable</h2><p>Check your connection, then try this flight again.</p><button id="again" class="primary">Retry flight</button>',
+      c.hudson ? '<h2>River view unavailable</h2><p>This mission needs WebGL 2. Try the game in Chrome or Safari with graphics acceleration enabled.</p><button id="again" class="primary">Retry flight</button>' : c.carrier ? '<h2>Carrier unavailable</h2><p>This mission needs WebGL 2. Try Chrome or Safari with graphics acceleration enabled.</p><button id="again" class="primary">Retry flight</button>' : '<h2>Flight data unavailable</h2><p>Check your connection, then try this flight again.</p><button id="again" class="primary">Retry flight</button>',
     )
     $('#again').onclick = () => launch(c)
     return
@@ -835,7 +850,7 @@ async function launch(c) {
     c,
     home,
     (f, tape) => {
-      const outcome = c.check32 ? exam32.result(c,f,tape) : c.sortie?.id==='energy' ? exam27.result(c,f,tape) : c.sortie ? express.result(c,f,tape) : c.real
+      const outcome = c.hudson ? riverResult42(page,launch,get,save,(c,t)=>replay(c,t,draw),c,f,tape) : c.check32 ? exam32.result(c,f,tape) : c.sortie?.id==='energy' ? exam27.result(c,f,tape) : c.sortie ? express.result(c,f,tape) : c.real
         ? simResult(c, f, tape)
         : c.mission
           ? ops.result(c, f, tape)
@@ -1155,6 +1170,9 @@ if(location.hash==='#outlook'){
 } else if (['#carrier','#crosswind','#storm'].includes(location.hash)) {
   ops.carrier(location.hash.slice(1))
   try { history.replaceState(null,'',location.pathname+location.search) } catch {}
+} else if(location.hash==='#hudson'){
+  riverBrief42(page,launch,get)
+  try { history.replaceState(null,'',location.pathname+location.search) } catch {}
 } else if(location.hash==='#qualify'){
   ops.qualify('carrier')
   try { history.replaceState(null,'',location.pathname+location.search) } catch {}
@@ -1177,7 +1195,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.7.0'))
+        .then(() => caches.open('final-arc-v33.8.0'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

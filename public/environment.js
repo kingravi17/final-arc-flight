@@ -1,3 +1,5 @@
+import {water42} from './water42.js'
+import {finishPaving42} from './optics16.js'
 import { runwayPaint } from './field14.js'
 import { airside, rubber } from './airside18.js'
 import { skyFor, skyPainter, hasSky, solarVector } from './sky14.js'
@@ -215,6 +217,12 @@ export function buildWorld(c, scene) {
     g.fillStyle = halo
     g.fillRect(0, 0, 64, 64)
   })
+  if (c.hudson) {
+    if(!c.riverScene)throw Error('River scene unavailable')
+    scene.userData.hudsonSky42=skyMap
+    return {sky,clouds,glow,papi:[],sock:new T.Group(),silhouette:glow,
+      river42:c.riverScene(scene,c)}
+  }
   if (c.sector === 1) return {...valley(c, scene, texture, sky, clouds),glow}
   function flat(x, z, width, length, y, mat) {
     const mesh = new T.Mesh(new T.PlaneGeometry(width, length), mat)
@@ -556,7 +564,7 @@ export function buildWorld(c, scene) {
   const shoulders = mat(c.wet ? 0xb8c8d8 : 0xe5e0d8, asphalt)
   shoulders.emissive.setHex(c.wet ? 0x1d2126 : 0x121414)
   shoulders.emissiveIntensity = night ? 0.14 : 1
-  flat(0, len / 2, 64, len, 0.102, shoulders)
+  flat(0, len / 2, 64, len, 0.102, finishPaving42(shoulders))
   const surface = flat(
     0,
     len / 2,
@@ -616,7 +624,8 @@ export function buildWorld(c, scene) {
       `,
     )
   }
-  // Rubber accumulation near the touchdown zone and mirror streaks on wet pavement.
+  // Rubber accumulation near the touchdown zone. The wet surface shader
+  // computes moving reflections from the real lamp rows in field14.
   const wear = texture(512, 1024, (g, w, h) =>
     rubber(g, w, h, random(a.len + 544)),
   )
@@ -632,39 +641,6 @@ export function buildWorld(c, scene) {
       depthWrite: false,
     }),
   )
-  if (c.wet) {
-    const shine = texture(128, 512, (g, w, h) => {
-      for (let i = 0; i < 1400; i++) {
-        g.fillStyle = night ? '#ffd58816' : '#fff5d910'
-        const y = rnd() * h
-        g.fillRect(
-          64 + (rnd() - 0.5) * 67 * (y / h + 0.2),
-          y,
-          1,
-          1 + rnd() * 26,
-        )
-      }
-      const fade = g.createLinearGradient(0, 0, 0, h)
-      fade.addColorStop(0, '#0000')
-      fade.addColorStop(0.08, '#000')
-      fade.addColorStop(0.4, '#0008')
-      fade.addColorStop(1, '#0000')
-      g.fillStyle = fade
-      g.globalCompositeOperation = 'destination-in'
-      g.fillRect(0, 0, w, h)
-    })
-    const streak = new T.MeshBasicMaterial({
-      map: shine,
-      transparent: true,
-      depthWrite: false,
-      blending: T.AdditiveBlending,
-    })
-    const glints = []
-    for (let i = 46; i < len; i += 46)
-      for (const side of [-1, 1])
-        glints.push([side * 23.55, i - 19, 0.31, 3, 0.02, 38, 0xffffff])
-    batch(glints, new T.PlaneGeometry().rotateX(-Math.PI / 2), streak)
-  }
   const marks = []
   const stroke = (x, z, w, l, color = 0xfaf7e9) =>
     marks.push([x, z, 0.29, w, 0.018, l, color])
@@ -688,7 +664,7 @@ export function buildWorld(c, scene) {
   batch(
     marks,
     new T.BoxGeometry(),
-    new T.MeshBasicMaterial({ color: night ? 0xb3c1d7 : 0xffffff }),
+    finishPaving42(new T.MeshBasicMaterial({ color: night ? 0xb3c1d7 : 0xffffff }),true),
   )
   const digits = texture(512, 512, (g) => runwayPaint(g, a.rwy, rnd))
   flat(
@@ -697,7 +673,7 @@ export function buildWorld(c, scene) {
     20,
     55,
     0.34,
-    new T.MeshBasicMaterial({ map: digits, transparent: true }),
+    finishPaving42(new T.MeshBasicMaterial({ map: digits, transparent: true }),true),
   )
   if (c.zone) {
     const { aim, radius, width } = c.zone
@@ -873,5 +849,6 @@ export function buildWorld(c, scene) {
     silhouette,
     surface,
     approachGlow,
+    water42:water42(scene,c,ocean),
   }
 }

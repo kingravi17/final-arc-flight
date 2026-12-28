@@ -38,6 +38,13 @@ const event=(key,clip=key,urgent=false)=>urgent?[key,line(clip),true]:[key,line(
 export function missionEvent(c, f) {
   if (f.done || !c.sortie) return
   const id = c.sortie.id, check = !!c.check32
+  if(id==='hudson'){
+    if(f.ground||f.h<65)return
+    if(f.t<6)return ['riverCall',approach35(c.a)[0]]
+    if(f.t<10)return ['riverAck',approach35(c.a)[2]]
+    if(f.t<18)return ['riverRescue',approach35(c.a)[4]]
+    return
+  }
   if (id === 'engine') {
     if (f.rejectAt32 != null)
       return f.rejectDelay32 != null ? event('stopping') : event('abort','abort',true)

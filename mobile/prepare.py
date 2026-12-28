@@ -45,6 +45,9 @@ window.arcBrief = code => {
     add('native.js',(ROOT/'native.js').read_text(encoding='utf-8').replace('__HOST__',HOST))
     assert not any(n in entries for n in skip)
     assert {'app.js','index.html','native.js','three.js','sorties26.js','sorties26.css',
+            'hudson42.js','hudsonUI42.js','hudson42.css','hudson42.webp','hudsonCity42.js','hudsonJet42.js','hudsonBoats42.js','hudsonScene42.js','river42.js','riverNormals42.webp','riverNormals42-lite.webp','splash42.webp','splash42-lite.webp',
+            'material42.js','clouds42.js','water42.js','shadows42.js',
+            'facade42.webp','paving42.webp','facade42-lite.webp','paving42-lite.webp',
             'corridor41.js','wind41.js','facades41.js','collision41.js','impact41.js','goaround34.js','fuel34.js','diversion34.js','radio34.js','radio34.css',
             'runs34.js','ledger34.js','runView34.js','runs34.css','cover-BOM-Dusk.webp','cover-MAA-Day.webp',
             'flaps33.js','reserve33.js','traction33.js','op33-flaps.webp','op33-reserve.webp',

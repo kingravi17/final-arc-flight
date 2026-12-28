@@ -270,7 +270,7 @@ export function makeLens(renderer) {
   const canFilter = renderer.extensions.has('OES_texture_float_linear')
   function targets(w, h, cinema) {
     const hdr = cinema && float && canFilter
-    const samples = cinema
+    const samples = cinema && w * h <= 2600000
       ? Math.min(!touch?.matches && w * h <= 1200000 ? 4 : 2, renderer.capabilities.maxSamples)
       : 0
     const key = [w, h, cinema, samples].join('/')
@@ -300,7 +300,7 @@ export function makeLens(renderer) {
     const pending = []
     try {
       if (preset !== 'eco') {
-        targets(4, 4, preset === 'cinema' || preset === 'high')
+        targets(4, 4, preset === 'cinema' || preset === 'high' || preset === 'uhd')
         quad.material = cameraFX
         pending.push(renderer.compileAsync(scene, camera))
         quad.material = haze
@@ -323,7 +323,7 @@ export function makeLens(renderer) {
     }
     try {
       const cinema =
-        preset === 'cinema' || preset === 'high' || (hero && view === 0)
+        preset === 'cinema' || preset === 'high' || preset === 'uhd' || (hero && view === 0)
       targets(w, h, cinema)
       const u = uniforms
       u.dark.value = +(c.time === 'Night')

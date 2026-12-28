@@ -5,6 +5,7 @@ import { cityKit, localModel, regionalSlot, parcelKey } from './district23.js'
 import { farmland, terrainSource, cityPlates24, terraces25, scrub26, parcelImage27, usesParcels27, prepareParcels27 } from './surface15.js'
 import * as T from './three.js'
 import {airportLight37} from './daylight37.js'
+import {materialMap42} from './material42.js'
 import {close41} from './facades41.js'
 import {registerDetails} from './collision41.js'
 import { random } from './flight.js'
@@ -178,8 +179,12 @@ export function facade(c, detailed = false, sky = null) {
     ? elevation(mat,cityPlates24(night)) : null
   if (streetscape) mat.defines = {...mat.defines, FA_CITY21: 1}
   if (sky) mat.defines = {...mat.defines, SKY41: 1}
+  if (c.sector===1 && !detailed) mat.defines = {...mat.defines, FA_ROUTE42:1}
+  const atlas=materialMap42('facade')
+  if (atlas) mat.defines = {...mat.defines, FA_MATERIAL42:1}
   mat.onBeforeCompile = (shader) => {
     if (sky) shader.uniforms.sky41 = {value:sky}
+    if (atlas) shader.uniforms.materials42 = {value:atlas}
     if (streetscape) shader.uniforms.faPlate = { value: streetscape }
     if (maps) {
       shader.uniforms.faResidential = { value: maps[0] }
@@ -226,7 +231,7 @@ export function facade(c, detailed = false, sky = null) {
       ),
     }
     shader.vertexShader =
-      'varying vec4 faPoint;varying vec4 faWall;varying vec2 faSpec;varying vec3 faMirror;varying vec3 faSize;uniform vec3 faSun;\n' +
+      'varying vec4 faPoint;varying vec4 faWall;varying vec2 faSpec;varying vec3 reflected42;varying vec3 faSize;varying vec3 frame42;uniform vec3 faSun;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
@@ -256,21 +261,26 @@ export function facade(c, detailed = false, sky = null) {
        vec3 nrm=normalize(mat3(instanceMatrix)*(normal/(dimensions*dimensions))+vec3(0.,1.e-12,0.));
        vec2 tangent=normalize(vec2(normal.z,-normal.x)*dimensions.xz+vec2(1.e-6));
        faWall.z=dot(tangent,localMetres.xz);
+       frame42=vec3(nrm.xz,dot(abs(tangent),dimensions.xz));
        vec3 posView=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xyz;
       #else
        vec3 nrm=normal;
+       frame42=vec3(nrm.xz,0.);
        vec3 posView=(modelMatrix*vec4(position,1.)).xyz;
        faPoint=vec4(position,uv.y);faSize=vec3(0.,0.,uv.x);
        faWall=vec4(step(.6,normal.y),2.,dot(position.xz,vec2(normal.z,-normal.x)),.64);
       #endif
       vec3 eye=normalize(posView-cameraPosition);
-      vec3 reflectDir=reflect(eye,nrm);faMirror=reflectDir;
+      vec3 reflectDir=reflect(eye,nrm);
+      // Interpolate the unnormalized reflected vector. A vertex-normalized
+      // direction bends broad concourse glazing at the triangle diagonal.
+      reflected42=reflect(posView-cameraPosition,nrm);
       faSpec=vec2(pow(1.-clamp(abs(dot(-eye,nrm)),0.,1.),3.),dot(reflectDir,faSun));
       `,
       )
     shader.fragmentShader =
       `varying vec4 faPoint;
-      varying vec4 faWall;varying vec2 faSpec;varying vec3 faMirror;varying vec3 faSize;
+      varying vec4 faWall;varying vec2 faSpec;varying vec3 reflected42;varying vec3 faSize;varying vec3 frame42;
       #ifdef FA_ELEVATIONS
       uniform sampler2D faResidential;
       uniform sampler2D faOffice;
@@ -296,6 +306,7 @@ export function facade(c, detailed = false, sky = null) {
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
+      vec3 faMirror=normalize(reflected42);
       vec3 skin=diffuseColor.rgb;
       float seed=faPoint.w;
       float family=faWall.y;
@@ -779,13 +790,17 @@ export function facade(c, detailed = false, sky = null) {
       float nearHall=1.-smoothstep(145.,540.,1./max(.000001,gl_FragCoord.w));
       if(nearHall>.0 && band>.01 && faWall.x<.5){
         vec2 bay41=vec2(paneIndex,(fromRoof-1.25)/storey);
-        vec3 glassHall=glass41(faMirror,faSpec.x,panel,bay41,fract(bay41)-.5,
-                              clamp(.31*max(blur.x,blur.y),.008,.34),faLight);
+        vec2 pane42=(fract(bay41)-.5)*vec2(1.,-1.);
+        vec3 glassHall=glass41(faMirror,faSpec.x,panel,bay41,pane42,
+                              clamp(.31*max(blur.x,blur.y),.008,.34),faLight,
+                              frame42.xy,moduleWidth*.2/storey,seed);
         concourse=mix(concourse,glassHall+lightBand*.59,.73*nearHall);
       }
       float jamb=abs(fract(paneIndex+.5)-.5)*moduleWidth*.2;
       float mullion=1.-smoothstep(.058-blur.x,.058+blur.x,jamb);
       concourse=mix(concourse,vec3(.076,.117,.141)*(1.-.78*faLight),mullion*fine);
+      if(nearHall>.0 && faWall.x<.5 && band<.99)
+        steel=surface42(steel,plane,vec2(0.),max(blur.x,blur.y),.53*nearHall);
       wall=mix(steel*(1.-.948*faLight),concourse,band);
 
       // Alternate pale roof membranes and blue-grey metal sheds. The
@@ -827,6 +842,15 @@ export function facade(c, detailed = false, sky = null) {
         cap=mix(cap,finish,survey.a*roofClear*deckBlend*(.68+.27*seed));
       }
       #endif
+      float roofBlur42=clamp(.5*max(length(dFdx(faPoint.xz)),length(dFdy(faPoint.xz))),.006,3.);
+      if(faWall.x>.5 && (family<6.5 || gallery>.5) && roofBlur42<.42){
+        #ifdef FA_AIRPORT
+        cap=surface42(cap,roofAxis,vec2(0.),roofBlur42,.65);
+        #else
+        float roofKind42=home>.5?4.:shed>.5?2.:0.;
+        cap=coping42(cap,faPoint.xz,roofKind42,seed,roofBlur42,faLight);
+        #endif
+      }
       diffuseColor.rgb=mix(wall,cap*(1.-.94*faLight),faWall.x);
       if(family==8.)diffuseColor.rgb=vec3(1.,.8,.5);
       #ifdef FA_CITY21
@@ -835,18 +859,27 @@ export function facade(c, detailed = false, sky = null) {
         diffuseColor.rgb=mix(diffuseColor.rgb,far21,coverage21*mix(atlas21,1.,depth21));
       }
       #endif
-      #ifdef USE_INSTANCING
+      // Three defines USE_INSTANCING in vertex shaders only. The airport
+      // uses a static mesh and has its own concourse shader above.
+      #ifndef FA_AIRPORT
         // Pull forward the nearby bay details without replacing district
         // artwork, non-residential landmarks or steep roof faces.
         float focus41=1.-smoothstep(75.,235.,1./max(.000001,gl_FragCoord.w));
         float aa41=clamp(.46*max(fwidth(plane.x),fwidth(plane.y)),.006,2.);
-        if(focus41>.0 && faWall.x<.5 && family<6.5 && faSize.z>3.){
-          float span41=max(faSize.x,faSize.y);
+        if(focus41>.0 && faWall.x<.5 && (family<6.5 || abs(family-9.)<.1) && faSize.z>3.){
+          float span41=max(frame42.z,.1);
           float kind41=glass>.5?1.:shed>.5?2.:seed<.3?3.:0.;
-          vec2 metres41=vec2(plane.x+.5*span41,faPoint.y);
-          vec3 closeWall=front41(skin*(1.-.93*faLight),metres41,span41,faSize.z,kind41,
-              seed,faMirror,faSpec.x,pow(max(faSpec.y,0.),73.),faLight,aa41);
-          diffuseColor.rgb=mix(diffuseColor.rgb,closeWall,focus41*(.42+.24*glass));
+          float eave42=faSize.z;
+          if(family>3.9 && family<6.1)eave42*=abs(family-5.)<.1?.668:.722;
+          // Enroute sections bury the first 100 m of wall under the terrain.
+          float skirt42=0.;
+          #ifdef FA_ROUTE42
+          skirt42=100.;
+          #endif
+          vec2 metres41=vec2(plane.x+.5*span41,faPoint.y-skirt42);
+          vec3 closeWall=front41(skin*(1.-.93*faLight),metres41,span41,max(1.,eave42-skirt42),kind41,
+              seed,faMirror,faSpec.x,pow(max(faSpec.y,0.),73.),faLight,aa41,frame42.xy);
+          diffuseColor.rgb=mix(diffuseColor.rgb,closeWall,focus41);
         }
       #endif
       `,

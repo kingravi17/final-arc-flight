@@ -317,7 +317,7 @@ export function replay(c, tape, draw, frame) {
   let index = marker ? startAt(marker) : Math.max(0, (at < 0 ? end : at) - 300),
     last = performance.now(),
     speed = 1,
-    view = gates || c.carrier || c.sortie?.drop || marker?.landing ? 0 : 2,
+    view = gates || c.hudson || c.carrier || c.sortie?.drop || marker?.landing ? 0 : 2,
     raf
   const seek = bar.querySelector('input')
   seek.max = end

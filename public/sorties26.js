@@ -80,7 +80,9 @@ function initialFor(m){
   return {...m.initial,gear:0,power:48-wheelDrag/(1980*boost)}
 }
 
+import {hudsonFlight,hudsonReport} from './hudson42.js'
 export function sortieFlight(id,pilotView=false,seed){
+  if(id==='hudson')return hudsonFlight(pilotView)
   if(id==='flaps')return flapsFlight(pilotView)
   if(id==='reserve')return reserveFlight(pilotView)
   const def=operations.find(m=>m.id===id)
@@ -256,6 +258,7 @@ function stripe(f,dx){
   return correction(dx-eta)
 }
 export function sortieCue(c,f,keyTips=true){
+  if(c.hudson)return c.sortie.cue(f,keyTips)
   if(c.sortie.id==="flaps")return flapsCue(c,f,keyTips)
   if(c.sortie.id==="reserve")return reserveCue(f,keyTips)
   if(c.sortie.goAround)return goAroundCue(c,f,keyTips)
@@ -400,6 +403,7 @@ export function failureFacts(c,f){
 }
 
 export function sortieReport(c,f){
+  if(c.hudson)return hudsonReport(f)
   if (c.sortie.id==='flaps')return flapsReport(c,f)
   if (c.sortie.id==='reserve')return reserveReport(c,f)
   const ok=!!(f.done&&f.cleared26&&!f.crash&&!f.failed)

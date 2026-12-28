@@ -255,6 +255,7 @@ export function wrapHeading(degrees) {
 export function step(f, c, u, dt) {
   if (f.done || !(dt > 0)) return
   if (c.carrier) return carrierStep(f, c, u, dt)
+  if(c.hudson)return c.sortie.advance(f,c,u,dt,windAt(c,f.h,f.z,f.t,f.x))
   burnFuel(f,c,dt)
   const last = f.v
   if (c.flareDrill) trackFlare(f, u.y, dt)

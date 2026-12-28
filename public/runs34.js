@@ -9,7 +9,7 @@ import {report27} from './checkride27.js'
 // score definitions or the IDs of two different drills in the same ranking.
 export const rules='manual-gear-1'
 export const edition=1
-export const scenarios=['wave','reject','tower','glide','turn','drop','scan','gear','engine','brakes','flaps','reserve','energy']
+export const scenarios=['wave','reject','tower','glide','turn','drop','scan','gear','engine','brakes','flaps','reserve','energy','hudson']
 const scoredMission=r=>!/^(practice-|drill-|flare$|route-|real-|departure-|takeoff-)/.test(r.id)
 export const rankable=r=>r.outcome==='success'&&Number.isInteger(r.score)&&r.score>0&&r.score<=1000&&scoredMission(r)
 export const averageEligible=r=>rankable(r)||(r.score===0&&['crash','failure','success'].includes(r.outcome)&&scoredMission(r))
@@ -64,6 +64,7 @@ const pick=(source,keys)=>Object.fromEntries(keys.filter(k=>source[k]!=null).map
 export function telemetry(f){
   const m=pick(f,fields)
   if(f.joined||'hookGate28' in f||'pullWork' in f||'lift28' in f)Object.assign(m,pick(f,'clearance vs escaped28 early28 signal28 full28 lift28 stern28 hookAtContact bolter hookGate28 pullWork bankWork'.split(' ')))
+  if(f.river42||f.entry42!=null)Object.assign(m,pick(f,['entry42','course42','touch']))
   if(f.contact)m.contact=pick(f.contact,['td','offset','sink','bank','speed'])
   if(f.ringPasses)m.ringPasses=f.ringPasses.map(g=>pick(g,['distance','dx','dy','scan','bank']))
   if(f.package26)m.package26=pick(f.package26,'x z h wind head vt tau vx vz vs t when'.split(' '))

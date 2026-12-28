@@ -8,6 +8,18 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
+## V33.8 · Hudson Magic
+
+[Fly Hudson Magic](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=hudson) or open Special operations and choose Hudson Magic. The engine-out glide has its own scoring, logbook history and optional mission ranking. Keep the landing gear up. Stay in the middle 600 m of the river with level wings. At 35 ft, pull back on the stick or press the down arrow for about a second, then release. A safe entry still needs to be inside the rescue corridor. In NAV, green shows this corridor, amber marks boats and magenta marks the best entry point. Replay includes a 35 ft marker and a water entry marker. All flight mechanics and radio are fictional game aids.
+
+The waterfront is a procedural interpretation of New York. Geographic street and building positions are approximate. The Blender Ocean modifier produces a 46 m patch of surface normals. Cycles renders a contact sheet of 16 simulated droplet frames. A real-time shader animates the river and uses a simplified reflected skyline, sun, aircraft shadow, wake and spray. Use python hudson42.py to regenerate both texture tiers in the same Python environment as the material generator, with numpy installed. The game uses a 4096-pixel-wide fuselage texture on larger desktops. Mobile uses a smaller livery and the same mission physics.
+
+## V33.8 · Light, weather and surfaces
+
+Desktop pilots can choose **UHD** in graphics settings for an output of up to 3840 × 2160 on a capable GPU. This can reduce frame rate. Choose Auto to restore adaptive rendering. UHD, High and Cinema use two 4096 × 4096 WebP atlases for paving and architectural materials. Each packs four 2048 × 2048 swatches. The shaders add detail in world units as you get close. Auto on touchscreens, Eco, data saver and devices reporting 4 GB of RAM or less use the 1024 editions. These are surface resolutions. The game scales its drawing resolution and effects separately to protect frame times. Open a flight or the 3D airport tour to load the materials. The home screen doesn't need them.
+
+The source materials are original Blender Cycles renders. To remake them in an isolated Python 3.11 environment, install bpy==4.5.6 and run python materials42.py from the project root. Normal play and the daily cloud job use the checked-in atlases. The daily process still bakes the local aerial and footprint data separately. Real mapped footprints have approximated roof, facade and room details. Aircraft, nearby roofs and vehicles cast dynamic sunlight shadows, with a lighter fallback on slower hardware. Wet-runway spray follows wheel contact, speed and wind. Coastal water and cloud lighting move during the flight.
+
 ## V33.7 · Low flight near buildings
 
 - Airport approaches and cities streamed in full flight check the path between simulation steps. The obstacle alert projects the current track six seconds ahead. Hitting a wall or roof with the airframe, wings or extended gear ends the flight with zero points. The impact camera shows where contact occurred. The reduced motion setting limits camera movement and flashes.

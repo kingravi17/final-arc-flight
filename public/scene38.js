@@ -7,7 +7,7 @@ import {plot41} from './facades41.js'
 // costs six bytes per vertex and is independent of site elevation.
 export function city38(m,safe,structures,occupied){
  if(!m.detail38)return null
- const records=[],vertices=[],normals=[],uv=[],indices=[],metrics=[]
+ const records=[],vertices=[],normals=[],uv=[],indices=[],metrics=[],ranges=[]
  const fixed=n=>Math.max(-32767,Math.min(32767,Math.round(16*n)))
  const metric=(a,b,d)=>metrics.push(fixed(a),fixed(b),fixed(d))
  let budget=4000,hips=0
@@ -35,6 +35,7 @@ export function city38(m,safe,structures,occupied){
    const faces=new T.ShapeGeometry(new T.Shape(ring))
    const pos=faces.attributes.position
    if(!faces.index?.count){faces.dispose();continue}
+   const startIndex=indices.length
    const {style,cs,sn,plant}=plot41(m.id||'SFO',x,z,area,high,ring,budget)
    let sign=0
    for(let i=0;i<n;i++){const a=ring[i],b=ring[(i+1)%n];sign+=a.x*b.y-b.x*a.y}
@@ -63,7 +64,10 @@ export function city38(m,safe,structures,occupied){
      const width=Math.hypot(dx,dz),r=(sign>0?1:-1)/width,j=vertices.length/3
      vertices.push(a.x,low,-a.y,b.x,low,-b.y,b.x,eave,-b.y,a.x,eave,-a.y)
      for(let k=0;k<4;k++){normals.push(dz*r,0,dx*r);uv.push(wall,style)}
-     metric(0,low-y,width);metric(width,low-y,width);metric(width,wall,width);metric(0,wall,width)
+     // Increase U along cross(up, outwardNormal) regardless of survey
+     // winding, so recessed glass moves consistently as the camera passes.
+     const left=sign>0?0:width,right=width-left
+     metric(left,low-y,width);metric(right,low-y,width);metric(right,wall,width);metric(left,wall,width)
      if(sign>0)indices.push(j,j+1,j+2,j,j+2,j+3)
      else indices.push(j,j+2,j+1,j,j+3,j+2)
      if(pitched){
@@ -109,6 +113,9 @@ export function city38(m,safe,structures,occupied){
    const u=(loX+hiX)/2,v=(loZ+hiZ)/2
    structures.add(u,v,hiX-loX+1,hiZ-loZ+1,roof,0,points,low)
    occupied(u,v,hiX-loX+1,hiZ-loZ+1,0,true)
+   // Local WebGL coordinates. Offset and count refer to index elements,
+   // including walls, roofs and any equipment inside this same footprint.
+   ranges.push(loX,hiX,-hiZ,-loZ,low,roof,startIndex,indices.length-startIndex)
    records.push([area,high,points,true])
    cover.add(key(x,z))
  }
@@ -120,6 +127,7 @@ export function city38(m,safe,structures,occupied){
  mesh.setAttribute('metric41',new T.BufferAttribute(new Int16Array(metrics),3))
  mesh.userData.hippedRoofs=hips
  mesh.userData.detailTriangles=4000-budget+2*hips
+ mesh.userData.ranges42=new Float32Array(ranges)
  mesh.setIndex(indices)
  return {mesh,records,covered:(x,z)=>cover.has(key(x,z))}
 }

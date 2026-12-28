@@ -1,5 +1,6 @@
 // Footprints and roof heights come from the survey. The extract contains no
 // use classification. Infer a finish, never an address or a measured feature.
+import {materialMap42} from './material42.js'
 import * as T from './three.js'
 import {cityKit, parcelKey} from './district23.js'
 import {airportLight37} from './daylight37.js'
@@ -44,84 +45,253 @@ float edge41(vec2 p,vec2 b,float aa){
 float grid41(float t,float w,float aa){
   return (1.-smoothstep(w-aa,w+aa,abs(fract(t+.5)-.5)))*(1.-smoothstep(.15,.42,aa));
 }
-vec3 glass41(vec3 reflected, float fresnel, float r, vec2 cell, vec2 p, float aa, float night){
-  vec3 ray=normalize(reflected+vec3(.001,.018*(r-.5),0.));
+
+// One optional atlas, arranged in 4 m tiles. Choose LOD from the unwrapped
+// metre grid so a wrapped coordinate never causes a lower-resolution flash.
+// A half-texel inset on the selected mip keeps adjacent materials separate.
+#ifdef FA_MATERIAL42
+uniform sampler2D materials42;
+#endif
+vec3 surface42(vec3 color,vec2 p,vec2 tile,float blur,float amount){
+  #ifdef FA_MATERIAL42
+  float visible=1.-smoothstep(.085,.42,blur);
+  if(visible>.001){
+    float pixels=max(2.,float(textureSize(materials42,0).x)*.5);
+    float lod=clamp(log2(max(1.,blur*pixels*.5)),0.,max(0.,log2(pixels)-4.));
+    float inset=exp2(ceil(lod))*.51/pixels;
+    vec2 st=clamp(fract(p*.25),vec2(inset),vec2(1.-inset));
+    vec3 texel=textureLod(materials42,(st+tile)*.5,lod).rgb;
+    color*=mix(vec3(1.),clamp(texel*4.672,vec3(.28),vec3(2.2)),visible*amount);
+  }
+  #endif
+  return color;
+}
+
+// Room depth is simulated inside the original wall. Intersect a view ray
+// with the ceiling, side walls, back and floor in one branch-free box test.
+// Curtains and the nearer furniture plane move across the rear wall when
+// the plane passes. The occupancy pattern stays anchored to the property.
+vec3 room42(vec2 p,vec3 direction,float aspect,float r,float lamp,vec3 tint,float aa){
+  vec3 origin=vec3(.5+p*vec2(.88,.83),0.);
+  vec3 ray=direction/vec3(max(.32,aspect),1.,1.12+1.25*r);
+  vec3 times=mix(origin,1.-origin,step(vec3(0.),ray))/max(abs(ray),vec3(.0001));
+  float depth=min(min(times.x,times.y),times.z);
+  vec3 hit=clamp(origin+depth*ray,0.,1.);
+  float back=smoothstep(.94,1.,hit.z);
+  float floorMask=1.-smoothstep(.0,.045,hit.y);
+  float ceiling=smoothstep(.955,1.,hit.y);
+  float side=clamp(1.-back-floorMask-ceiling,0.,1.);
+  float shadow=.43+.57*smoothstep(.0,.23,min(hit.y,1.-hit.y));
+  float day=.056+.106*r;
+  vec3 light=mix(vec3(.73,.81,.91)*day,tint*(.34+.39*r),lamp);
+  vec3 room=light*(.63+.24*back+.24*side*hit.x-.32*floorMask+.49*ceiling);
+  float art=edge41(hit.xy-vec2(.28+.38*r,.58),vec2(.172,.125),aa)*back;
+  float strip=edge41(hit.xz-.5,vec2(.29,.051),aa)*ceiling;
+  room*=mix(shadow,.91,max(floorMask,ceiling))*(1.-.72*art);
+  room+=strip*(.16+1.78*lamp)*tint;
+  vec2 desk=origin.xy+ray.xy*(.37/max(.02,ray.z));
+  float furnishing42=fract(31.73*r);
+  float deskPlane=step(.37,hit.z)*step(.22,furnishing42);
+  float couch=step(.65,furnishing42);
+  float centre=.24+.51*fract(r*13.24);
+  float top=edge41(desk-vec2(centre,.266),vec2(.347,.028),aa);
+  float seat=edge41(desk-vec2(centre-.117,.197),vec2(.083+.24*couch,.159),aa);
+  float panel=edge41(desk-vec2(centre+.09,.399),vec2(.104,.073),aa)*(1.-couch);
+  room*=1.-(.82-.32*couch)*deskPlane*max(max(top,panel),seat);
+  room+=panel*deskPlane*vec3(.047,.112,.17)*step(.56,r);
+  return room;
+}
+
+vec3 glass41(vec3 reflected, float fresnel, float r, vec2 cell, vec2 p, float aa, float night,
+             vec2 normal42, float aspect, float seed){
+  vec3 ray=normalize(reflected+vec3(.001,.015*(r-.5),0.));
+  float bearing=atan(ray.z,-ray.x)*.159155;
   vec3 sky=vec3(.29,.48,.61)*(1.-.93*night);
   #ifdef SKY41
-    vec2 dome41=vec2(fract(atan(ray.z,-ray.x)*.159155),.5+.31831*asin(clamp(ray.y,.033,.992)));
-    sky=textureLod(sky41,dome41,1.45+aa*3.).rgb;
+    vec2 dome41=vec2(fract(bearing),.5+.31831*asin(clamp(ray.y,.009,.992)));
+    sky=textureLod(sky41,dome41,1.19+aa*3.).rgb;
   #endif
-  float block=faHash(floor(ray.xz*23.)+floor(cell.y*.11));
-  float horizon=smoothstep(-.24,.08,ray.y-.16*block);
-  vec3 outside=mix(vec3(.095,.152,.19)*(.54+.82*block)*(1.-night*.91),sky,.15+.85*horizon);
-  // View-dependent recess under the lintel, projecting reveals, blinds and
-  // a rear wall through a pane. Bay layout stays fixed as the camera banks.
-  vec2 back=p+vec2(dot(ray.xz,vec2(.22,-.27)),ray.y*.47);
-  float reveal=edge41(back,vec2(.49,.48),aa);
-  float shade=smoothstep(.35-r*.48-aa,.35-r*.48+aa,back.y)*step(.54,r);
-  float slit=grid41(back.y*18.,.095,aa*18.);
-  vec3 room=mix(vec3(.019,.032,.043),vec3(.18,.145,.11),r)*(.35+.65*reveal);
-  room*=1.-.39*edge41(back+vec2(.06,.24),vec2(.22,.073),aa);
-  float lamp=step(.58,r)*night;
-  room+=lamp*mix(vec3(.83,.44,.15),vec3(.49,.69,.8),step(.83,r))*(.64+.38*reveal);
-  room=mix(room,vec3(.44,.42,.36)*(.84-.36*slit)*(1.-.79*night),shade*.67);
-  float mirror=clamp(.32+.46*fresnel+.14*r-.21*lamp,.17,.89);
-  return mix(room,outside*vec3(.71,.91,1.03),mirror);
+  // Soft skyline reflection below the sky dome. Varying glass tint is
+  // subtle across a whole bay, with a different exposure on each pane.
+  float blockX=bearing*57.+seed*33.;
+  float block=faHash(vec2(floor(blockX),floor(seed*800.)));
+  float horizon=smoothstep(-.04-aa,.04+aa,ray.y-.129*block);
+  float ground=1.-smoothstep(-.27,-.02,ray.y);
+  vec3 lower=mix(vec3(.066,.088,.108)*(.4+1.1*block),vec3(.121,.129,.133),ground);
+  float band=grid41(ray.y*43.,.11,aa*2.);
+  lower*=1.-.34*band;
+  vec3 outside=mix(lower*(1.-night*.92),sky,.055+.945*horizon);
+  float suite=faHash(floor(cell*vec2(.33334,1.))+floor(142.*seed));
+  float lamp=smoothstep(.47,.56,.4*suite+.6*r)*night;
+  vec3 tint=mix(vec3(1.,.551,.247),vec3(.52,.755,1.),smoothstep(.48,.72,suite));
+  vec3 room=mix(vec3(.027,.043,.062),tint*.57,lamp);
+  vec2 N=normalize(normal42+vec2(.000001));
+  vec3 view=vec3(dot(ray.xz,vec2(N.y,-N.x)),ray.y,max(.025,dot(ray.xz,N)));
+  float detail=1.-smoothstep(.047,.16,aa);
+  if(detail>.0){
+    vec3 interior=room42(p,view,aspect,r,lamp,tint,aa);
+    // Blind plane behind the pane with individual Venetian slats. Other
+    // suites have side curtains, warm uplighting and bare corner glazing.
+    vec2 blind=p+.053*view.xy/max(.23,view.z);
+    float shade=smoothstep(.51-r*.53-aa,.51-r*.53+aa,blind.y)*step(.59,suite);
+    float folds=grid41(blind.x*11.,.18,aa*11.);
+    float curtain=smoothstep(.26+r*.17-aa,.26+r*.17+aa,abs(blind.x))*step(suite,.37);
+    float slit=grid41(blind.y*19.,.125,aa*19.);
+    interior=mix(interior,vec3(.25,.232,.21)*(.89-.37*folds)*(1.-.87*night+.73*lamp),curtain);
+    interior=mix(interior,vec3(.41,.39,.35)*(.79-.36*slit)*(1.-.86*night+.81*lamp),shade*.9);
+    room=mix(room,interior,detail);
+  }
+  float mirror=clamp(.33+.5*fresnel+.14*r-.21*lamp,.15,.94);
+  vec3 glaze=mix(vec3(.71,.86,1.02),vec3(.88,.99,.935),seed);
+  return mix(room,outside*glaze,mirror);
+}
+
+// Close surface pass above existing roof colour and hardware. Texture
+// coordinates are anchored to the building's long axis, never to the eye.
+vec3 coping42(vec3 cap,vec2 p,float type,float seed,float blur,float night){
+  bool tile=type==4.,metal=type==2.;
+  vec2 surface=tile?vec2(1.,1.):metal?vec2(0.,0.):vec2(0.,1.);
+  cap=surface42(cap,p+vec2(seed*7.,seed*2.),surface,blur,.78);
+  float focus=1.-smoothstep(.12,.43,blur);
+  if(focus<.001)return cap;
+  vec3 detail=cap;
+  if(tile){
+    float stepY=p.y*3.72;
+    float overlap=grid41(stepY,.055,blur*3.72);
+    float x=p.x*3.16+.5*mod(floor(stepY),2.);
+    float barrel=.5+.5*cos(6.2831853*x);
+    float slope=1.-.27*overlap-.17*barrel+.11*grid41(x-.36,.142,blur*3.16);
+    detail*=mix(1.,slope,1.-smoothstep(.048,.131,blur));
+  }else if(metal){
+    float edge=grid41(p.x*1.25-.077,.038,blur*1.25);
+    float seam=grid41(p.x*1.25,.064,blur*1.25);
+    float rivets=grid41(p.y*1.61,.035,blur*1.61)*seam;
+    detail*=1.-.29*seam+.27*edge-.47*rivets;
+    vec2 scale=vec2(9.6,12.);
+    vec2 frame=(fract(p/scale+.5+vec2(.5,.23))-.5)*scale;
+    float shade=edge41(frame+vec2(.19,-.24),vec2(.93,3.77),.24+blur);
+    float flashing=edge41(frame,vec2(.91,3.78),blur);
+    float glass=edge41(frame,vec2(.78,3.62),blur);
+    float bars=grid41(frame.y/1.2,.047,blur*.83);
+    vec3 trim=vec3(.42,.465,.48);
+    vec3 panes=mix(vec3(.067,.143,.187),trim,bars);
+    panes+=vec3(.49,.27,.111)*night*step(.65,seed)*(1.-bars);
+    detail=mix(detail*(1.-.53*shade),mix(trim,panes,glass),flashing);
+  }else{
+    vec2 grid=p/vec2(4.8,5.7);
+    float seam=max(grid41(grid.x,.007,blur/4.8),grid41(grid.y,.007,blur/5.7));
+    float grading=faHash(floor(grid)+floor(142.*seed));
+    detail*=.942+.116*grading-.22*seam;
+    vec2 drain=(fract(grid)-.075)*vec2(4.8,5.7);
+    float ring=length(drain);
+    float catchment=step(.74,grading);
+    float socket=(1.-smoothstep(.089-blur,.115+blur,ring))*catchment;
+    detail*=1.-.81*socket-.14*catchment*(1.-smoothstep(.07,.51,ring));
+    float grate=grid41(drain.x*13.,.21,blur*13.);
+    detail+=vec3(.11)*socket*grate;
+  }
+  return mix(cap,detail,focus);
 }
 vec3 front41(vec3 coat,vec2 p,float width,float height,float type,float seed,
-             vec3 ray,float fresnel,float sun,float night,float blur){
+             vec3 ray,float fresnel,float sun,float night,float blur,vec2 normal42){
   bool hall=type==7.;
   bool cargo=type==2.;
   bool office=type==1.||hall;
-  float storeys=max(1.,floor(height/(office?3.97:3.14)+.41));
-  vec2 span=vec2(width/max(1.,floor(width/(cargo?8.5:office?1.92:3.5+seed)+.5)),height/storeys);
+  float course=fract(seed*19.033);
+  float storeys=max(1.,floor(height/(office?3.62+course*.61:3.+.35*course)+.41));
+  float spacing=cargo?7.25+2.6*course:office?1.61+.81*course:3.2+1.41*course;
+  vec2 span=vec2(width/max(1.,floor(width/spacing+.5)),height/storeys);
   vec2 cell=p/span;
   vec2 q=fract(cell)-.5;
-  float aa=clamp(blur/max(.7,min(span.x,span.y)),.006,.37);
+  float aa=clamp(blur/max(.7,min(span.x,span.y)),.004,.37);
   float r=faHash(floor(cell)+floor(744.*seed));
   float pier=grid41(cell.x,.024,aa);
   float slab=grid41(cell.y,.052,aa);
   float top=height-p.y;
   float glow=1.-.93*night;
-  vec3 wall=coat*(.86+.13*seed);
+  vec2 tile=cargo?vec2(0.,0.):vec2(type==3.?1.:0.,type==3.?0.:1.);
+  vec3 wall=surface42(coat,p+vec2(13.23*seed,0.),tile,blur,office?.26:.76);
+  float fade=1.-smoothstep(.12,.45,blur);
+  // Anchor finish variation to the concrete bays and edge drainage.
+  float wet=faHash(vec2(floor(p.x*3.),floor(seed*443.)));
+  float tracks=(wet-.5)*.18*fade*(1.-smoothstep(.11,3.,top));
+  wall*=.86+.13*seed+tracks;
   float opening=0.;
+  vec2 halfPane=vec2(.41,.56);
+  vec2 aperture=q;
+  float rail=0.;
   if(cargo){
     float flute=grid41(p.x*2.7,.10,blur*2.7);
     float slats=grid41(p.y*4.6,.144,blur*4.6);
-    float door=edge41(vec2(q.x,p.y/4.6-.5),vec2(.38,.49),aa)*step(5.7,height);
+    vec2 center=vec2(q.x,p.y/4.6-.5);
+    float door=edge41(center,vec2(.38,.49),aa)*step(5.7,height);
+    float seal=edge41(center,vec2(.396,.523),aa)*step(5.7,height);
     wall*=1.-.17*flute-.19*pier;
-    wall=mix(wall,vec3(.14,.17,.19)*glow*(1.-.36*slats),door);
-    wall=mix(wall,vec3(.54,.23,.056)*glow,edge41(vec2(0.,top-.68),vec2(2.,.18),blur));
-    opening=edge41(vec2(q.x,top-1.78),vec2(.41,.57),aa);
+    wall*=1.-.69*seal;
+    vec3 roller=mix(vec3(.123,.156,.176),vec3(.384,.411,.417),course);
+    roller*=1.-.35*slats-.27*smoothstep(.28,.52,center.y);
+    wall=mix(wall,roller*glow,door);
+    vec3 band=mix(vec3(.57,.19,.047),vec3(.037,.155,.264),step(.6,course));
+    wall=mix(wall,band*glow,edge41(vec2(0.,top-.68),vec2(2.,.18),blur));
+    aperture=vec2(q.x,(1.93-top)*.76);
+    halfPane=vec2(.41,.43);
   }else{
-    // Stairs and corridors, narrower louvres on the vertical service core.
-    float core=step(13.,width)*step(5.5,height)*step(.74,fract(floor(cell.x)*.218+seed));
-    vec2 size=office?vec2(.472,hall?.459:.395):vec2(.245+.104*seed,.266);
-    size=mix(size,vec2(.108,.371),core);
-    wall*=1.-.37*core;
+    float core=step(13.,width)*step(5.5,height)*step(.805,fract(floor(cell.x)*.218+seed));
+    float ribbon=step(.63,course)*step(10.,width)*float(!office);
+    vec2 size=office?vec2(.456+.033*course,hall?.459:.323+.098*seed):vec2(.225+.139*seed,.239+.08*course);
+    size=mix(size,vec2(.439,.251),ribbon);
+    halfPane=mix(size,vec2(.113,.382),core);
+    float stepBack=office?.014:.046;
+    // Layered sill, inset reveals, shadow below the cap and top coping.
+    float shadow=edge41(q+vec2(.007,.039),halfPane+vec2(.038,stepBack+.028),aa*1.6);
+    float lip=edge41(q,halfPane+vec2(.038,stepBack),aa);
+    float surround=edge41(q,halfPane+vec2(.023,.021),aa);
+    float sill=edge41(q+vec2(0.,halfPane.y+.029),vec2(halfPane.x+.045,.018),aa);
+    wall*=1.-.35*core-.43*shadow;
     if(type==3.){
-      float row=p.y*10.;
-      float mortar=max(grid41(row,.062,blur*10.),grid41(p.x*3.6+.5*mod(floor(row),2.),.041,blur*3.6));
-      wall=mix(wall,vec3(.45,.395,.318)*glow,.55*mortar);
+      float row=p.y*9.7;
+      float mortar=max(grid41(row,.052,blur*9.7),grid41(p.x*3.93+.5*mod(floor(row),2.),.03,blur*3.93));
+      wall=mix(wall,vec3(.492,.44,.376)*glow,.47*mortar);
     }else{
-      wall*=1.-.09*grid41(cell.x*2.,.018,aa*2.)-.15*slab;
+      wall*=1.-.086*grid41(cell.x*2.,.018,aa*2.)-.17*slab;
     }
-    opening=edge41(q,size,aa)*step(1.32,width);
-    float surround=edge41(q,size+vec2(.036,.033),aa);
-    float sill=edge41(q+vec2(0.,size.y+.029),vec2(size.x+.045,.023),aa);
-    wall*=1.-.62*surround;
-    wall+=vec3(.26,.25,.225)*sill*glow;
-    wall*=1.-.27*pier;
-    wall*=1.-.28*(1.-smoothstep(.1,.35,.5-q.y));
+    vec3 lintel=mix(coat*.65,vec3(.49,.47,.423)*glow,course);
+    wall=mix(wall,lintel*(.69+.27*smoothstep(-.4,.4,q.y)),lip);
+    wall*=1.-.74*surround;
+    wall+=vec3(.37,.341,.296)*sill*glow;
+    wall*=1.-.25*pier;
+    wall*=1.-.18*(1.-smoothstep(.1,.35,.5-q.y));
+    // Some apartment blocks have metal railings across low sills.
+    float gallery=step(.68,fract(seed*7.13))*step(.1,cell.y-1.)*float(!office)*step(2.5,span.x);
+    float fence=edge41(q+vec2(0.,.199),vec2(halfPane.x+.06,.118),aa);
+    float bar=grid41(cell.x*22.,.084,aa*22.);
+    rail=gallery*max(fence*bar,edge41(q+vec2(0.,.084),vec2(halfPane.x+.062,.012),aa));
   }
+  opening=edge41(aperture,halfPane,aa)*step(1.32,width)*smoothstep(-.24,.02,p.y);
   if(opening>.005){
-    float frame=grid41(q.x,.013,aa);
-    float header=grid41(q.y-.184,.012,aa);
-    vec3 pane=glass41(ray,fresnel,r,cell,q,aa,night);
-    pane+=vec3(.76,.66,.44)*sun*(.23+.77*r);
-    pane=mix(pane,vec3(.085,.105,.123)*glow,max(frame,header)*.85);
+    vec2 size=halfPane*span;
+    if(cargo)size.y=.57;
+    float aspect=size.x/max(size.y,.1);
+    float denom=max(.021,min(size.x,size.y));
+    float paneAA=clamp(.53*blur/denom,.003,.34);
+    vec2 paneCoord=aperture/(2.*halfPane);
+    vec2 N=normalize(normal42+vec2(.000001));
+    vec2 slope=vec2(dot(ray.xz,vec2(N.y,-N.x)),ray.y)/max(.22,dot(ray.xz,N));
+    vec2 inset=paneCoord+clamp(slope*vec2(.5/max(.2,aspect),.5)*(office?.033:.1),vec2(-.38),vec2(.38));
+    float reveal=edge41(inset,vec2(.494),paneAA);
+    float header=1.-smoothstep(.006,.012+paneAA,abs(inset.y-.224));
+    float bars=1.-smoothstep(.011,.016+paneAA,abs(inset.x));
+    if(cargo||aspect>1.68)bars=grid41(inset.x*floor(aspect+.5),.018,paneAA*aspect);
+    float divider=max(header*step(.27,course),bars*step(.58,aspect));
+    vec3 pane=glass41(ray,fresnel,r,cell,inset,paneAA,night,N,aspect,seed);
+    pane+=vec3(1.,.79,.54)*sun*(.38+.83*r);
+    vec3 alloy=mix(vec3(.051,.07,.081),vec3(.247,.257,.246),course)*glow;
+    float shadow=.47+.53*smoothstep(.0,.11,.5-inset.y);
+    pane=mix(pane*shadow,alloy,divider*.91*fade);
+    pane=mix(coat*(.28+.23*step(0.,aperture.y)),pane,reveal);
     wall=mix(wall,pane,opening);
   }
+  wall=mix(wall,vec3(.073,.094,.102)*glow,rail);
   wall*=.54+.46*smoothstep(-.3,1.57,p.y);
   if(!cargo && p.y<3.4 && width>3.6){
     float bay=floor(width/span.x*(.26+.42*seed));
@@ -147,8 +317,11 @@ export function mappedMaterial41(c,sky){
   const kit=cityKit(c.a.id),night=c.time==='Night'
   const material=night?new T.MeshBasicMaterial():new T.MeshLambertMaterial()
   if(sky)material.defines={SKY41:1}
+  const atlas=materialMap42('facade')
+  if(atlas)material.defines={...material.defines,FA_MATERIAL42:1}
   material.onBeforeCompile=s=>{
     if(sky)s.uniforms.sky41={value:sky}
+    if(atlas)s.uniforms.materials42={value:atlas}
     s.uniforms.walls41={value:kit.walls.map(rgb=>new T.Color(rgb))}
     s.uniforms.roofs41={value:kit.roofs.map(rgb=>new T.Color(rgb))}
     s.uniforms.sun41={value:new T.Vector3(...airportLight37(c).direction)}
@@ -159,7 +332,7 @@ export function mappedMaterial41(c,sky){
       local41=metric41*.0625;
       id41=uv;
       face41=normal;
-      eye41=position-cameraPosition;
+      eye41=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
     `)
     s.fragmentShader=shared+`
       uniform vec3 walls41[6];
@@ -172,12 +345,7 @@ export function mappedMaterial41(c,sky){
         return fract((t.x+t.y)*t.z);
       }
       ${close41}
-      vec3 deck41(vec3 cap,vec2 p,float plant,float type,float seed,float aa){
-        vec2 grid=type==4.?vec2(.37,.26):type==2.?vec2(.75,8.):vec2(3.4,4.6);
-        float sx=grid41(p.x/grid.x,.032,aa/grid.x);
-        float sy=grid41(p.y/grid.y,.021,aa/grid.y);
-        float stain=faHash(floor(p/grid)+seed);
-        cap*=1.-.19*sx-.25*sy+(.19*stain-.095)*(1.-smoothstep(.11,.72,aa));
+      vec3 deck41(vec3 cap,vec2 p,float plant,float aa){
         if(plant>0.){
           vec2 d=plant>1.5?vec2(3.,1.35):vec2(1.45,.8);
           cap*=1.-.58*edge41(p+vec2(.18,-.33),d+.23,aa+.36);
@@ -219,7 +387,10 @@ export function mappedMaterial41(c,sky){
         vec3 cap=roofs41[int(floor(3.99*fract(seed*18.62)))];
         if(type==4.)cap=mix(vec3(.136,.13,.113),vec3(.46,.125,.055),seed);
         if(type==2.)cap=mix(vec3(.187,.237,.259),vec3(.62,.614,.588),seed);
-        if(near41>.0)cap=mix(cap,deck41(cap,p,local41.z,type,seed,blur),near41);
+        if(near41>.0){
+          vec3 detail=deck41(cap,p,local41.z,blur);
+          cap=mix(cap,coping42(detail,p,type,seed,blur,night41),near41);
+        }
         finish=cap*glow;
       }else{
         vec2 district=p/vec2(type==1.?2.1:3.6,3.25);
@@ -232,7 +403,7 @@ export function mappedMaterial41(c,sky){
           vec3 eye=normalize(eye41),ray=reflect(eye,face41);
           float fresnel=pow(1.-clamp(abs(dot(eye,face41)),0.,1.),3.);
           float light41=pow(max(0.,dot(ray,sun41)),75.)*(1.-night41);
-          vec3 close=front41(finish*glow,p,max(local41.z,.05),id41.x,type,seed,ray,fresnel,light41,night41,blur);
+          vec3 close=front41(finish*glow,p,max(local41.z,.05),id41.x,type,seed,ray,fresnel,light41,night41,blur,face41.xz);
           distant=mix(distant,close,near41);
         }
         finish=distant;

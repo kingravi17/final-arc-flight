@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {shadowBudget42,surveyedDepth42} from './shadows42.js'
 import { solarVector } from './sky14.js'
 import { cloudCover37 } from './daylight37.js'
 
@@ -137,7 +138,7 @@ export function refreshDepth(previous, t, x, z, agl) {
   const dx=x-previous.x, dz=z-previous.z
   return t-previous.t >= (near ? .032 : .125) || dx*dx+dz*dz >= (near ? 9 : 81)
 }
-export function lightRig(scene, c, engine, terrain, jet) {
+export function lightRig(scene, c, engine, terrain, jet, preset) {
   const sun = scene.children.find((o) => o.isDirectionalLight)
   const hemi = scene.children.find((o) => o.isHemisphereLight)
   const night = c.time === 'Night'
@@ -157,8 +158,8 @@ export function lightRig(scene, c, engine, terrain, jet) {
   const small =
     typeof matchMedia === 'function' &&
     matchMedia('(pointer:coarse), (max-width: 760px)').matches
-  const resolution = small ? 640 : 1024
-  const span = small ? 124 : 158
+  const budget = shadowBudget42(small, preset==='high'||preset==='cinema'||preset==='uhd')
+  const {resolution, span} = budget
   const pitch = span / resolution
   const targets = []
   const blocks = []
@@ -192,6 +193,8 @@ export function lightRig(scene, c, engine, terrain, jet) {
       )
         targets.push(o)
     }
+  }
+  {
     jet.traverse((o) => {
       if (!o.isMesh || o.material.transparent || o.material.isMeshBasicMaterial)
         return
@@ -205,6 +208,7 @@ export function lightRig(scene, c, engine, terrain, jet) {
       targets.push(o)
     })
   }
+  const nearby = surveyedDepth42(scene,budget,right,vertical,direction)
   const roofs = roofBank(scene, blocks)
   const tabs = panelShadow(jet, panels)
   map.mapSize.set(resolution, resolution)
@@ -217,8 +221,8 @@ export function lightRig(scene, c, engine, terrain, jet) {
     far: 1050,
   })
   cam.updateProjectionMatrix()
-  map.bias = -0.000065
-  map.normalBias = small ? 0.077 : 0.053
+  map.bias = small ? -0.000049 : -0.000031
+  map.normalBias = small ? 0.066 : 0.038
   sun.color.setHex(
     night ? 0xb5ceff : rain ? 0xe4eeff : low ? 0xffb166 : 0xffefda,
   )
@@ -305,7 +309,7 @@ export function lightRig(scene, c, engine, terrain, jet) {
     }
     // Chrome, WebViews and low-power phones can reduce resolution while in
     // flight. Stop updating the depth texture when projection is enough.
-    const enabled = !cruise && quality > 0.72 && !!engine.shadowMap
+    const enabled = quality > .72 && !!engine.shadowMap && (!cruise || !small || preset==='high' || preset==='cinema')
     if (enabled !== wasEnabled) {
       wasEnabled = enabled
       if (enabled) {
@@ -358,6 +362,7 @@ export function lightRig(scene, c, engine, terrain, jet) {
       stamp.material.opacity *= (1-weight)*(1-.54*shade)
       stamp.visible = stamp.material.opacity > 0.01
     }
+    if (refresh) nearby?.(enabled && agl<395,center)
     if (refresh) roofs?.(
       enabled && depth < 570,
       center.x - direction.x * depth,

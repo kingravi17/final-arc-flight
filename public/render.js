@@ -7,6 +7,7 @@ import { hangarLight, surfaceOptics } from './optics16.js'
 import { meter, pixelBudget } from './performance15.js'
 import { predictedGate } from './missions.js'
 import { streaks, cap } from './rain14.js'
+import {materialQuality42} from './material42.js'
 import { impactFX } from './impact.js'
 import { buildingPose41, impact41 } from './impact41.js'
 import * as T from './three.js'
@@ -222,7 +223,7 @@ function clearDeck(){
   navalScene?.dispose()
   navalScene = null
 }
-function build(c, key) {
+function build(c, key, preset) {
   clearDeck()
   clearLand()
   const scene = new T.Scene()
@@ -343,9 +344,9 @@ function build(c, key) {
     smoke.push(puff)
   }
   level = {
-    fringe: followTerrain(T, scene, c),
+    fringe: c.hudson ? null : followTerrain(T, scene, c),
     optics: surfaceOptics(terrain, jet, c, profile),
-    rig: lightRig(scene, c, engine, terrain, jet),
+    rig: lightRig(scene, c, engine, terrain, jet, preset),
     mist: c.wet && c.sector !== 1 ? sprayTexture() : null,
     traffic:
       c.sector !== 1 && scene.userData.apron
@@ -419,6 +420,7 @@ export function settleFrame(gl, nextFrame = requestAnimationFrame) {
 }
 
 export async function prepareFlight(c, f, preset, notify) {
+  if(c.hudson && disabled)throw Error('WebGL 2 required')
   if (c.carrier) {
     if (disabled) throw Error('WebGL 2 required')
     if (!engine) init()
@@ -451,7 +453,8 @@ export async function prepareFlight(c, f, preset, notify) {
     if (!engine) init()
     engine.domElement.hidden = true
     Promise.resolve(terrainMaps.prepareTerrain?.(c)).catch(() => {})
-    if (!reuse) build(c, key)
+    materialQuality42(preset)
+    if (!reuse) build(c, key, preset)
     const { rig, camera, jet, shadow, landingLight, scene } = level
     jet.visible = !c.pilotView
     jet.position.set(f.x, f.h + 0.33, -f.z)
@@ -493,6 +496,7 @@ export async function prepareFlight(c, f, preset, notify) {
         world, c, f, c.pilotView ? 1 : 0, 0, 0, false,
         sampler.quality, sampler.mode, true,
       )
+      if(c.hudson && disabled)throw Error('WebGL 2 required')
       await settleFrame(engine.getContext())
       if (level?.key === key) level.warm = {
         preset, cockpit: !!c.pilotView, dpr: devicePixelRatio,
@@ -502,6 +506,7 @@ export async function prepareFlight(c, f, preset, notify) {
   } catch (err) {
     // The first live draw still has the normal Canvas fallback for a missing
     // or lost WebGL context. Never prevent a pilot from entering the game.
+    if(c.hudson)throw err
     console.warn('Preflight graphics', err)
   }
 }
@@ -562,7 +567,8 @@ export function draw(
     // Keep the last matching view while swapping the route mesh for the local
     // airfield. Only two short windows per flight need a colour buffer copy.
     const previous = level?.key !== key && level?.still
-    if (level?.key !== key) build(c, key)
+    materialQuality42(preset)
+    if (level?.key !== key) build(c, key, preset)
     const { jet, scene, camera, terrain, shadow, smoke } = level
     if (f.impact && f.buildingHit) f = buildingPose41(f, c, reducedMotion.matches)
     const warm = level.warm
@@ -613,7 +619,7 @@ export function draw(
     shadow.material.opacity =
       (c.time === 'Night' ? 0.18 : c.vis === 'Clear' ? 0.68 : 0.32) *
       clamp(1 - agl / 230)
-    shadow.visible = c.sector !== 1 && agl < 230
+    shadow.visible = !c.hudson && c.sector !== 1 && agl < 230
 
     const lamp = level.landingLight
     lamp.visible =
@@ -631,7 +637,7 @@ export function draw(
     shadow.rotation.order = 'YXZ'
     shadow.rotation.y = yaw
     const shade = level.contactShade
-    shade.visible = c.sector !== 1 && agl < 26
+    shade.visible = !c.hudson && c.sector !== 1 && agl < 26
     shade.position.set(x, (c.geo?.altitude(x, f.z) || 0) + 0.39, z)
     shade.rotation.y = yaw
     shade.scale.set(level.profile.span, level.profile.length, 1)
@@ -648,7 +654,7 @@ export function draw(
     }
     const age = f.t - (f.touch ?? f.bounce)
     smoke.forEach((p, i) => {
-      if (f.impact) {
+      if (f.impact || c.hudson || (terrain.water42 && c.wet)) {
         p.visible = false
         return
       }
@@ -775,6 +781,7 @@ export function draw(
       }
       camera.lookAt(x, y + 4 + distance * (aspect < 1 ? 0.123 : 0.096), z)
     }
+    if(c.hudson && f.ground && view===1)camera.position.y=Math.max(1.35,camera.position.y-f.hullDrop)
     if (!hero && view === 0 && !f.impact) c.sortie?.chase?.(camera,f,aspect,orbit,lift)
     camera.far = c.sector === 1 ? 162000 : 15000
     terrain.update?.(f)
@@ -812,6 +819,7 @@ export function draw(
           : 1
     const layers=terrain.clouds.userData.layers
     for(let i=0;i<layers.length;i++)layers[i].opacity=opacity37
+    terrain.clouds.userData.update42?.(f.t,quality,hero)
     if (c.route) {
       const edge = Math.min(Math.abs(f.s - 5000), Math.abs(f.d - 6250))
       scene.fog.density = terrain.density ??= scene.fog.density
@@ -861,6 +869,8 @@ export function draw(
     }
     level.rig.update(f, camera, level.shadow, quality, hero, level.landingLight)
     level.optics(f, quality > 0.72 && (!hero || jet.visible))
+    terrain.river42?.(f, camera, quality, reducedMotion.matches, jet)
+    terrain.water42?.(f, camera, level.profile, quality, reducedMotion.matches, hero)
     let path
     if (view === 2 && !hero && c.sector !== 1) {
       // The long lens needs enough contrast to track the aircraft in mist.

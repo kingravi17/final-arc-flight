@@ -1,4 +1,4 @@
-import {airportLight37} from './daylight37.js'
+import {cloudField42} from './clouds42.js'
 import { landscape } from './landscape.js'
 import { facade, cityProfile, skyline } from './skyline.js'
 import {
@@ -13,68 +13,10 @@ import { position, routeHeight } from './earth.js'
 import coords from './coords.js'
 import {cityKit, nearestKit, parcelKey, routeModel} from './district23.js'
 import {cityTile, corridorIndex} from './corridor41.js'
-import { noiseSource } from './terrain.js'
 import * as T from './three.js'
 import { random, clamp } from './flight.js'
 
-export function atmosphere(c, scene, texture) {
-  const seed=(c.a.len+45)^Math.imul(c.seed|0,1597334677)
-  const r=random(seed), noise=noiseSource(seed)
-  const night=c.time==='Night', gold=['Dusk','Dawn'].includes(c.time)
-  const storm=['Rain','Storm'].includes(c.vis), cruise=c.sector===1
-  const [sunX,sunY]=airportLight37(c).direction
-  const deck=storm?720:c.vis==='Fog'?780:c.vis==='Haze'?1020:c.wet?890:1280
-  const group=new T.Group()
-  // Three independently shaped cloud profiles with the same aggregate
-  // texture budget as the previous single sprite. Directional noise samples
-  // give the sunlit edges a warm rim and leave cool shadows in the troughs.
-  const layers=[0,1,2].map((index)=>{
-    const cloud=texture(224,90,(g,w,h)=>{
-      const im=g.createImageData(w,h)
-      const feather=(i,size)=>{
-        const t=clamp((Math.min(i,size-1-i)/size-.015)/.14)
-        return t*t*(3-2*t)
-      }
-      for(let j=0;j<h;j++) for(let i=0;i<w;i++) {
-        const x=i/w,y=j/h,k=4*(i+w*j)
-        const u=x*(8+index*1.9)+index*37,v=y*(4+index*.6)
-        const a=noise(u,v),lit=noise(u+.28*sunX,v-.12-.22*sunY)
-        const base=.63+.06*index
-        const edge=.64-3.3*(x-.5)**2-(y-base)**2*(y>base?26:2.8)+1.55*(a-.5)
-        const alpha=clamp(edge*2.7)*feather(i,w)*feather(j,h)
-        const rim=clamp(1-Math.abs(edge-.26)*3.8)*clamp(.89-y+.6*sunX*(x-.5))
-        const light=clamp(.83+.84*(a-lit)+.55*(.47-y)+rim*.26+.13*sunX*(x-.5),.4,1)
-        im.data[k]=light*255
-        im.data[k+1]=light*238+17
-        im.data[k+2]=light*201+54-rim*(gold?32:9)
-        im.data[k+3]=alpha*(index===2?181:215)
-      }
-      g.putImageData(im,0,0)
-    })
-    return new T.SpriteMaterial({map:cloud,transparent:true,depthWrite:false,
-      color:night?0x27354a:storm?0x8692a1:gold?0xffd3b1:0xffffff})
-  })
-  // Low, dense banks below softer high wisps. Preserve the long route
-  // cloud count and placement envelope used by cruise recycling.
-  const count=cruise?88:storm||c.wet?38:c.vis==='Clear'?26:32
-  for(let i=0;i<count;i++){
-    const layer=i%3, s=new T.Sprite(layers[layer])
-    const size=780+r()*1840
-    s.scale.set(size,size*(layer===2?.15+r()*.09:.24+r()*.18),1)
-    const floor=deck+(layer===2?950:0)+r()*510
-    s.position.set((r()-.5)*12500, floor+s.scale.y*.24, -(r()*(cruise?26000:13000)-6100))
-    if(cruise){
-      s.position.x*=11
-      s.position.z=s.position.z*7+40000
-      s.position.y*=2.2
-      s.scale.multiplyScalar(5)
-    }
-    group.add(s)
-  }
-  group.userData.layers=layers
-  scene.add(group)
-  return group
-}
+export const atmosphere = cloudField42
 
 export function valley(c, scene, texture, sky, clouds) {
   const route = c.route,

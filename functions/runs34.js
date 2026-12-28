@@ -3,6 +3,7 @@ import {day,daily,grade} from '../public/flight.js'
 import {missionScore,byCode,getScore,validDay,bounds} from '../public/records.js'
 import {carrierGrade,qualificationReport} from '../public/carrier.js'
 import {missions,dispatch,evaluate,deckPractice} from '../public/missions.js'
+import {validHudson} from '../public/hudson42.js'
 import {sortieFlight,sortieReport,validDrop34} from '../public/sorties26.js'
 import {checkLeg,surprise} from '../public/emergencyExam32.js'
 import {checkride,energyGate27,report27} from '../public/checkride27.js'
@@ -100,7 +101,8 @@ function result(b,c) {
   }
   if(c.sortie){
     ensure(b.seconds>5)
-    if(c.sortie.goAround)ensure(validGoAround(c,f))
+    if(c.hudson)ensure(validHudson(f))
+    else if(c.sortie.goAround)ensure(validGoAround(c,f))
     else if(['glide','reserve','gear','brakes','flaps','energy'].includes(kind)){
       landed(f,a)
       if(kind==='energy'){

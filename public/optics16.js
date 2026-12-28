@@ -1,4 +1,6 @@
 import * as T from './three.js'
+import {materialMap42} from './material42.js'
+import {wetReflection42, wetUniforms42} from './water42.js'
 
 // Only the material atlas is downloaded. All light transport happens locally.
 let tile
@@ -105,9 +107,19 @@ const tracing = `
        if(nacelle<t){paint=arcPaint*.31+vec3(.012);t=nacelle;}
        wingP.z=p.z-.41*s*p.x;wingD.z=d.z-.41*s*d.x;
        wingP.y=p.y-.126*s*p.x;wingD.y=d.y-.126*s*d.x;
-       float foil=rayBox16(wingP,wingD,vec3(s*9.,2.72,-2.7),vec3(9.1,.25,1.98));
+       // Intersect the actual swept, tapered planform from airframe.js.
+       float denom=d.y-.095*s*d.x;
+       if(abs(denom)>.0001){
+         float foil=(2.86+.095*s*p.x-p.y)/denom;
+         float span=(p.x+foil*d.x)*s;
+         float chord=p.z+foil*d.z+5.7-.565*span;
+         if(foil>0.&&foil<t&&span>1.3&&span<17.5&&chord>0.&&chord<7.85-.373*span){
+           paint=vec3(.046,.06,.076);
+           t=foil;
+         }
+       }
        float stabilizer=rayBox16(wingP,wingD,vec3(s*3.4,4.65,12.54),vec3(3.42,.22,1.5));
-       if(min(foil,stabilizer)<t){paint=vec3(.046,.06,.076);t=min(foil,stabilizer);}
+       if(stabilizer<t){paint=vec3(.046,.06,.076);t=stabilizer;}
        if(arcGear>.8){
          float wheels=rayBox16(p,d,vec3(3.5*s,.95,.3),vec3(.56,1.08,1.08));
          if(wheels<t){paint=vec3(.018,.021,.027);t=wheels;}
@@ -117,6 +129,8 @@ const tracing = `
     return mix(backdrop,paint*arcDay,cover*(1.-smoothstep(106.,405.,t)));
  }
 `
+
+export {tracing as reflectedJet42}
 
 const attach = (material, vars, kind, extra, body) => {
   const base = material.onBeforeCompile
@@ -142,11 +156,73 @@ const attach = (material, vars, kind, extra, body) => {
   }
 }
 
+// Paving atlas is sRGB. Three decodes to linear light, where 50% grey
+// is ~0.216. Keep world texel density independent of runway length and
+// derive gradients before tiling so seams do not wash out at grazing angles.
+const paving42=`
+uniform sampler2D ground42;
+vec3 patch42(vec2 metres, vec2 cell,vec2 dx,vec2 dy){
+  vec2 at=fract(metres*.25);
+  float guard=min(.18,.002+max(length(dx),length(dy))*.19);
+  at=clamp(at,vec2(guard),vec2(1.-guard));
+  return textureGrad(ground42,.5*(cell+at),dx*.125,dy*.125).rgb;
+}
+`
+
+// Add texture to the actual 3D paint and shoulders, so their altitude, width
+// and spacing are still defined by the runway model, not a texture stamp.
+export function finishPaving42(material,paint=false){
+  const atlas=materialMap42('paving')
+  if(!atlas)return material
+  const base=material.onBeforeCompile
+  const key=material.customProgramCacheKey()
+  material.customProgramCacheKey=()=>key+(paint?':paint42':':concrete42')
+  material.onBeforeCompile=function(shader,renderer){
+    base.call(this,shader,renderer)
+    shader.uniforms.ground42={value:atlas}
+    shader.vertexShader='varying vec2 feet42;\n'+shader.vertexShader.replace(
+      '#include <project_vertex>',
+      `vec4 pos42=vec4(transformed,1.);
+       #ifdef USE_INSTANCING
+         pos42=instanceMatrix*pos42;
+       #endif
+       feet42=(modelMatrix*pos42).xz;
+       #include <project_vertex>`)
+    shader.fragmentShader=paving42+'varying vec2 feet42;\n'+shader.fragmentShader.replace(
+      '#include <color_fragment>',
+      `#include <color_fragment>
+       vec2 dx42=dFdx(feet42),dy42=dFdy(feet42);
+       float fade42=1.-smoothstep(.05,.45,max(length(dx42),length(dy42)));
+       if(fade42>.001){
+         vec3 pavement42=patch42(feet42,vec2(${paint?'1.':'0.'},0.),dx42,dy42);
+         vec3 grain42=clamp((pavement42-.216)*${paint?'1.76':'2.26'},vec3(-.62),vec3(.27));
+         diffuseColor.rgb*=1.+fade42*grain42;
+       }`)
+  }
+  return material
+}
+
+const tarmac42=`
+       vec2 xy42=arcSurfacePoint.xz;
+       vec2 dx42=dFdx(xy42),dy42=dFdy(xy42);
+       float fade42=1.-smoothstep(.07,.52,max(length(dx42),length(dy42)));
+       if(fade42>.001){
+         vec3 grain42=patch42(xy42,vec2(0.,1.),dx42,dy42);
+         vec2 rotated42=mat2(.76,-.65,.65,.76)*xy42;
+         mat2 rotate42=mat2(.76,-.65,.65,.76);
+         vec3 cut42=patch42(rotated42,vec2(1.,1.),rotate42*dx42,rotate42*dy42);
+         vec3 tarmac42=mix(grain42,cut42,.32+.38*asphaltTex.b);
+         vec3 grainAlbedo42=clamp((tarmac42-.216)*2.1,vec3(-.48),vec3(.34));
+         diffuseColor.rgb*=1.+fade42*grainAlbedo42;
+         roughnessFactor=clamp(roughnessFactor-grainAlbedo42.g*.145*fade42,.085,.98);
+       }
+`
+
 export function surfaceOptics(terrain, jet, c, profile) {
   const inv = new T.Matrix4()
   const vars = {
     arcToAircraft: { value: inv },
-    arcPaint: { value: new T.Color(profile.color) },
+    arcPaint: { value: new T.Color(c.hudson ? 0x10bfc2 : profile.color) },
     arcGear: { value: 1 },
     arcTrace: { value: 1 },
     arcDay: {
@@ -160,6 +236,8 @@ export function surfaceOptics(terrain, jet, c, profile) {
   }
   if (terrain.surface) {
     const mat = terrain.surface.material
+    const paving=materialMap42('paving')
+    const wet=!!(c.wet&&terrain.water42)
     const packed = new T.CanvasTexture(mat.map.image)
     packed.wrapS = packed.wrapT = T.RepeatWrapping
     packed.anisotropy = 4
@@ -181,28 +259,16 @@ export function surfaceOptics(terrain, jet, c, profile) {
       mat,
       {
         ...vars,
+        ...(paving?{ground42:{value:paving}}:{}),
+        ...(wet?{...terrain.water42.uniforms,length42:{value:c.a.len}}:{}),
         arcPavement: { value: packed },
-        arcMaterial: { value: strength },
+        arcMaterial: strength,
         arcDome: { value: terrain.sky.material.map },
       },
-      'tarmac' + Number(c.wet),
-      'uniform sampler2D arcPavement,arcDome;uniform float arcMaterial;\n',
-      c.wet
-        ? `
-     vec3 viewRay=normalize(arcSurfacePoint-cameraPosition);
-     float grazing=1.-abs(viewRay.y);
-
-     // Rays in the horizontal plane. Pool depth controls reflected energy.
-     vec2 skyUv=vec2(fract(atan(viewRay.z,-viewRay.x)*.159155),.5+.31831*asin(clamp(abs(viewRay.y),.012,.996)));
-     vec3 skyLight=textureLod(arcDome,skyUv,2.7).rgb;
-     float pond=smoothstep(.27,.67,asphaltTex.g);
-     float mirror=.11+pow(grazing,3.)*.84;
-     vec3 bounce=traceJet(arcSurfacePoint,vec3(viewRay.x,abs(viewRay.y),viewRay.z),skyLight,.92);
-     outgoingLight=mix(outgoingLight,bounce,(.23+pond*.69)*mirror);
-     float edgeLamp=pow(max(0.,1.-abs(abs(vMapUv.x-.5)-.466)*59.),3.);
-     float flare=pow(fract(vMapUv.y*1.96667+course*.65),5.);
-     outgoingLight+=edgeLamp*flare*(pond*.75+.25)*vec3(.94,.85,.69);`
-        : '',
+      'tarmac' + Number(wet) + ':' + Number(!!paving),
+      'uniform sampler2D arcPavement,arcDome;uniform float arcMaterial;\n'+
+        (paving?paving42:'')+(wet?wetUniforms42:''),
+      wet?wetReflection42:'',
     )
     const base = mat.onBeforeCompile
     mat.onBeforeCompile = function (shader, renderer) {
@@ -213,8 +279,15 @@ export function surfaceOptics(terrain, jet, c, profile) {
        #include <roughnessmap_fragment>
        vec2 tarmacUV=arcSurfacePoint.xz/26.;
        vec3 asphaltTex=mix(vec3(.5),texture2D(arcPavement,tarmacUV,-.35).rgb,arcMaterial);
+       ${wet?`
+       // Break up the 26 m repeat with the broader runoff gradient.
+       vec2 slope42=mat2(.882,-.471,.471,.882)*arcSurfacePoint.xz;
+       float drainage42=texture2D(arcPavement,slope42*vec2(.019,.034)).g;
+       asphaltTex.g=mix(asphaltTex.g,drainage42,.46*arcMaterial);
+       `:''}
        diffuseColor.rgb*=clamp(.996+.74*(asphaltTex.r-.5)+.14*(asphaltTex.b-.5),.67,1.32);
        roughnessFactor=clamp(roughnessFactor+ (asphaltTex.b-.5)*.25 - ${c.wet ? '.27' : '.03'}*asphaltTex.g,.105,.98);
+       ${paving?tarmac42:''}
      `,
       )
     }
@@ -223,12 +296,23 @@ export function surfaceOptics(terrain, jet, c, profile) {
     attach(
       terrain.ocean.material,
       vars,
-      'water',
+      terrain.water42?.coast?'coastal42':'water',
       '',
       `
       vec3 seaRay=normalize(arcSurfacePoint-cameraPosition);
+      vec3 mirrorDir42=vec3(seaRay.x,abs(seaRay.y),seaRay.z);
 
-      outgoingLight=traceJet(arcSurfacePoint,vec3(seaRay.x,abs(seaRay.y),seaRay.z),outgoingLight,.3+.48*pow(1.-abs(seaRay.y),4.));`,
+      ${terrain.water42?.coast?`
+      mirrorDir42=normalize(mix(mirrorDir42,mirrored42,.78*sea42.w));
+      // Intersect the aircraft along the sunlight ray. This is evaluated
+      // after shading the water since seaReflection replaces the Phong pass.
+      if(arcTrace>.5 && solar42.w>.025 && sea42.w>.01 &&
+        dot(arcSurfacePoint-cameraPosition,arcSurfacePoint-cameraPosition)<250000.){
+        vec3 vis42=traceJet(arcSurfacePoint,solar42.xyz,vec3(1.),1.);
+        float shadow42=(1.-vis42.g)*(.57*solar42.w*sea42.w);
+        outgoingLight*=1.-shadow42;
+      }`:''}
+      outgoingLight=traceJet(arcSurfacePoint,mirrorDir42,outgoingLight,.3+.48*pow(1.-abs(seaRay.y),4.));`,
     )
   }
   return (f, enabled) => {

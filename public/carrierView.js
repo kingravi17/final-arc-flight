@@ -10,6 +10,8 @@ import {
   shipKnots,
 } from './carrier.js'
 import { hasSky, skyFor, skyPainter, solarVector } from './sky14.js'
+import {cloudField42} from './clouds42.js'
+import {cloudCover37,drift37} from './daylight37.js'
 import { stormFlash } from './jetAudio24.js'
 import { impactFX } from './impact.js'
 
@@ -252,7 +254,7 @@ const shadowCode = `
 const commonMetal = `
  uniform float dark,amber,wet,flash,clock,thrust,mist;
  uniform sampler2D environment,finish,deckMap,weather; uniform vec3 recovery;
- uniform vec3 sunDir,horizon;
+ uniform vec3 sunDir,horizon,sunlit42;
  varying vec3 P,N,A;
  vec3 skyLookup(vec3 r,float blur){
   float angle=atan(r.z,-r.x)/6.2831853;
@@ -283,6 +285,7 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
     wet: { value: c.wet || c.vis === 'Storm' ? 1 : 0 },
     clock: { value: 0 },
     flash: ocean.flash,
+    sunlit42: ocean.sunlit42,
     thrust: { value: 0 },
     sunDir: { value: ocean.light },
     environment: { value: ocean.dome },
@@ -345,7 +348,9 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
        float facing=max(0.,dot(n,V));
        float fresnel=pow(1.-facing,5.);
        float nl=max(0.,dot(n,sunDir));
-       vec3 key=keyTint();
+       // Direct light falls away under a moving bank. Keep the ambient
+       // sky, deck lights and navigation lights independent of it.
+       vec3 key=keyTint()*mix(sunlit42.x,sunlit42.y,smoothstep(4.,70.,P.y));
        vec3 rgb=vec3(0.);
        float opacity=1.;
     ` +
@@ -402,7 +407,7 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure) {
   `,
   )
   canopy.material.transparent = true
-  canopy.material.side = T.FrontSide
+  canopy.material.side = 0 // FrontSide is absent from the compact Three.js build.
   // The bridge and hull share the deck lighting. Salt streaks on the
   // paint become visible up close and glass reflects the actual sky.
   structure.material.dispose()
@@ -1769,11 +1774,18 @@ function seaAndSky(scene, c, limit) {
     storm ? 0.000291 : low ? 0.000194 : 0.000115,
   )
   scene.background = new T.Color(horizon)
+  const banks42=cloudField42(c,scene,canvas)
+  for(const m of banks42.userData.layers)m.opacity=storm?1:c.vis==='Clear'?.42:.69
   const sunVector = new T.Vector3(...solarVector(c)),
     sun = new T.DirectionalLight(
       low ? 0xffcf9e : night ? 0xb6d4ff : 0xfff2d9,
       night ? 0.54 : low ? 2.62 : 2.12,
     )
+  const baseIntensity = sun.intensity
+  const deck42 = new T.Vector3(0,0,0)
+  const below42 = new T.Vector3()
+  const sunlit42 = {value:new T.Vector3(1,1,1)}
+  const dimming = night ? .15 : storm ? .49 : c.vis==='Clear' ? .28 : .36
   sun.position.copy(sunVector)
   scene.add(
     sun,
@@ -1808,6 +1820,7 @@ function seaAndSky(scene, c, limit) {
     night: { value: night ? 0.08 : low ? 0.61 : 1 },
     rough: { value: storm ? 1 : low ? 0.39 : 0.12 },
     flash,
+    sunlit42,
     shadowRoot: { value: new T.Vector3() },
     depthPass: { value: null },
     lightMatrix: { value: new T.Matrix4() },
@@ -1854,7 +1867,7 @@ function seaAndSky(scene, c, limit) {
   varying float swell;
   uniform float time,shipSpeed,night,rough,flash;
   uniform vec3 shadowRoot;
-  uniform vec3 sun,haze;
+  uniform vec3 sun,haze,sunlit42;
   uniform sampler2D sky,sea;
   void main(){
     vec3 toSea=p-cameraPosition;
@@ -1872,7 +1885,7 @@ function seaAndSky(scene, c, limit) {
     float fresnel=pow(1.-clamp(dot(-beam,N),0.,1.),3.);
     vec2 uv=vec2(fract(atan(R.z,-R.x)/6.2831853),1.-acos(clamp(abs(R.y),0.,1.))/3.1415926);
     vec3 light=texture2D(sky,uv).rgb;
-    float disk=pow(max(0.,dot(R,sun)),265.);
+    float disk=pow(max(0.,dot(R,sun)),265.)*sunlit42.z;
     vec3 deep=night*vec3(.005,.052,.087)*(1.08+.95*waves.b+.67*slope.y);
     vec3 water=mix(deep,light,.035+fresnel*.58)+mix(vec3(1.,.83,.58),vec3(.43,.62,.94),rough)*disk*night*1.37;
     float foam=smoothstep(.08,.35,slope.x)*smoothstep(.15,.83,swell+.2*noise.b)*rough;
@@ -1909,6 +1922,7 @@ function seaAndSky(scene, c, limit) {
     light: sunVector,
     fog: scene.fog,
     flash,
+    sunlit42,
     get wave() {
       return uniforms.sea.value
     },
@@ -1919,8 +1933,17 @@ function seaAndSky(scene, c, limit) {
       uniforms.lightMatrix.value = occlusion.uniforms.lightMatrix.value
       // Distant cloud illumination, no strobing or hard cuts.
       flash.value = storm && !reduced ? stormFlash(time) : 0
+      banks42.position.x=drift37(time,c.cross)
+      banks42.position.z=drift37(time,(c.head||0)+shipKnots)
+      banks42.userData.update42(time,dim?.8:1,false,flash.value)
       sky.material.color.setScalar(1 + 2.18 * flash.value)
-      if (night) sun.intensity = 0.54 + flash.value * 0.97
+      below42.set(f.x,0,-f.z)
+      sunlit42.value.set(
+        1 - dimming * cloudCover37(banks42,deck42,sunVector),
+        1 - dimming * cloudCover37(banks42,uniforms.shadowRoot.value,sunVector),
+        1 - dimming * cloudCover37(banks42,below42,sunVector),
+      )
+      sun.intensity = baseIntensity * sunlit42.value.x + flash.value * .97
       sky.position.copy(cam.position)
       ocean.position.x = cam.position.x
       ocean.position.z = cam.position.z

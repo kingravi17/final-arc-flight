@@ -1,0 +1,79 @@
+import {test} from 'node:test'
+import assert from 'node:assert/strict'
+import * as T from './public/three.js'
+import {cloudSlice42,cloudField42} from './public/clouds42.js'
+import {daily} from './public/flight.js'
+import {airportLight37} from './public/daylight37.js'
+
+const forecast={...daily('2026-12-30'),time:'Day',vis:'Clear',wet:false}
+function texture(width,height,paint){
+ const data=new Uint8ClampedArray(width*height*4)
+ paint({createImageData:()=>({data}),putImageData(){}},width,height)
+ return new T.CanvasTexture({width,height,data})
+}
+function slice(sun,storm=false,seed=1129){
+ const bytes=new Uint8ClampedArray(224*88*4)
+ cloudSlice42(bytes,seed,0,storm,sun)
+ return bytes
+}
+test('Cloud density is independent of sun angle and the facing edge receives more light',()=>{
+ const left=slice([-1,0,0]),right=slice([1,0,0])
+ assert.deepEqual(right,slice([1,0,0]))
+ assert.notDeepEqual(right,slice([1,0,0],false,85))
+ const wet=slice([1,0,0],true)
+ let directional=0,count=0,dryMass=0,wetMass=0
+ const slices=new Set()
+ for(let k=0;k<left.length;k+=4){
+    const i=k>>2
+    const x=(i%224)%28,y=Math.floor(i/224)%22,z=Math.floor(i/28)%8+8*Math.floor(i/(224*22))
+    assert.equal(left[k],right[k])
+    if((x===0||x===27||y===0||y===21||z===0||z===31))assert.equal(left[k],0)
+    dryMass+=left[k]
+    wetMass+=wet[k]
+    if(left[k]<50)continue
+    slices.add(z)
+    count++
+    directional+=(left[k+1]-right[k+1])*Math.sign(13.5-x)
+ }
+ assert.ok(count>1100 && slices.size>18)
+ assert.ok(directional/count>42)
+ assert.ok(wetMass>dryMass)
+})
+test('Flight time moves the density field deterministically, preserving the mobile texture budget',()=>{
+ const scene=new T.Scene()
+ scene.fog=new T.FogExp2(0xc4cdd9,.00011)
+ const banks=cloudField42(forecast,scene,texture)
+ const {layers,update42}=banks.userData
+ assert.equal(layers.length,3)
+ assert.equal(scene.children[0],banks)
+ assert.equal(new Set(banks.children.map(o=>o.geometry)).size,1)
+ assert.ok(banks.children.every(o=>o.isMesh&&!o.isSprite&&o.scale.z>450))
+ assert.ok(layers.every(m=>m.isShaderMaterial&&!m.depthWrite&&m.transparent&&m.map===m.uniforms.volume42.value))
+ assert.ok(layers.reduce((n,m)=>n+m.map.image.data.length,0)<=384*160*4)
+ const m=layers[0],u=m.uniforms
+ assert.deepEqual(u.sun42.value.toArray(),airportLight37(forecast).direction)
+ update42(2,1,false)
+ const steps=u.steps42.value,two=u.phase42.value
+ update42(30,.5,false)
+ assert.ok(u.steps42.value<steps)
+ assert.notEqual(u.phase42.value,two)
+ m.opacity=.1
+ update42(2,1,true)
+ assert.equal(u.phase42.value,two)
+ assert.ok(u.opacity42.value<.2&&u.steps42.value<steps)
+})
+test('Storm lighting, low cloud base, carrier wind and streamed cruise use the same three volumes',()=>{
+ const build=c=>cloudField42(c,new T.Scene(),texture)
+ const storm=build({...forecast,carrier:true,vis:'Storm',time:'Night'})
+ const high=build({...forecast,sector:1})
+ const mean=g=>g.children.reduce((a,b)=>a+b.position.y,0)/g.children.length
+ assert.ok(mean(high)>mean(storm)*1.7)
+ assert.equal(high.children.length,88)
+ assert.equal(storm.children.length,38)
+ storm.userData.update42(4,1,false,.35)
+ const {layers}=storm.userData
+ for(const m of layers){
+   assert.equal(m.uniforms.storm42.value,1)
+   assert.equal(m.uniforms.flash42.value,.35)
+ }
+})

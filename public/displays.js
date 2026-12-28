@@ -1,3 +1,4 @@
+import {hudsonBoats42} from './hudsonBoats42.js'
 import { clamp } from './flight.js'
 import { airframe, speeds } from './fleet.js'
 import { departureSpeed } from './enroute.js'
@@ -94,6 +95,12 @@ export function rangeLabel(c, n) {
     : n + ' km'
 }
 export function guidance(f, c) {
+  if(c.hudson){
+    const offset=Math.round(Math.abs(f.x))
+    return {action:offset<3?'Midriver':offset+' m '+(f.x<0?'left':'right')+' of centre',
+      next:f.ground?'Afloat':f.z>c.target?'Rescue zone · '+Math.round(f.z-c.target)+' m past aim':
+        'Hudson · '+((c.target-f.z)/1000).toFixed(1)+' km to aim'}
+  }
   const x = f.x || 0,
     z = f.z || 0,
     err = f.err ?? -x
@@ -347,7 +354,7 @@ export function glass(
       110,
     )
     txt(
-      c.route ? (f.ap ? 'AP NAV' : 'HAND') : c.manual ? 'MANUAL' : 'ASSIST',
+      c.hudson ? 'GLIDE' : c.route ? (f.ap ? 'AP NAV' : 'HAND') : c.manual ? 'MANUAL' : 'ASSIST',
       184,
       smallTray ? 28 : 24,
       19,
@@ -541,6 +548,46 @@ export function glass(
     txt(bearing(hdg), 200, smallTray ? 364 : 359, smallTray ? 43 : 30, teal)
     g.restore()
   } else if (mode === 1) {
+    if(c.hudson){
+      // Both sizes use the same heading-up chart and the boats tested
+      // by the flight model. The bright band marks the rescue corridor.
+      const top=mobile?81:60,cy=mobile?263:290,bottom=mobile?312:341
+      const px=(cy-top-12)/(range*1000),x=-f.x*px,z=f.z*px
+      fill(0,top,400,bottom-top,'#192e37')
+      readout('HUDSON',12,top-13,mobile?68:43,teal,'left',211)
+      readout(bearing(hdg)+'°',389,top-13,mobile?63:43,white,'right',151)
+      clip(0,top,400,bottom-top)
+      g.translate(200,cy)
+      g.save()
+      g.rotate(-f.heading*rad)
+      const bank=650*px
+      fill(x-bank,-460,2*bank,920,'#094469')
+      fill(x-300*px,z-2350*px,600*px,3900*px,'#126857')
+      for(const side of [-1,1])fill(x+side*bank-1.5,-460,3,920,'#86b2bd')
+      g.setLineDash([10,8])
+      line(cyan,3,[x,-460],[x,460])
+      g.setLineDash([])
+      line(mag,6,[x-300*px,z-c.target*px],[x+300*px,z-c.target*px])
+      for(const b of hudsonBoats42){
+        const bx=x+b.x*px,by=z+b.z*px
+        fill(bx-4,by-6,8,12,amber)
+      }
+      g.restore()
+      g.save()
+      g.rotate(trackAngle(f)-f.heading*rad)
+      line(white,3,[0,-25],[0,top-cy+8])
+      g.restore()
+      for(const [col,size] of [[black,14],[yellow,8]]){
+        line(col,size,[0,-23],[0,20])
+        line(col,size,[-24,7],[0,-7],[24,7])
+        line(col,size,[-10,20],[10,20])
+      }
+      g.restore()
+      const label=f.ground?'AFLOAT':Math.abs(f.x)<3?'CENTRE':R(Math.abs(f.x))+' M '+(f.x<0?'L':'R')
+      readout(label,14,389,mobile?72:41,white,'left',222)
+      readout(range+' KM',385,389,mobile?63:41,cyan,'right',138)
+      return
+    }
     if (c.route && (c.sector !== 2 || range !== 2)) {
       const route = c.route,
         s = clamp(f.s || 0, 0, route.length),

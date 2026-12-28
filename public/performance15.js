@@ -12,6 +12,13 @@ export function renderScale(width, height, dpr, quality, flightDeck = false) {
 // even when GPU pressure lowers the world resolution. Fixed presets bypass
 // both budgets because the player deliberately selected their quality.
 export function pixelBudget(w, h, dpr, quality, cockpit, preset, phone) {
+  // UHD is explicitly selected. Up to 2x supersampling also gives a
+  // cleaner runway centreline on a 1080p desktop. Bound both dimensions
+  // so an ultrawide display cannot exceed the texture budget.
+  if (preset === 'uhd' && !phone) {
+    const scale = Math.min(Math.max(2, dpr), 3840/Math.max(w,h), 2160/Math.min(w,h))
+    return {display:scale,world:scale}
+  }
   const mobile = phone && preset === 'auto' && Math.min(w, h) <= 1024
   const original = renderScale(w, h, dpr, quality, cockpit && preset !== 'eco')
   if (!mobile) return { display: original, world: original }
@@ -49,11 +56,11 @@ export function meter(initial) {
     stalled = false
   }
   function select(next) {
-    mode = ['eco', 'high', 'cinema'].includes(next) ? next : 'auto'
+    mode = ['eco', 'high', 'cinema', 'uhd'].includes(next) ? next : 'auto'
     scale =
       mode === 'eco'
         ? 0.72
-        : mode === 'high'
+        : mode === 'high' || mode === 'uhd'
           ? 1.21
           : mode === 'cinema'
             ? 1.03
