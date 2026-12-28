@@ -191,7 +191,29 @@ class Kaggle:
         check(isinstance(self.user,str) and re.fullmatch('[a-zA-Z0-9_-]{2,64}',self.user),'Unknown Kaggle account')
         self.api=api
 
+    def _exists(self,slug):
+        # Direct reads for an uncreated private slug may return a permission
+        # error. Discover objects via the authenticated user's inventory, then
+        # read and check the exact object's private flag and ownership marker.
+        ref=(self.user+'/'+slug).lower()
+        for page in range(1,21):
+            if slug==KERNEL:
+                result=self.api.kernels_list(mine=True,page=page,page_size=20)
+                rows=getattr(result,'kernels',result)
+            else:
+                rows=self.api.dataset_list(mine=True,page=page)
+            if not rows:
+                return False
+            check(all(getattr(x,'ref',None) for x in rows),'Invalid Kaggle inventory')
+            if any(x.ref.lower()==ref for x in rows):
+                return True
+            if len(rows)<20:
+                return False
+        raise Rejected('Could not verify all Kaggle inventory pages')
+
     def dataset(self):
+        if not self._exists(DATA):
+            return None
         from kagglesdk.datasets.types.dataset_api_service import ApiGetDatasetRequest
         request=ApiGetDatasetRequest()
         request.owner_slug=self.user
@@ -200,6 +222,8 @@ class Kaggle:
             return client.datasets.dataset_api_client.get_dataset(request)
 
     def kernel(self):
+        if not self._exists(KERNEL):
+            return None
         from kagglesdk.kernels.types.kernels_api_service import ApiGetKernelRequest
         request=ApiGetKernelRequest()
         request.user_name=self.user

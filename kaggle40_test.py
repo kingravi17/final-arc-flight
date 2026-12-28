@@ -183,6 +183,22 @@ class Offline(TestCase):
                 k.main()
         self.adapter.assert_not_called()
 
+    def test_owned_inventory_before_read(self):
+        live=object.__new__(RealAdapter)
+        live.api=Mock()
+        live.user='testuser'
+        live.api.kernels_list.return_value=NS(kernels=[NS(ref='other/'+k.KERNEL)])
+        live.api.dataset_list.return_value=[]
+        self.assertIsNone(live.kernel())
+        self.assertIsNone(live.dataset())
+        live.api.kernels_list.assert_called_with(mine=True,page=1,page_size=20)
+        live.api.kernels_list.side_effect=[NS(kernels=[NS(ref='testuser/a')]*20),
+                                         NS(kernels=[NS(ref='testuser/'+k.KERNEL)])]
+        self.assertTrue(live._exists(k.KERNEL))
+        live.api.dataset_list.side_effect=PermissionError()
+        with self.assertRaises(PermissionError):
+            live.dataset()
+
     def test_cli_adapter_pins_and_output_filter(self):
         with patch.object(k,'Kaggle',RealAdapter):
             live=object.__new__(k.Kaggle)
