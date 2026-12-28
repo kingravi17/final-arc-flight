@@ -4,6 +4,10 @@ on:
     - cron: '17 0,8,16 * * *'
   workflow_dispatch:
     inputs:
+      cpu_check:
+        description: Verify the CPU fallback on an explicitly selected date without requesting a GPU
+        type: boolean
+        default: false
       require_gpu:
         description: Require a verified private T4 render and fail if unavailable
         type: boolean
@@ -19,7 +23,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: daily-scenery-v40
+  group: ${{ inputs.cpu_check && 'scenery-cpu-verification' || 'daily-scenery-v40' }}
   cancel-in-progress: false
 jobs:
   plan:
@@ -39,7 +43,14 @@ jobs:
       - id: pick
         env:
           REQUESTED_DAY: ${{ inputs.flight_date }}
-        run: node cloud40.mjs plan
+          CPU_CHECK: ${{ inputs.cpu_check }}
+          GPU_CHECK: ${{ inputs.require_gpu }}
+          RESUME: ${{ inputs.resume_version }}
+        run: |
+          if [[ "$CPU_CHECK" == true ]]; then
+            [[ -n "$REQUESTED_DAY" && -z "$RESUME" && "$GPU_CHECK" != true ]] || exit 1
+          fi
+          node cloud40.mjs plan
   build:
     needs: plan
     if: needs.plan.outputs.date != ''
@@ -71,6 +82,7 @@ jobs:
           node cloud40.mjs prepare "$DAY"
       - name: Install isolated Kaggle client
         id: client
+        if: ${{ !inputs.cpu_check }}
         continue-on-error: true
         run: |
           python -m venv --system-site-packages "$RUNNER_TEMP/kg"
