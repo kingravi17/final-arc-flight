@@ -27,7 +27,7 @@ OUTPUT = {'ground.webp': (1536,1536), 'preview.webp': (1280,720)}
 REPORT = 'gpu40.json'
 PATTERN = r'\A(?:ground\.webp|preview\.webp|gpu40\.json)\Z'
 SESSION_SECONDS = 600
-BROKER_SECONDS = 900
+BROKER_SECONDS = 2700
 
 
 class Rejected(Exception):
@@ -328,7 +328,7 @@ def launch(remote,data,script,digest,source):
     return version
 
 
-def run(stage,out,remote=None):
+def run(stage,out,remote=None,resume=None):
     check(stage.is_dir() and not stage.is_symlink() and not out.is_symlink()
           and out.resolve()!=stage.resolve() and stage.resolve() not in out.resolve().parents,
           'A separate output folder is required')
@@ -340,13 +340,20 @@ def run(stage,out,remote=None):
             return check_results(out,*key)
         if remote is None:
             remote=Kaggle(work/'config')
-        version=launch(remote,data,work/'script',key[1],worker(key[1]))
-        for _ in range(67):
+        # Queue time on the free tier does not need more accelerator time.
+        # Resume never pushes a script or dataset. The downloaded record must
+        # still match the exact source code, date, draw and staged files.
+        if resume is not None:
+            check(type(resume) is int and 0<resume<=999999,'Invalid GPU version')
+            version=resume
+        else:
+            version=launch(remote,data,work/'script',key[1],worker(key[1]))
+        for _ in range(144):
             state=lookup(lambda:remote.status(version),missing=True)
             if state=='COMPLETE':
                 break
             check(state in (None,'QUEUED','RUNNING','NEW_SCRIPT'),'GPU job failed or unavailable')
-            time.sleep(10)
+            time.sleep(15)
         else:
             raise Rejected('GPU job timeout')
         out.parent.mkdir(parents=True,exist_ok=True)
@@ -371,6 +378,7 @@ def run(stage,out,remote=None):
 
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--resume',type=int)
     parser.add_argument('--stage',required=True,type=Path)
     parser.add_argument('--out',required=True,type=Path)
     args=parser.parse_args()
@@ -384,7 +392,7 @@ def main():
         signal.alarm(BROKER_SECONDS)
     try:
         with open(os.devnull,'w') as sink,redirect_stdout(sink),redirect_stderr(sink):
-            run(args.stage,args.out)
+            run(args.stage,args.out,resume=args.resume)
     except Deadline:
         sys.exit('Kaggle broker deadline expired')
     except Rejected as exc:

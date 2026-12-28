@@ -199,6 +199,16 @@ class Offline(TestCase):
         with self.assertRaises(PermissionError):
             live.dataset()
 
+    def test_explicit_resume_cannot_submit_or_accept_a_different_stage(self):
+        k.run(self.stage,self.output,self.remote)
+        report=k.run(self.stage,self.root/'resume',self.remote,resume=1)
+        self.assertTrue(report['gpu'])
+        self.assertEqual(self.remote.submits,1)
+        self.assertEqual(self.remote.uploads,1)
+        with self.assertRaises(k.Rejected):
+            k.run(self.stage,self.root/'bad',self.remote,resume=0)
+        self.assertEqual(self.remote.submits,1)
+
     def test_cli_adapter_pins_and_output_filter(self):
         with patch.object(k,'Kaggle',RealAdapter):
             live=object.__new__(k.Kaggle)
