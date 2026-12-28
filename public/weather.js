@@ -12,6 +12,7 @@ import {
 import { position, routeHeight } from './earth.js'
 import coords from './coords.js'
 import {cityKit, nearestKit, parcelKey, routeModel} from './district23.js'
+import {cityTile, corridorIndex} from './corridor41.js'
 import { noiseSource } from './terrain.js'
 import * as T from './three.js'
 import { random, clamp } from './flight.js'
@@ -86,7 +87,7 @@ export function valley(c, scene, texture, sky, clouds) {
     group = new T.Group()
   scene.add(group)
   // Stream the surveyed city on both sides of each scene change. Keep
-  // collision registration separate from these purely visual flyovers.
+  // each live tile and its collision data synchronized on swaps and unload.
   const nearFields = []
   if (route.length > 41000) {
     if (route.originGeo)
@@ -146,7 +147,8 @@ export function valley(c, scene, texture, sky, clouds) {
       })
       root.add(m)
     }
-    skyline(local, towers, batch)
+    field.roof = local.geo.roof
+    skyline(local, towers, batch, sky.material.map)
     batch(
       boxes.filter((b) => b[4] > 3),
       new T.BoxGeometry(),
@@ -172,9 +174,9 @@ export function valley(c, scene, texture, sky, clouds) {
       }
     })
     for (const resource of resources) resource?.dispose()
-    field.mesh = null
+    field.mesh = field.roof = null
   }
-  const cityMaterial = facade(c)
+  const cityMaterial = facade(c,false,sky.material.map)
   const cityBox = cityProfile()
   // Keep shared resources reachable for scene teardown, including over empty ocean.
   const cityResources = new T.Mesh(cityBox, cityMaterial)
@@ -297,8 +299,10 @@ export function valley(c, scene, texture, sky, clouds) {
     }
     if (!blocks.length) return
     const mesh = new T.InstancedMesh(cityBox, cityMaterial, instances)
+    cell.walls = cityTile(instances)
     let i=0
-    function wing(x,y,z,h,w,d,rotation,tint){
+    function wing(x,y,z,h,w,d,rotation,tint,solid=true){
+      if(solid)cell.walls.add(x,y,z,h,w,d,rotation)
       transform.position.set(x,y+h*.5-50,z)
       transform.scale.set(w,h+100,d)
       transform.rotation.y=rotation
@@ -308,7 +312,7 @@ export function valley(c, scene, texture, sky, clouds) {
     }
     for(const [x,y,z,h,w,kit,key,design] of blocks){
       if(!kit){
-        wing(x,y,z,h,w,5,0,0xfff0af)
+        wing(x,y,z,h,w,5,0,0xfff0af,false)
         continue
       }
       const depth = w*(.54+((key>>>17)&127)*.00356)
@@ -328,7 +332,7 @@ export function valley(c, scene, texture, sky, clouds) {
     if (cell.city) {
       group.remove(cell.city)
       cell.city.dispose()
-      cell.city = null
+      cell.city = cell.walls = null
     }
     if (cell.ground) {
       group.remove(cell.ground)
@@ -421,7 +425,9 @@ export function valley(c, scene, texture, sky, clouds) {
   const cloudOrigins = clouds.children.map((cloud) => cloud.position.z)
   let anchor = '',
     lastVersion = -1
+  const corridor = corridorIndex(cells,nearFields)
   function update(f) {
+    if(c.geo && c.sector===1)c.geo.roof=corridor
     group.position.z = f.s
     route.advance?.(f.s)
     for (const field of nearFields) {

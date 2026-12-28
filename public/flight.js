@@ -1,8 +1,10 @@
 import { carrierStart, carrierStep } from './carrier.js'
 import { airframe, monitor } from './fleet.js'
+import { collisionPose, buildingImpact } from './collision41.js'
 import { fuelState, burnFuel } from './fuel34.js'
 import { trackFlare } from './flare17.js'
 import ports from './ports.js'
+import {regionalWind} from './wind41.js'
 import {design37} from './daily37.js'
 export const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 export const day = (offset = 0) =>
@@ -171,18 +173,18 @@ const kt = 0.514444,
 const densityAt = (h) => 1.225 * Math.exp(-Math.max(-400, h) / 9700)
 const gustStrength = (c) => c.gust ?? Math.abs(c.cross) * 0.073 + 0.22
 const windGradient = h => 0.72 + 0.28 * Math.pow(clamp(h / 105), 0.38)
-export function windAt(c, h, z, t) {
+export function windAt(c, h, z, t, x = 0) {
   const seed = (c.seed ?? 0) % 37,
     phase = seed + t * 0.31 + z * 0.0017
   const strength = gustStrength(c)
   const gradient = windGradient(h)
-  const shear = (c.shear ? 1 : 0) * Math.exp(-(((z + 970) / 235) ** 2))
+  const shear = (c.shear ? 1 : 0) * Math.exp(-(((z + 970) / 235) ** 2) - (x/380)**2)
   // A radial outflow produces a headwind gain before the downdraft and
   // a loss of headwind beyond it. Each component is sampled at the same point.
   const burst =
     c.real && c.shear ? ((-19 * (z + 970)) / 235) * shear : -shear * 13
   // Terrain boundary layer, deterministic gust field, vertical air and optional microburst.
-  return {
+  return regionalWind({
     cross:
       c.cross * gradient +
       strength *
@@ -200,7 +202,7 @@ export function windAt(c, h, z, t) {
         (0.3 + 0.7 * clamp(h / 40)) -
       shear * 3.1,
     shear: shear > 0.16,
-  }
+  },c,x,h,z,t,strength)
 }
 // Precision taps steer onto a parallel track. As the input persists, blend
 // into proportional bank and progressively keep the new course on release.
@@ -261,7 +263,8 @@ export function step(f, c, u, dt) {
   const decay = c.real ? 0.94 ** (60 * dt) : 0.94
   const gain = c.real ? 1 - decay : 0.06
   f.accel = (f.accel || 0) * decay + (gain * (f.v - last)) / dt
-  if (c.practice) monitor(f, c)
+  if (f.buildingHit) return
+  if (c.practice) monitor(f, c, true)
   if (c.sortie) c.sortie.progress(c,f,u,dt)
   if (c.flareDrill && !f.done) {
     if (f.contact) f.done = true
@@ -284,7 +287,7 @@ function physics(f, c, u, dt) {
     f.done = true
   }
   const follow = (a, b, k) => a + (b - a) * (1 - Math.exp(-k * dt))
-  const wind = windAt(c, f.h, f.z, f.t)
+  const wind = windAt(c, f.h, f.z, f.t, f.x)
   f.wind = wind.cross
   f.headwind = wind.head
   f.updraft = wind.up
@@ -384,6 +387,7 @@ function physics(f, c, u, dt) {
     }
     return
   }
+  const pose = collisionPose(f,c)
   const rho = c.real
       ? density(c, f.h)
       : densityAt((f.base ?? c.a.elev) * 0.3048 + f.h),
@@ -563,6 +567,7 @@ function physics(f, c, u, dt) {
   f.z += dt * f.vz
   f.h += dt * f.vs
   f.groundSpeed = Math.hypot(f.vz, f.vx) / kt
+  if (buildingImpact(f,pose,profile)) return
   if (c.real) {
     f.tas = V / kt
     f.loadFactor = (lift + thrust * Math.sin(f.alpha * rad)) / (mass * gravity)

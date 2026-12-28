@@ -908,7 +908,12 @@ export function glass(
     line(yellow, 4, [-8, 18], [8, 18])
     txt(range + ' km', -154, -42, 18, cyan)
     g.restore()
-    txt('XW ' + R(f.wind) + ' KT', 12, 384, compact ? 24 : 20, white, 'left')
+    // Runway-relative wind measured at the aircraft. The runway windsock
+    // can differ while crossing an urban edge, hillside or shoreline.
+    const along=R(f.headwind ?? 0)
+    txt('XW ' + R(f.wind) + ' KT', 12, 384, compact ? 22 : 20, white, 'left')
+    txt((along < 0 ? 'TW ' : 'HW ') + Math.abs(along), 202, 384,
+      compact ? 22 : 20, along < -4 ? yellow : cyan)
     txt(
       c.takeoff
         ? R(alt) + ' FT'

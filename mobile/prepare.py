@@ -45,7 +45,7 @@ window.arcBrief = code => {
     add('native.js',(ROOT/'native.js').read_text(encoding='utf-8').replace('__HOST__',HOST))
     assert not any(n in entries for n in skip)
     assert {'app.js','index.html','native.js','three.js','sorties26.js','sorties26.css',
-            'goaround34.js','fuel34.js','diversion34.js','radio34.js','radio34.css',
+            'corridor41.js','wind41.js','facades41.js','collision41.js','impact41.js','goaround34.js','fuel34.js','diversion34.js','radio34.js','radio34.css',
             'runs34.js','ledger34.js','runView34.js','runs34.css','cover-BOM-Dusk.webp','cover-MAA-Day.webp',
             'flaps33.js','reserve33.js','traction33.js','op33-flaps.webp','op33-reserve.webp',
             'stick28.css','stick28.js','district28.js','district28.webp','district28-1.webp','checkride27.js','parcels27.webp','parcels27-1.webp','support.html','privacy.html'} <= entries.keys()

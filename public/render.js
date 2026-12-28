@@ -8,6 +8,7 @@ import { meter, pixelBudget } from './performance15.js'
 import { predictedGate } from './missions.js'
 import { streaks, cap } from './rain14.js'
 import { impactFX } from './impact.js'
+import { buildingPose41, impact41 } from './impact41.js'
 import * as T from './three.js'
 import {
   prepareCabin,
@@ -563,6 +564,7 @@ export function draw(
     const previous = level?.key !== key && level?.still
     if (level?.key !== key) build(c, key)
     const { jet, scene, camera, terrain, shadow, smoke } = level
+    if (f.impact && f.buildingHit) f = buildingPose41(f, c, reducedMotion.matches)
     const warm = level.warm
     if (warm && (hero || warm.preset !== preset || warm.cockpit !== (view === 1) ||
         warm.width !== w || warm.height !== h || warm.dpr !== devicePixelRatio))
@@ -634,8 +636,16 @@ export function draw(
     shade.rotation.y = yaw
     shade.scale.set(level.profile.span, level.profile.length, 1)
     shade.material.opacity = 0.52 * clamp(1 - agl / 26) ** 2
-    if (f.impact && !level.fx) level.fx = impactFX(scene, terrain.glow, jet)
-    level.fx?.(f, x, y, z)
+    if (f.hit41) {
+      level.fx?.({impact:0}, x, y, z)
+      lamp.visible = false
+      for (const flash of level.strobes) flash.visible = false
+      level.wallFx ??= impact41(scene, jet, terrain.glow, mobileInput.matches || Math.min(w,h)<520)
+    } else {
+      level.wallFx?.reset()
+      if (f.impact && !level.fx) level.fx = impactFX(scene, terrain.glow, jet)
+      level.fx?.(f, x, y, z)
+    }
     const age = f.t - (f.touch ?? f.bounce)
     smoke.forEach((p, i) => {
       if (f.impact) {
@@ -778,6 +788,7 @@ export function draw(
       else level.traffic?.(f,view,camera,aspect)
       flyoverCamera(camera,pose,aspect)
     }else level.traffic?.(f, hero ? view : 0, camera, aspect)
+    if (f.hit41) level.wallFx.update(f, c, camera, aspect)
     ramp?.reflect(camera, hero && view === 3)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
@@ -822,7 +833,7 @@ export function draw(
       // all the way through the handoff at 6.25 km.
     }
 
-    const winds = windAt(c, 9, 102, f.t)
+    const winds = windAt(c, 9, -terrain.sock.position.z, f.t, terrain.sock.position.x)
     terrain.sock.quaternion.setFromUnitVectors(
       upAxis,
       sockVector.set(
@@ -839,12 +850,12 @@ export function draw(
         clamp(camera.position.distanceTo(p.position) * 0.013, 2.1, 9),
       )
     })
-    if (f.stall || f.nearStall) {
+    if (!f.hit41 && !reducedMotion.matches && (f.stall || f.nearStall)) {
       const buffet = f.stall ? 0.009 : 0.002
       camera.rotation.z += buffet * Math.sin(f.t * 32)
       camera.rotation.x += buffet * 0.58 * Math.sin(f.t * 47)
     }
-    if (f.impact) {
+    if (f.impact && !f.hit41 && !reducedMotion.matches) {
       camera.rotation.z +=
         Math.sin(f.impact * 32) * 0.055 * Math.exp(-f.impact * 3)
     }

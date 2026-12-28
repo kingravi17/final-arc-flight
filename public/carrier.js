@@ -144,7 +144,7 @@ function end(f, reason, impact = true) {
 
 function sampleWind(f, c) {
   const t = f.t, gust = c.gust ?? 0.35
-  const p = t * 0.46 + f.z * 0.0031
+  const p = t * 0.46 + f.z * 0.0031 + f.x * 0.0022 * clamp((Math.abs(f.x)-100)/450)
   f.wind = (c.cross ?? 5) + gust * (Math.sin(p) + 0.5 * Math.sin(t * 2.14))
   f.headwind = shipKnots + (c.head ?? 4) + gust * (Math.sin(1.54 * t) + 0.38 * Math.cos(p))
   f.updraft = gust * (0.23 * Math.sin(t * 1.47) + 0.12 * Math.cos(2.25 * p))

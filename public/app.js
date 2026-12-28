@@ -135,7 +135,7 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.6.1</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.7.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   $('#trainingButton').onclick = training
   const seatChoice = main.querySelector('select#seat,select#command')
   if (seatChoice) {
@@ -474,6 +474,7 @@ addEventListener('online',sync38)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&current!==day())sync38()})
 function help() {
   page(`<h2>How to fly</h2><p>New to flying? Choose Guided landing on the home screen or Lagoon arrival in Missions. Daily challenges start about 70 seconds from touchdown. Let the jet descend at its trimmed speed. GS is ground speed. Cockpit instruments show bank, pitch and deviations from the approach path.</p>
+ <h3>Low flight</h3><p>Watch for wind shifts over water, buildings and slopes. In the cockpit, XW shows crosswind, HW headwind and TW tailwind. Leave room for your wings when banking near buildings. A wall or roof strike ends the flight.</p>
  <h3>Carrier landing</h3><p>Fly the Kestrel F7 towards Resolute. Choose Daylight, Crosswind at dusk or Night storm. The hook starts down. Toggle it with HOOK or J. In Crosswind and Night storm, press Q or E for rudder or use the two RUD buttons. Hold Space or AIR BRK to slow down, then release. The air brake retracts at high thrust or near a stall. The deck runs at 24 kt, so follow the closure speed and height above deck. Aim for wire 3 and keep descending through touchdown at 145 kt. Do not flare. If you miss, set full thrust, then pull up to escape. A missed wire scores zero.</p>
  <h3>Roll control</h3><p>On a full carrier mission, choose Direct bank in Flight setup to fly without automatic course correction. Let go to level the wings and keep the new direction. Turn back to aim at the deck. Heading is relative to the landing lane. During a break turn, the arrow shows the ship’s bearing. Direct bank allows 210 seconds, Approach assist 120. Stay within 11.8 km and below 270 kt. In Approach assist, brief inputs help line up and a sustained command keeps turning.</p>
  <h3>Carrier qualifications</h3><p>Train in daylight, crosswind or a night storm. In Hook check, lower the hook before the gate and catch a wire. In Foul deck, add power and go around when the deck closes. In Bolter recovery, climb away after missing the wires. These are local training flights with separate personal bests.</p>
@@ -1176,7 +1177,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.6.1'))
+        .then(() => caches.open('final-arc-v33.7.0'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

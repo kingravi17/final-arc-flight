@@ -5,6 +5,7 @@ import { woodland, oceanMap } from './relief.js'
 import { skyline } from './skyline.js'
 import { atmosphere, valley } from './weather.js'
 import { landscape } from './landscape.js'
+import { registerGeneric, registerDetails } from './collision41.js'
 import * as T from './three.js'
 import { random } from './flight.js'
 
@@ -202,7 +203,19 @@ export function buildWorld(c, scene) {
   sky.renderOrder = -5
   scene.add(sky)
   const clouds = atmosphere(c, scene, texture)
-  if (c.sector === 1) return valley(c, scene, texture, sky, clouds)
+  const glow = texture(64, 64, (g) => {
+    const halo = g.createRadialGradient(32, 32, 1, 32, 32, 32)
+    for (const [p, v] of [
+      [0, '#fff'],
+      [0.25, '#ffffffe0'],
+      [0.53, '#ffffff42'],
+      [1, '#ffffff00'],
+    ])
+      halo.addColorStop(p, v)
+    g.fillStyle = halo
+    g.fillRect(0, 0, 64, 64)
+  })
+  if (c.sector === 1) return {...valley(c, scene, texture, sky, clouds),glow}
   function flat(x, z, width, length, y, mat) {
     const mesh = new T.Mesh(new T.PlaneGeometry(width, length), mat)
     mesh.rotation.x = -Math.PI / 2
@@ -481,10 +494,11 @@ export function buildWorld(c, scene) {
     )
     towers.push([207, 530, 46, 19, 6, 19, 0x9bbed5])
     lamps.push([207, 530, 65, 0xff2200])
+    registerGeneric(a,towers,boxes)
   }
   batch(boxes, new T.BoxGeometry(), mat(0xffffff))
   woodland(c, trees, batch)
-  skyline(c, towers, batch)
+  skyline(c, towers, batch, skyMap)
   const asphalt = texture(512, 1024, (g, w, h) => {
     g.fillStyle = c.wet ? '#343b43' : '#545555'
     g.fillRect(0, 0, w, h)
@@ -665,6 +679,8 @@ export function buildWorld(c, scene) {
   }
   for (let j = 115; j < len; j += 56) stroke(0, j, 0.78, 32)
   const { mounts, sockSite } = airside(c, scene, texture, lamps, marks)
+  // Index the utility buildings and masts, never the pavement or edge lights.
+  registerDetails(c,mounts,1,50)
   batch(mounts, new T.BoxGeometry(), mat(0xffffff))
   for (let x = -24; x <= 24; x += 2.4) {
     lamps.push([x, 2, 0.55, 0x33ff9b], [x, len, 0.6, 0xff2525])
@@ -704,18 +720,6 @@ export function buildWorld(c, scene) {
     for (let x = -28; x <= 28; x += 4) lamps.push([x, c.target, 0.65, 0xff17bc])
   if (c.abort)
     flat(0, 1050, 52, 3, 0.36, new T.MeshBasicMaterial({ color: 0xff673b }))
-  const glow = texture(64, 64, (g) => {
-    const halo = g.createRadialGradient(32, 32, 1, 32, 32, 32)
-    for (const [p, v] of [
-      [0, '#fff'],
-      [0.25, '#ffffffe0'],
-      [0.53, '#ffffff42'],
-      [1, '#ffffff00'],
-    ])
-      halo.addColorStop(p, v)
-    g.fillStyle = halo
-    g.fillRect(0, 0, 64, 64)
-  })
   const points = new T.BufferGeometry()
   const {sites, colours, sizes, rows} = lampData(lamps, night, clearDay)
   points.setAttribute('position',new T.BufferAttribute(sites,3))

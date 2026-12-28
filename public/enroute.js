@@ -1,3 +1,4 @@
+import {collisionPose, buildingImpact} from './collision41.js'
 import { burnFuel } from './fuel34.js'
 import { airframe } from './fleet.js'
 import { clamp, windAt, turnBank, wrapHeading } from './flight.js'
@@ -9,6 +10,7 @@ export const departureSpeed = (profile) => profile.ref + 25
 export function enroute(f, c, u, dt) {
   burnFuel(f,c,dt)
   const profile = airframe(c)
+  const pose = collisionPose(f,c)
   const d = f.d,
     s = f.s,
     r = c.route,
@@ -27,7 +29,7 @@ export function enroute(f, c, u, dt) {
     departureSpeed(profile) + Math.max(0, s - 5000) * 0.002,
     profile.ref + Math.max(0, d - 9300) * 0.0024,
   )
-  const wind = windAt(c, alt, f.z, f.t)
+  const wind = windAt(c, alt, f.z, f.t, f.x)
   const delta = (a, b, max) => a + clamp(b - a, -max * dt, max * dt)
   const follow = (a, b, k) => a + (b - a) * (1 - Math.exp(-k * dt))
   const desired = clamp(slope * f.vz + 0.11 * (target - alt), -16, 21)
@@ -142,6 +144,12 @@ export function enroute(f, c, u, dt) {
     speedBug: speed,
     clearance: f.h - floor,
   })
+  if (buildingImpact(f,pose,profile)) {
+    f.s=f.z+5000
+    f.d=r.length-f.s
+    f.clearance=f.h-c.geo.altitude(f.x,f.z)
+    return
+  }
   if (f.h <= floor) {
     f.done = true
     f.crash = c.geo.ground(f.x, f.z) === 7 ? 'Water impact' : 'Terrain strike'

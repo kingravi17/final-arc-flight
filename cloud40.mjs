@@ -33,7 +33,7 @@ export function pending(plan,utc=day()){
  return flights.filter(f=>!plan.cloudDates.includes(f.date)).sort((a,b)=>Number(covered(a))-Number(covered(b)))
 }
 async function engineCheck(){
- for(const name of ['app.js','render.js','flight.js','geography.js','landscape.js','survey38.js','scene38.js','skyline.js','flyover38.js','rotation38.js','packs39.js','outlook38.js','sw.js']){
+ for(const name of ['app.js','render.js','flight.js','geography.js','landscape.js','survey38.js','scene38.js','skyline.js','alerts.js','corridor41.js','weather.js','enroute.js','facades41.js','impact41.js','wind41.js','collision41.js','fleet.js','environment.js','flyover38.js','rotation38.js','packs39.js','outlook38.js','sw.js']){
    const digest=hash39(readFileSync(join('public',name)))
    assert.equal(await request39(live+'/'+name,{},async r=>hash39(Buffer.from(await r.arrayBuffer()))),digest,'Live engine mismatch '+name)
  }

@@ -1,4 +1,4 @@
-const version = 'final-arc-v33.6.1'
+const version = 'final-arc-v33.7.0'
 const shell = [
   '/',
   '/index.html',
@@ -96,7 +96,7 @@ const shell = [
   '/flats14.webp',
   '/rock14.webp',
   '/render.js',
-  '/flight.js',
+  '/corridor41.js', '/wind41.js', '/facades41.js', '/collision41.js', '/impact41.js', '/flight.js',
   '/flare17.js',
   '/ports.js',
   '/board.js',

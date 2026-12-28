@@ -17,6 +17,13 @@ export function warning(c, f) {
   if (f.nearStall) return 'STALL RISK · EASE STICK'
   if (f.shear) return 'WIND SHEAR'
   if (c.carrier) return gearWarning(c, f) ? 'GEAR NOT DOWN' : ''
+  // A 2-second sampling interval can miss an entire building. Project the
+  // current ground track continuously, including drift and vertical speed.
+  const sweep = c.geo?.roof?.sweep
+  if (sweep && Math.hypot(f.vx || 0, f.vz || 0) > 5) {
+    const ahead = { x: f.x + 6*(f.vx || 0), z: f.z + 6*(f.vz || 0), h: f.h + 6*(f.vs || 0) }
+    if (sweep(f, ahead, null)) return 'OBSTACLE · PULL UP'
+  }
   if (c.sector === 1) {
     const height = f.clearance ?? f.h
     if (height + Math.min(0, f.vs) * 8 < 45) return 'TERRAIN · PULL UP'

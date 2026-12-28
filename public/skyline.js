@@ -5,6 +5,8 @@ import { cityKit, localModel, regionalSlot, parcelKey } from './district23.js'
 import { farmland, terrainSource, cityPlates24, terraces25, scrub26, parcelImage27, usesParcels27, prepareParcels27 } from './surface15.js'
 import * as T from './three.js'
 import {airportLight37} from './daylight37.js'
+import {close41} from './facades41.js'
+import {registerDetails} from './collision41.js'
 import { random } from './flight.js'
 
 // Buildings share a small kit of stepped footprints. Each ring is defined
@@ -147,7 +149,7 @@ function elevation(material, name) {
   })
   return map
 }
-export function facade(c, detailed = false) {
+export function facade(c, detailed = false, sky = null) {
   const id = c.a.id,
     night = c.time === 'Night',
     warm = /Dusk|Dawn/.test(c.time)
@@ -175,7 +177,9 @@ export function facade(c, detailed = false) {
     typeof Image !== 'undefined' && typeof document !== 'undefined'
     ? elevation(mat,cityPlates24(night)) : null
   if (streetscape) mat.defines = {...mat.defines, FA_CITY21: 1}
+  if (sky) mat.defines = {...mat.defines, SKY41: 1}
   mat.onBeforeCompile = (shader) => {
+    if (sky) shader.uniforms.sky41 = {value:sky}
     if (streetscape) shader.uniforms.faPlate = { value: streetscape }
     if (maps) {
       shader.uniforms.faResidential = { value: maps[0] }
@@ -287,6 +291,7 @@ export function facade(c, detailed = false) {
         t+=dot(t,t.yzx+19.19);
         return fract((t.x+t.y)*t.z);
       }
+      ${close41}
       ` +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
@@ -769,6 +774,15 @@ export function facade(c, detailed = false) {
       concourse+=lightBand*(.37+.53*section);
       vec3 inside=mix(vec3(.038,.067,.088),vec3(.94,.63,.31),step(.53,panel));
       concourse=mix(concourse,mix(vec3(.23,.174,.104),inside,.82*focus),faLight);
+      // Reflect the flight's actual sky on the glazed concourse. The
+      // existing opaque piers and hangar doors retain their own finish.
+      float nearHall=1.-smoothstep(145.,540.,1./max(.000001,gl_FragCoord.w));
+      if(nearHall>.0 && band>.01 && faWall.x<.5){
+        vec2 bay41=vec2(paneIndex,(fromRoof-1.25)/storey);
+        vec3 glassHall=glass41(faMirror,faSpec.x,panel,bay41,fract(bay41)-.5,
+                              clamp(.31*max(blur.x,blur.y),.008,.34),faLight);
+        concourse=mix(concourse,glassHall+lightBand*.59,.73*nearHall);
+      }
       float jamb=abs(fract(paneIndex+.5)-.5)*moduleWidth*.2;
       float mullion=1.-smoothstep(.058-blur.x,.058+blur.x,jamb);
       concourse=mix(concourse,vec3(.076,.117,.141)*(1.-.78*faLight),mullion*fine);
@@ -820,6 +834,20 @@ export function facade(c, detailed = false) {
         float atlas21=(.66+.17*gl21)*(1.-faWall.x)*(1.-.69*pit21);
         diffuseColor.rgb=mix(diffuseColor.rgb,far21,coverage21*mix(atlas21,1.,depth21));
       }
+      #endif
+      #ifdef USE_INSTANCING
+        // Pull forward the nearby bay details without replacing district
+        // artwork, non-residential landmarks or steep roof faces.
+        float focus41=1.-smoothstep(75.,235.,1./max(.000001,gl_FragCoord.w));
+        float aa41=clamp(.46*max(fwidth(plane.x),fwidth(plane.y)),.006,2.);
+        if(focus41>.0 && faWall.x<.5 && family<6.5 && faSize.z>3.){
+          float span41=max(faSize.x,faSize.y);
+          float kind41=glass>.5?1.:shed>.5?2.:seed<.3?3.:0.;
+          vec2 metres41=vec2(plane.x+.5*span41,faPoint.y);
+          vec3 closeWall=front41(skin*(1.-.93*faLight),metres41,span41,faSize.z,kind41,
+              seed,faMirror,faSpec.x,pow(max(faSpec.y,0.),73.),faLight,aa41);
+          diffuseColor.rgb=mix(diffuseColor.rgb,closeWall,focus41*(.42+.24*glass));
+        }
       #endif
       `,
       )
@@ -1494,7 +1522,7 @@ function newShapes(groups, shapes) {
     ])
 }
 
-export function skyline(c, towers, batch) {
+export function skyline(c, towers, batch, sky = null) {
   const id = c.a.id,
     night = c.time === 'Night',
     mountain = alpine.has(id),
@@ -2585,7 +2613,7 @@ export function skyline(c, towers, batch) {
   }
   for(const [name,index] of specials)
     shapes[index]=siteModel26(name,building,compoundShape)
-  const material = facade(c, true)
+  const material = facade(c, true, sky)
   // A single citywide instance buffer always intersects the camera frustum.
   // Subdivide only the populous types along the approach so the renderer
   // rejects whole groups behind the aeroplane as it crosses the threshold.
@@ -2607,6 +2635,8 @@ export function skyline(c, towers, batch) {
   }
   for (let k = 0; k < groups.length; k++)
     renderBlocks(groups[k], shapes[k], material)
+  registerDetails(c,equipment)
+  registerDetails(c,vents)
   renderBlocks(equipment, new T.BoxGeometry(), new T.MeshLambertMaterial())
   renderBlocks(
     vents,

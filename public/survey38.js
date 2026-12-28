@@ -54,8 +54,4 @@ export function composite38(g,n,m){
  }
  g.restore()
 }
-export function actualHeight38(area,h,kind){
- if(h>0)return Math.max(2,Math.min(h,180))
- // Missing OSM heights stay estimates, never presented as measured.
- return Math.min(20,Math.max(3.8,Math.sqrt(area)*.29))
-}
+export {actualHeight38} from './collision41.js'

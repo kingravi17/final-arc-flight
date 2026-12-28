@@ -8,6 +8,12 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
+## V33.7 · Low flight near buildings
+
+- Airport approaches and cities streamed in full flight check the path between simulation steps. The obstacle alert projects the current track six seconds ahead. Hitting a wall or roof with the airframe, wings or extended gear ends the flight with zero points. The impact camera shows where contact occurred. The reduced motion setting limits camera movement and flashes.
+- Close views of the city add window frames, reflective glass, masonry, roof surfaces and rooftop equipment. Survey outlines are used where available. Missing heights, finishes and rooftop details are estimates.
+- Natural wind changes with position, time and height. Open water, urban shelter and slopes influence the simulated airflow. The cockpit shows crosswind and headwind or tailwind. Steady wind practice remains available. Local variations are simulated even when the background forecast comes from live weather.
+
 ## V33 · Manual approaches and flight records
 
 - Normal airborne approaches start with gear UP. Lower it early with G or GEAR. The two cockpit throttle handles are linked. Either one, the HUD slider or W/S sets the same thrust demand. Bring it to idle after landing before braking for the target. Takeoff, configured drills, emergency systems and full-flight autopilot have their own schedules.

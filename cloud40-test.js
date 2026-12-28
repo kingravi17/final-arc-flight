@@ -72,6 +72,8 @@ test('Daily job does not share identity or secrets with the renderer',()=>{
  const [build,publish]=s.split('\n  publish:')
  assert(!build.includes('id-token: write')&&!publish.includes('KAGGLE_API_TOKEN'))
  assert.equal(s.match(/id-token: write/g).length,1)
+ assert(build.includes("inputs.require_gpu || github.event_name == 'schedule'"))
+ assert(build.includes("!inputs.require_gpu && steps.cuda.outcome != 'success'"))
  assert(!s.includes('pull_request')&&!s.includes('self-hosted'))
  for(const m of s.matchAll(/uses: (\S+)/g))assert.match(m[1],/^actions\/[a-z-]+@[a-f0-9]{40}$/)
 })

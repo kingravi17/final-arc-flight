@@ -1,8 +1,10 @@
 import {composite38} from './survey38.js'
 import {city38} from './scene38.js'
+import {mappedMaterial41} from './facades41.js'
 import { shadowSlopes37 } from './daylight37.js'
 import { addSigns37, boards37, fieldGuard37, hallFace37, paintFields37, plotMask37, roadVehicle37 } from './ground37.js'
-import { populate28, registerInfill28 } from './district28.js'
+import { populate28 } from './district28.js'
+import { runwayClearance, terminalHeight } from './collision41.js'
 import { harbour } from './harbour15.js'
 import { routeHeight } from './earth.js'
 import { facade, streets, controlTower, districtBuildings } from './skyline.js'
@@ -189,7 +191,7 @@ function terminalEdges(
 // Geometry and per-face UVs all share one material. A failed or late atlas
 // fetch leaves the original vertex colours and built-in panel shadows intact.
 // Window emission is restricted to the curtain walls, away from rooftop glass.
-function airfieldMaterial(night) {
+function airfieldMaterial(night,skyMap) {
   const material = new T.MeshPhongMaterial({
     vertexColors: true,
     side: T.DoubleSide,
@@ -215,7 +217,12 @@ function airfieldMaterial(night) {
     atlas.needsUpdate = true
   })
   if (night) material.defines = { ARC_RAMP_NIGHT: 1 }
+  if (skyMap) material.defines = { ...material.defines, ARC_RAMP_SKY41: 1 }
   material.onBeforeCompile = (shader) => {
+    if (skyMap) shader.uniforms.sky41 = { value:skyMap }
+    shader.vertexShader='varying vec3 roofSpace41;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>', '#include <begin_vertex>\nroofSpace41=position;')
+    shader.fragmentShader='varying vec3 roofSpace41;\nuniform sampler2D sky41;\n'+shader.fragmentShader
     shader.fragmentShader = shader.fragmentShader.replace(
       '#include <map_fragment>',
       `vec2 skinUV = vMapUv;
@@ -232,9 +239,24 @@ function airfieldMaterial(night) {
        float glazing = (1.-step(.25,vMapUv.y))*coating;
        vec3 pigment = enamel.rgb*(.73+.78*vColor.rgb);
        pigment = mix(pigment,vColor.rgb,step(.5,vMapUv.y)*.19);
-       vec3 reflected = reflect(-normalize(vViewPosition),normalize(vNormal));
+       vec3 reflected = inverseTransformDirection(reflect(-normalize(vViewPosition),normalize(vNormal)),viewMatrix);
+       float near41=1.-smoothstep(185.,565.,length(vViewPosition));
+       #ifdef ARC_RAMP_SKY41
+       if (glazing>.01 && near41>.01) {
+         vec2 uv41=vec2(fract(atan(reflected.z,-reflected.x)*.159155),.5+.31831*asin(clamp(reflected.y,.037,.98)));
+         vec3 sky=textureLod(sky41,uv41,1.7).rgb;
+         pigment=mix(pigment,sky*vec3(.68,.88,1.),glazing*near41*(.17+.38*smoothstep(-.15,.31,reflected.y)));
+       }
+       #endif
        pigment += vec3(.072,.11,.16)*glazing*smoothstep(-.15,.7,reflected.y);
        diffuseColor.rgb = mix(diffuseColor.rgb,pigment,coating*.88);
+       // Panel joints and vent strips remain visible even on a cold atlas.
+       vec2 seam41=roofSpace41.xz/vec2(2.6,5.3);
+       vec2 blur41=clamp(fwidth(seam41)*.57,vec2(.005),vec2(.3));
+       vec2 joint41=1.-smoothstep(vec2(.018)-blur41,vec2(.018)+blur41,abs(fract(seam41)-.5));
+       vec3 normal41=inverseTransformDirection(normalize(vNormal),viewMatrix);
+       float detail41=near41*smoothstep(.61,.93,normal41.y)*(1.-smoothstep(.05,.23,max(blur41.x,blur41.y)));
+       diffuseColor.rgb*=1.-.26*detail41*max(joint41.x,joint41.y);
        #ifdef ARC_RAMP_NIGHT
          totalEmissiveRadiance += glazing*(.026+.44*smoothstep(.23,.62,enamel.r))*vec3(1.,.72,.39);
        #endif`,
@@ -271,7 +293,7 @@ export function terminalDesign(station, style) {
   return { levels: roofSections[form], form, kit,
     spacing: 50 + (key >>> 26) % 32, accent: (key & 1) ? kit.accent : kit.roofs[(key >>> 8) & 3] }
 }
-export function hangarBays(night, station) {
+export function hangarBays(night, station, skyMap) {
   const local = station && cityKit(station)
   const positions = [],
     colours = [],
@@ -988,7 +1010,7 @@ export function hangarBays(night, station) {
     g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
     g.setIndex(indices)
     g.computeVertexNormals()
-    return new T.Mesh(g, airfieldMaterial(night))
+    return new T.Mesh(g, airfieldMaterial(night,skyMap))
   }
   return { add, concourse, mesh, terminalRoof, terminalVault }
 }
@@ -1361,13 +1383,7 @@ export function landscape(
     ),
   )
   // Clip procedural settlements away from mapped airfield infrastructure.
-  const safe = (x, z, margin) =>
-    runways.every(([, u, v, X, Z]) => {
-      const dx = X - u,
-        dz = Z - v,
-        t = clamp(((x - u) * dx + (z - v) * dz) / (dx * dx + dz * dz))
-      return Math.hypot(x - u - dx * t, z - v - dz * t) > margin
-    })
+  const safe = runwayClearance(runways)
   // Cars, paired headlamps and tail lamps follow sampled road segments.
   // A single mesh keeps the lane markings narrower than the 2.5 m
   // contact-sheet pixels. Sample short strips to follow rolling ground.
@@ -1606,7 +1622,7 @@ export function landscape(
       }
   }
   const shells = [], halls37 = []
-  const ramp = hangarBays(night, a.id)
+  const ramp = hangarBays(night, a.id, skyMap)
   const servicePads = []
   const edgeLimit = boxes.length + (c.overflight ? 0 : 1560)
   const structures = obstacles()
@@ -1625,9 +1641,9 @@ export function landscape(
     z /= corners.length
     if (!safe(x, z, 75) || corners.length < 3) continue
     const floor = m.altitude(x, z),
-      height = clamp(h > 5 ? h : Math.sqrt(area) * 0.089, 6, 48)
+      height = terminalHeight(area,h)
     const radius = Math.max(...corners.map((v) => Math.hypot(v.x - x, v.y - z)))
-    structures.add(x, z, 2 * radius, 2 * radius, floor + height, 0, pts)
+    structures.add(x, z, 2 * radius, 2 * radius, floor + height, 0, pts, floor - 4)
     const style = Math.abs(Math.sin(x * 0.215 + z * 0.396))
     const serviceBay =
       !c.overflight &&
@@ -1664,7 +1680,9 @@ export function landscape(
       // Preserve the individual eaves, panel spacing and finish when all
       // airport buildings (including their top faces) are merged in one draw.
       const uv = body.attributes.uv
-      for (let j = 0; j < uv.count; j++) uv.setXY(j, floor + eave, style)
+      // Reserve full-height roller shutters for lower service buildings.
+      const finish=eave>12&&style<.52?.54+.84*style:style
+      for (let j = 0; j < uv.count; j++) uv.setXY(j, floor + eave, finish)
       if (!vault) ramp.terminalRoof(body, pts, style, floor + height)
       shells.push(body)
     }
@@ -1704,8 +1722,8 @@ export function landscape(
   const rampModel = ramp.mesh()
   if (rampModel) scene.add(rampModel)
   if (shells.length) {
-    const hangars = facade(c)
-    hangars.defines = { FA_AIRPORT: 1 }
+    const hangars = facade(c,false,skyMap)
+    hangars.defines = { ...hangars.defines, FA_AIRPORT: 1 }
     scene.add(new T.Mesh(T.mergeGeometries(shells), hangars))
     shells.forEach((g) => g.dispose())
   }
@@ -1862,7 +1880,7 @@ export function landscape(
   if(!c.overflight&&m.detail38){
     mapped38=city38(m,safe,structures,occupied)
     if(mapped38){
-      const model=new T.Mesh(mapped38.mesh,facade(c))
+      const model=new T.Mesh(mapped38.mesh,mappedMaterial41(c,skyMap))
       model.name='Mapped city '+a.id
       scene.add(model)
       scene.userData.mapped38=mapped38.records.length
@@ -2377,7 +2395,6 @@ export function landscape(
     }
   }
   const buildings = districtBuildings(c, towers)
-  const infillFirst=buildings.length
   if(gulf && !c.overflight){
     // Give scattered distant roofs a neighbourhood on the far side of
     // the creek. Use the same mapped land, setback and obstruction tests
@@ -2482,7 +2499,6 @@ export function landscape(
   // them for later infill without rerolling the original building sites.
   for(const [width,p] of serviceLinks) reserveRoad(width,p)
   populate28(c,buildings,{safe,occupied,dryFoundation,colors})
-  registerInfill28(structures,buildings,infillFirst)
   parcelAt.bakeDistrict(buildings)
   plantTrees(c, trees, safe, occupied, parcelAt)
   if (shoreMask) keepInland26(trees,shoreMask)
@@ -2574,16 +2590,24 @@ export function landscape(
   }
   contact.restore()
   contacts.needsUpdate = true
-  for (const [x, z, y, w, h, d, , angle] of [
-    ...towers,
-    ...boxes,
-    ...trees,
-    ...towerBounds,
-  ])
-    if (h >= 4) structures.add(x, z, w, d, y + h, angle)
+  // Keep each complete tower layer, the apron structures and the actual
+  // subdivided blocks. Parent development lots contain empty streets.
+  for (const list of [boxes,towerBounds,buildings])
+    for (const [x,z,y,w,h,d,,angle] of list)
+      if (h>=.4 && (list!==boxes || !c.overflight || h>3))
+        structures.add(x,z,w,d,y+h,angle,null,y)
+  // Keep vegetation within the pre-existing approach warning footprint.
+  for (const [x,z,y,w,h,d,,angle] of trees) {
+    const radius=Math.hypot(w,d)/2
+    if (h>=4 && Math.abs(x)<=1900+radius && z<=5100+radius)
+      structures.add(x,z,w,d,y+h,angle,null,y)
+  }
   m.roof = structures.roof
-  // Keep the full collision envelope for approach prediction, then render
-  // only the subdivided buildings. Distant route hamlets are appended below.
+  // loadSite caches maps across flights. Discard the scene-specific grid
+  // when the renderer releases this world, unless a new one has replaced it.
+  cliff.addEventListener('dispose',()=>{
+    if(m.roof===structures.roof)delete m.roof
+  })
   towers.length = 0
   towers.push(...buildings)
   if (!c.overflight)
@@ -2645,6 +2669,10 @@ export function landscape(
         }
       }
     }
+  }
+  for(let i=buildings.length;i<towers.length;i++) {
+    const [x,z,y,w,h,d,,angle]=towers[i]
+    structures.add(x,z,w,d,y+h,angle,null,y)
   }
   anchorage.finish()
   return ocean
