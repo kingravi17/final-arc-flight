@@ -1,68 +1,70 @@
 {
   "version": "50.1",
-  "preview": true,
-  "bake_sha256": "0e81863d7f8ccdedc16f3207b82a3157c04de2f89f1334b9a1afdc67d65a5060",
+  "preview": false,
+  "bake_sha256": "9ed061cff3c1a9fdb917d13e60e0a6ad31c819add1475d66bfaf05f5abe68aff",
   "source": {
-    "cycles": "preview",
+    "cycles": "4.5.6 Cycles CUDA / 1536 / 154449 vertices",
     "version": "50.1",
-    "device": "cpu",
-    "gpu": false,
+    "device": "cuda:0",
+    "gpu": true,
     "source_size": 2048,
-    "device_name": "CPU",
+    "device_name": "Tesla T4",
     "files": {
-      "fields50.webp": "482c1570ad65e564cc0def5f12a1912093e55c9bc3f00d290efd0a539c993770",
-      "relief50.webp": "78c6410ff7c45d38895942ad225984afdb9d73a095d8bfb7e8ede3d6f647f2f9",
-      "basin50.webp": "16beb490a19cde80d802e6ba6af2826419c401ec242908e6b82e49a86e7f5dc8"
+      "fields50.webp": "ab7f9e612f2c30e92da32f35ee8e3a75438019c6238f9298a200d1cc1a3fe354",
+      "relief50.webp": "1e9f61257a4147e652d86c9bb303b5be3b30b147f54332e180492ec67240d917",
+      "basin50.webp": "121a7b6db9a2ebfd225db57c19b9fb52d2d6f129603c46e3ae3db1c846a8a3f3"
     },
-    "elapsed": 22.82,
-    "source_sha256": "6d68ffead4d4d5e84014a7e8f6f6e7950997aa19bb499f8c6817455bce373cc3"
+    "elapsed": 43.78,
+    "source_sha256": "6d68ffead4d4d5e84014a7e8f6f6e7950997aa19bb499f8c6817455bce373cc3",
+    "kernel_version": 1
   },
   "blender": "4.5.6 LTS",
   "engine": "CYCLES",
   "threads": 2,
   "samples": 6,
+  "panel_resolution": 1024,
   "surfaces": [
     {
       "material": "asphalt",
       "faces": 5476,
-      "seconds": 11.44,
-      "exposure": 0.924377
+      "seconds": 5.42,
+      "exposure": 0.937268
     },
     {
       "material": "concrete",
       "faces": 5476,
-      "seconds": 12.0,
-      "exposure": 1.034618
+      "seconds": 5.16,
+      "exposure": 1.048739
     },
     {
       "material": "scree",
       "faces": 88804,
-      "seconds": 11.62,
-      "exposure": 2.019723
+      "seconds": 6.16,
+      "exposure": 1.99577
     },
     {
       "material": "scrub",
       "faces": 21904,
-      "seconds": 8.23,
-      "exposure": 1.100395
+      "seconds": 5.44,
+      "exposure": 1.145301
     },
     {
       "material": "limewash",
       "faces": 5476,
-      "seconds": 8.62,
-      "exposure": 1.015106
+      "seconds": 5.22,
+      "exposure": 0.997423
     },
     {
       "material": "metal",
       "faces": 99856,
-      "seconds": 9.08,
-      "exposure": 0.936013
+      "seconds": 5.51,
+      "exposure": 0.923545
     },
     {
       "material": "canopy",
       "faces": 84896,
-      "seconds": 15.86,
-      "exposure": 1.241735
+      "seconds": 6.78,
+      "exposure": 1.30424
     }
   ],
   "tiles": {
@@ -83,41 +85,41 @@
     {
       "file": "land50.webp",
       "size": 2048,
-      "bytes": 975450,
+      "bytes": 985256,
       "quality": 86,
-      "sha256": "e75da158a6278569155d7b84967286067da5720f6aa9e62e92ea7bf78d148e80"
+      "sha256": "26e54974aa0a8a3c11fff7359c3ff1174afe0de60e2660ab3cc825009d61a75c"
     },
     {
       "file": "land50-1.webp",
       "size": 1024,
-      "bytes": 262844,
+      "bytes": 266516,
       "quality": 86,
-      "sha256": "0e8c3034c3366d5b5f2d2109ca84ef6963637548231c8753eb076160bf8b8977"
+      "sha256": "512a449c12b9fe59b75a5a277874c60be153fcc98d34ed954867d52468eb2980"
     },
     {
       "file": "life50.webp",
       "size": 2048,
-      "bytes": 1214812,
+      "bytes": 1212318,
       "quality": 82,
-      "sha256": "80e1339ba1e8bf0beb484a6c23f4b9a68f0623f4ee68e5f797d893f1f6395e74",
+      "sha256": "c6d577ee26260159e68f10e0826a34a8e37f03d3b5675901722ec06586b46b39",
       "wave_mae": [
-        6.0334,
-        5.2878,
-        8.2139
+        5.9955,
+        5.2512,
+        8.0833
       ]
     },
     {
       "file": "life50-1.webp",
       "size": 1024,
-      "bytes": 312828,
+      "bytes": 312666,
       "quality": 82,
-      "sha256": "805f9fc424b85921cbafce0edb59273d8737f697bd8e3360ad51884eff750645",
+      "sha256": "aaee6d54a132aa531534412805050aeb41bf72b2bdbe94e6c40d820216e342aa",
       "wave_mae": [
-        8.9983,
-        7.7042,
-        12.0775
+        8.9808,
+        7.7198,
+        12.0586
       ]
     }
   ],
-  "total_seconds": 123.5
+  "total_seconds": 60.28
 }

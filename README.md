@@ -10,7 +10,9 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
-## V33.14.0 · Leh valley arrival and light tracking
+## V33.14.1 · Leh valley arrival and light tracking
+
+This release replaces the V33.14.0 CPU preview surfaces with results from a [private Kaggle Tesla T4 render via Actions](https://github.com/kingravi17/final-arc-flight/actions/runs/52586502255). The GPU generated three 4096² source maps. A Blender 4.5.6 Cycles CUDA pass supplied directional detail for the rock surface. A second Blender bake produced the final panels for three screen tiers. You can check both receipts and every shipped file with `python -B verify50.py --all`. The interactive renderer remains WebGL in the browser.
 
 [Fly the valley turn at Leh](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=practice-IXL) · [Inspect Hyderabad from low altitude](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-HYD)
 

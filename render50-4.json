@@ -1,21 +1,22 @@
 {
   "version": "50.1",
-  "preview": true,
+  "preview": false,
   "bake_sha256": "9ed061cff3c1a9fdb917d13e60e0a6ad31c819add1475d66bfaf05f5abe68aff",
   "source": {
-    "cycles": "preview",
+    "cycles": "4.5.6 Cycles CUDA / 1536 / 154449 vertices",
     "version": "50.1",
-    "device": "cpu",
-    "gpu": false,
+    "device": "cuda:0",
+    "gpu": true,
     "source_size": 2048,
-    "device_name": "CPU",
+    "device_name": "Tesla T4",
     "files": {
-      "fields50.webp": "482c1570ad65e564cc0def5f12a1912093e55c9bc3f00d290efd0a539c993770",
-      "relief50.webp": "78c6410ff7c45d38895942ad225984afdb9d73a095d8bfb7e8ede3d6f647f2f9",
-      "basin50.webp": "16beb490a19cde80d802e6ba6af2826419c401ec242908e6b82e49a86e7f5dc8"
+      "fields50.webp": "ab7f9e612f2c30e92da32f35ee8e3a75438019c6238f9298a200d1cc1a3fe354",
+      "relief50.webp": "1e9f61257a4147e652d86c9bb303b5be3b30b147f54332e180492ec67240d917",
+      "basin50.webp": "121a7b6db9a2ebfd225db57c19b9fb52d2d6f129603c46e3ae3db1c846a8a3f3"
     },
-    "elapsed": 22.82,
-    "source_sha256": "6d68ffead4d4d5e84014a7e8f6f6e7950997aa19bb499f8c6817455bce373cc3"
+    "elapsed": 43.78,
+    "source_sha256": "6d68ffead4d4d5e84014a7e8f6f6e7950997aa19bb499f8c6817455bce373cc3",
+    "kernel_version": 1
   },
   "blender": "4.5.6 LTS",
   "engine": "CYCLES",
@@ -26,44 +27,44 @@
     {
       "material": "asphalt",
       "faces": 5476,
-      "seconds": 25.08,
-      "exposure": 0.969153
+      "seconds": 21.58,
+      "exposure": 0.982609
     },
     {
       "material": "concrete",
       "faces": 5476,
-      "seconds": 22.67,
-      "exposure": 1.048892
+      "seconds": 22.69,
+      "exposure": 1.06298
     },
     {
       "material": "scree",
       "faces": 88804,
-      "seconds": 25.42,
-      "exposure": 2.044517
+      "seconds": 24.66,
+      "exposure": 2.01475
     },
     {
       "material": "scrub",
       "faces": 21904,
-      "seconds": 22.66,
-      "exposure": 1.108689
+      "seconds": 21.55,
+      "exposure": 1.153683
     },
     {
       "material": "limewash",
       "faces": 5476,
-      "seconds": 21.75,
-      "exposure": 1.03964
+      "seconds": 20.39,
+      "exposure": 1.020455
     },
     {
       "material": "metal",
       "faces": 99856,
-      "seconds": 24.19,
-      "exposure": 0.929459
+      "seconds": 22.12,
+      "exposure": 0.917015
     },
     {
       "material": "canopy",
       "faces": 84896,
-      "seconds": 37.27,
-      "exposure": 1.259549
+      "seconds": 27.02,
+      "exposure": 1.322504
     }
   ],
   "tiles": {
@@ -84,23 +85,22 @@
     {
       "file": "land50-4.webp",
       "size": 4096,
-      "bytes": 3189982,
+      "bytes": 3261812,
       "quality": 81,
-      "sha256": "2cf2f0c0656f25d8719ad225cfc9ea69c38cbde0c12f3fd0d223c7c0af3895f5"
+      "sha256": "bc30aa94cfcbcd683c5822d7315389095afc4fe6b3444fd3e264f53aca72d8b1"
     },
     {
       "file": "life50-4.webp",
       "size": 4096,
-      "bytes": 3653214,
+      "bytes": 3645944,
       "quality": 78,
-      "sha256": "8c2a51a264c0405e88bcb259665dce56f8d710751bea02112b6f82eceee03408",
+      "sha256": "55211559c2df444784cc2c1d52b44e3dc8b0e39294278e73310bb1b32cd2eccf",
       "wave_mae": [
-        2.9424,
-        2.9736,
-        4.839
+        2.9459,
+        2.998,
+        4.8107
       ]
     }
   ],
-  "total_seconds": 284.71999999999997,
-  "preview_renderer_sha256": "6f2359851f8512c983400b22d52e24099318c20c8b92f7eb9d006712515bbe50"
+  "total_seconds": 207.47
 }

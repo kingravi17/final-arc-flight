@@ -97,6 +97,11 @@ test('All texture tiers match both Cycles bake records and the same procedural s
  const receipt=readFileSync('render50.json','utf8'),large=readFileSync('render50-4.json','utf8')
  const a=JSON.parse(receipt),b=JSON.parse(large)
  assert.deepEqual(a.source,b.source)
+ assert.equal(a.source.gpu,true)
+ assert.equal(a.source.device,'cuda:0')
+ assert.match(a.source.cycles,/Cycles CUDA/)
+ const source=readFileSync('surface50.py','utf8').replace(/\r\n/g,'\n')
+ assert.equal(createHash('sha256').update(source).digest('hex'),a.source.source_sha256)
  for(const tier of ['-1','','-4'])for(const name of ['life50','land50']){
    const data=readFileSync('public/'+name+tier+'.webp')
    assert.ok((tier==='-4'?large:receipt).includes(createHash('sha256').update(data).digest('hex')))
