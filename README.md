@@ -1,5 +1,7 @@
 # Final Arc
 
+[Airport geometry, city atlas and UHD graphics](SURVEY44.md)
+
 [Automatic daily scenery and launch](CLOUD40.md) · [Open airport data](DETAIL38.md) · [Airport map data](MAPS37.md)
 
 [Play on GitHub Pages](https://kingravi17.github.io/final-arc-flight/) · [Online rankings and daily recap](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh) · [Night storm](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=storm)
@@ -7,6 +9,12 @@
 Land an airliner in a daily challenge or bring a fighter back to a moving deck. The browser game includes 36 airports, takeoffs, full flights, carrier qualifications, flight replays and training. It uses simplified flight mechanics and approximate scenery for entertainment.
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
+
+## V33.9.0 · Fly over the city
+
+[Fly Hyderabad](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-HYD) · [Start on final](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=practice-HYD)
+
+Choose **3D city flight** and select any of the 36 airports. Bank over the city in unranked practice or follow the course to final. Land missions load mapped districts in the flight engine as you fly. The airport survey and city atlas remain available for inspection. [Coverage, texture sources and local tests](SURVEY44.md) describe the model and its limits.
 
 ## V33.8.1 · Aircraft and surface detail
 

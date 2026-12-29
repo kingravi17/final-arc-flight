@@ -45,6 +45,12 @@ export function composite38(g,n,m){
  if(!m.photo38)return
  g.save()
  g.globalCompositeOperation='source-atop'
+ const r=m.survey44?.registration
+ if(r){
+   g.translate(n/2,n/2)
+   g.rotate(-r.theta)
+   g.translate(-n/2-r.x*n/15360,-n/2+r.z*n/15360)
+ }
  g.globalAlpha=.93
  g.drawImage(m.photo38,0,0,n,n)
  if(m.inset38){

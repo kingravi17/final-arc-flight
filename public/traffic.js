@@ -1,3 +1,4 @@
+import {taxi44} from './bridges44.js'
 import {standOps} from './ramp20.js'
 import * as T from './three.js'
 import { airliner } from './airframe.js'
@@ -83,6 +84,7 @@ export function taxiClearance(lines = []) {
   }
 }
 export function traffic(c, scene, silhouette, side) {
+  const taxiRoute=c.geo?.twin44?taxi44(c.geo):null
   const clearance = taxiClearance(c.geo?.osm?.taxi)
   const road = [],
     marks = []
@@ -91,7 +93,7 @@ export function traffic(c, scene, silhouette, side) {
     road.push(new T.Vector3(p.x, 0.135, -p.z))
   }
   const apronPath = new T.CatmullRomCurve3(road)
-  for (const [width, height, color] of [
+  for (const [width, height, color] of c.geo?.twin44?[]:[
     [8, 0.14, 0x596069],
     [0.14, 0.278, 0xeab957],
   ]) {
@@ -191,7 +193,7 @@ export function traffic(c, scene, silhouette, side) {
     return (t, now) => {
       jet.visible = shadow.visible = t != null
       if (t == null) return
-      const p = track(t, side)
+      const p = taxiRoute&&t>=24&&t<lineup ? taxiRoute(t) : track(t,side)
       jet.position.set(
         p.x,
         p.y + 0.3 + 3 * Math.sin((p.pitch * pi) / 180),
@@ -247,6 +249,6 @@ export function traffic(c, scene, silhouette, side) {
         : null
       : lineup + t + 5
     aircraft[0](time != null && time < lineup + 52 ? time : null, t)
-    aircraft[1](24 + turn + Math.min(106, t + 20), t)
+    aircraft[1](c.geo?.twin44&&!taxiRoute?null:24 + turn + Math.min(106, t + 20), t)
   }
 }

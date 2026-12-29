@@ -1,3 +1,7 @@
+import {offsets45} from './metroOffsets45.js'
+import {metro45} from './metro45.js'
+import {width44} from './runways44.js'
+import {mappedWater44} from './water44.js'
 import { carrierStart, carrierStep } from './carrier.js'
 import { airframe, monitor } from './fleet.js'
 import { collisionPose, buildingImpact } from './collision41.js'
@@ -87,6 +91,25 @@ export function runwayGuide(c,f) {
   }
 }
 
+// Begin unranked city exploration in trimmed, clean flight. Calculate the
+// pitch for 1 g and solve the existing thrust law for steady cruise.
+function cityEntry45(c,jet){
+  const m=c.geo
+  const centre=metro45(m),[east,forward]=offsets45[m.id]||[0,0]
+  const x=centre.x+east,z=centre.z-640+forward
+  const floor=m.altitude(x,z)
+  const spare=({DXB:970,JFK:675,HKG:610,SIN:430,LHR:440,BLR:350,HYD:310,SFO:485,HND:460,SYD:470})[m.id]||405
+  let h=floor+spare
+  for(let s=0;s<=2600;s+=175)h=Math.max(h,m.altitude(x,z+s)+spare*.8)
+  const speed=jet.ref+28,Q=.5*1.225*(speed*kt)**2*jet.area
+  const cl=jet.mass*gravity/Q
+  const level=5.4+(cl-jet.trimCL+jet.flapLift)/jet.slope
+  const drag=Q*(.039+jet.induced*cl*cl)
+  const power=48+(drag-jet.trimDrag+jet.mass*gravity*Math.sin(3*rad))/(1980*jet.thrust/225000)
+  const v=speed*kt*Math.sqrt(1.225/densityAt(c.a.elev*.3048+h))
+  return {x,z,h,clearance:h-floor,v:speed,vx:c.cross*kt,vz:v-c.head*kt,vs:0,
+    groundSpeed:v/kt-c.head,attitude:level,cityTrim45:level,power:clamp(power,12,96),flaps:0,gear:0}
+}
 export function start(c) {
   const jet = airframe(c)
   return {
@@ -134,6 +157,7 @@ export function start(c) {
     ...(c.real ? initial(c) : {}),
     ...(c.carrier ? carrierStart(c) : {}),
     ...(c.sortie?.initial ?? {}),
+    ...(c.city45&&c.practice&&c.geo&&!c.real&&!c.takeoff?cityEntry45(c,jet):{}),
   }
 }
 export function grade(c, m) {
@@ -330,7 +354,7 @@ function physics(f, c, u, dt) {
     f.groundSpeed = f.vz / kt
     f.z += f.vz * dt
     f.x += f.vx * dt
-    if (Math.abs(f.x) > 25 || f.z > c.a.len) return fail('Runway excursion')
+    if (Math.abs(f.x) > width44(c.a)/2 || f.z > c.a.len) return fail('Runway excursion')
     if (f.v > profile.vr + 52) return fail(f.rejectAt32 ? 'Abort missed' : 'Rotation missed')
     if (f.fuelOut && f.groundSpeed < .5) {
       f.failed = 'Fuel exhausted before takeoff'
@@ -381,7 +405,7 @@ function physics(f, c, u, dt) {
     f.groundSpeed = f.v
     f.vz = f.v * kt * Math.cos(f.heading * rad)
     f.z += dt * f.vz
-    if (Math.abs(f.x) > 25 || f.z > c.a.len) return fail('Runway excursion')
+    if (Math.abs(f.x) > width44(c.a)/2 || f.z > c.a.len) return fail('Runway excursion')
     if (f.v < 0.5) {
       f.groundSpeed = f.vx = f.vz = f.v = 0
       f.done = true
@@ -491,7 +515,9 @@ function physics(f, c, u, dt) {
       ? (f.trim + f.pitch) * rad
       : c.takeoff || rejected
         ? (9.5 + clamp((f.v - profile.ref - 15) * 0.1, -3, 4) + f.pitch * 0.78) * rad
-        : trimAngle + 5.4 * rad + f.pitch * rad
+        : f.cityTrim45!=null && f.gear<1
+          ? (f.cityTrim45*(1-f.gear)+f.gear*(trimAngle/rad+5.4)+f.pitch)*rad
+          : trimAngle + 5.4 * rad + f.pitch * rad
   f.attitude = pitch / rad
   f.alpha = (pitch - gamma) / rad
   if (c.real) yawResponse(f, track, horizontal, rudder, authority, dt)
@@ -548,7 +574,7 @@ function physics(f, c, u, dt) {
   // The assisted 48% approach detent is speed-trimmed for landing.
   // Compensate for the absent gear drag until the wheels extend, fading
   // out off the detent. Manual/realistic modes retain raw gear drag.
-  const trimAssist = c.real || c.manual || c.route || c.takeoff || c.sortie ? 0 :
+  const trimAssist = c.real || c.manual || c.route || c.takeoff || c.sortie || f.cityTrim45!=null ? 0 :
     clamp(1 - Math.abs(f.power - 48) / 9)
   const trimReduction = trimAssist * (1 - f.gear) * .019 * qS
   const thrust = Math.max(0, indicatedThrust - trimReduction) * (f.thrustScale32 ?? 1)
@@ -587,15 +613,19 @@ function physics(f, c, u, dt) {
   // Use runway datum over the strip and actual terrain on a diversion.
   // Leaving an elevated airport can put a jet below runway height without
   // hitting anything. The same rule applies after a rejected landing.
-  const outside = f.z < 0 || f.z > c.a.len || Math.abs(f.x) > 25
+  const outside = f.z < 0 || f.z > c.a.len || Math.abs(f.x) > width44(c.a)/2
+  const urbanWater=outside&&c.geo?.stream45?.water(f.x,f.z)
   const water = outside && (c.geo ? c.geo.ground?.(f.x,f.z) === 7 :
     ['coast','island'].includes(c.a.type) && f.z < -80)
-  const floor = !outside || !c.geo ? 0 : water ? -c.a.elev*.3048 :
+  // A surveyed inland lake sits on the terrain, even where the old
+  // cover grid marks it as water. Only the open sea uses sea-level datum.
+  const sea = urbanWater===undefined && water && (!c.geo?.twin44 || c.a.type==='coast' || c.a.type==='island')
+  const floor = !outside || !c.geo ? 0 : sea ? -c.a.elev*.3048 :
     c.geo.altitude(f.x,f.z)
   if (diverted || f.clearance != null) f.clearance = Math.max(0,f.h-floor)
   if (outside && f.h <= floor) {
     f.h = floor
-    if (water) return fail('Water impact')
+    if (urbanWater ?? mappedWater44(c.geo,c.a,f.x,f.z) ?? water) return fail('Water impact')
     if (floor > 0) return fail('Terrain strike')
     if (!c.takeoff && !rejected) return fail('Off runway')
   }

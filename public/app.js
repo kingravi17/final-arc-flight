@@ -136,10 +136,10 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.8.1</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.9.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   const graphics = $('#renderMode')
   if (graphics && !graphics.querySelector('[value="uhd"]') &&
-      !matchMedia('(pointer: coarse)').matches && (navigator.deviceMemory || 8)>4 &&
+      (!matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory>=8 && Math.min(screen.width,screen.height)>=720)) && (navigator.deviceMemory || 8)>4 &&
       !navigator.connection?.saveData) {
     graphics.add(new Option('UHD · up to 4K (GPU intensive)', 'uhd'))
   }
@@ -150,8 +150,10 @@ function page(html, root = false) {
     setup.className = 'preflight'
     setup.innerHTML = `<summary>Graphics, ATC radio &amp; cockpit seat</summary>
     <label>Graphics<select id="flightGraphics">${$('#renderMode').innerHTML}</select></label>
+    <label>City scenery<select id="online45"><option value="bundled">Included airport & city districts</option><option value="extend">Extend coverage online</option></select></label>
+    <p>OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors. Online extension requests surrounding tiles from OpenFreeMap and shares your network address. <a href="credits.html">Map credits</a></p>
     <label>Surface detail<select id="erosion42"><option value="on">Erosion · PBR</option><option value="off">Simple</option></select></label>
-    <p>Erosion adds weathering and reflections. High, Cinema and UHD use larger textures on capable devices. Eco saves power.</p>
+    <p>Auto adapts to frame rate. High uses native desktop resolution up to 4K. UHD renders up to 3840 × 2160 and scales to your screen. Pause to see actual resolution.</p>
     <div class="pair"><label>Pilot replies<select id="replyStyle"><option value="auto">Automatic</option><option value="manual">Manual</option><option value="off">Radio off</option></select></label>
     <label>Cockpit seat<select id="eyeHeight"><option value="normal">Normal</option><option value="high">Raised</option></select></label></div>
     <p>Manual replies use a tap or K. Raise the seat for a clearer view. Pause for radio history and captions.</p>`
@@ -385,13 +387,14 @@ function home() {
  <button id="realistic">${icon('target')}<span>Realistic mode<small>Manual procedures</small></span></button>
  <div class="split"><button id="depart">↗ Takeoff</button><button id="arrive">↘ Landing</button></div>
  <button id="practice">Custom practice <span>→</span></button>
+ <button id="metro45">3D city flight <span>→</span></button>
  <button id="deckPlay">Daily in 3D cockpit <span>→</span></button>
  </aside>
  <div class="arcLinks"><nav class="dailyNav"><button id="leaders">${icon('cup')}<span>Leaderboard <small id="todayBest"></small></span></button><button id="yesterday">${icon('clock')} Yesterday</button><button id="goMissions">Missions ↓</button></nav><div class="arcLaunch"><button id="openRadar"><svg viewBox="0 0 44 44" aria-hidden="true"><circle cx="22" cy="22" r="19"/><circle cx="22" cy="22" r="11"/><path d="M22 22L8 9M22 22l6-18M22 22l16 9M22 22L10 37"/><circle cx="16" cy="14" r="2.5"/><circle cx="32" cy="18" r="2.5"/></svg><span>Flight radar<small>Daily paths in 3D</small></span></button>
  <button id="openLog">${icon('book')}<span>My logbook<small>Career &amp; history</small></span></button></div>
  <button id="loggingInfo">All attempts saved · ${journal.enabled() ? 'Sharing anonymously' : 'Private on device'} · Settings</button></div>
  ${ops.board()}
- </div><footer><button id="install">↓ &nbsp; Install app</button><br>${a.name} · ${nation(a.country)} · Elev. ${a.elev} ft<br>Approximate runway data · UTC reset<br><a href="credits.html">Map credits</a> · <a href="refresh.html">Update game</a><br><a href="privacy.html">Privacy</a> · <a href="support.html">Help &amp; support</a></footer>`,
+ </div><footer><button id="install">↓ &nbsp; Install app</button><br>${a.name} · ${nation(a.country)} · Elev. ${a.elev} ft<br>Approximate runway data · UTC reset<br><a href="survey44.html?airport=${a.id}">3D airport survey</a> · <a href="credits.html">Map credits</a> · <a href="refresh.html">Update game</a><br><a href="privacy.html">Privacy</a> · <a href="support.html">Help &amp; support</a></footer>`,
     true,
   )
   $('.cover').onerror = function () {
@@ -458,6 +461,7 @@ function home() {
   $('#full').onclick = () => practice('route')
   $('#depart').onclick = () => practice(true)
   $('#arrive').onclick = () => practice(false)
+  $('#metro45').onclick = () => practice('city',daily().a)
   $('#leaders').onclick = () => leaders(0)
   $('#yesterday').onclick = () => leaders(-1)
   $('#practice').onclick = practice
@@ -503,12 +507,13 @@ function help() {
   $('#practice').onclick = practice
   $('#play').onclick = () => launch(daily())
 }
-function practice(departure = false) {
+function practice(departure = false, field44) {
   const realistic = departure === 'real'
   const full = departure === 'route'
+  const explore = departure === 'city'
   departure = departure === true
   const opts = (items) => items.map((x) => `<option>${x}</option>`).join('')
-  page(`<h2>Free flight</h2><p>Practice · unranked</p><form><label>Flight mode<select id="operation"><option>Landing</option><option>Takeoff</option><option>Full flight</option></select></label><p id="brief"></p><label>Aircraft<select id="craft">${fleetOptions()}</select></label><div id="aircraft32"></div><label>Airport<select id="airport">${ports.map((a, i) => `<option value="${i}">${a.id} · ${a.city} · RWY ${a.rwy}</option>`).join('')}</select></label>
+  page(`<h2>Free flight</h2><p>Practice · unranked</p><form><label>Flight mode<select id="operation"><option>Landing</option><option>Takeoff</option><option>Full flight</option><option>City flight · 3D</option></select></label><p id="brief"></p><label>Aircraft<select id="craft">${fleetOptions()}</select></label><div id="aircraft32"></div><label>Airport<select id="airport">${ports.map((a, i) => `<option value="${i}">${a.id} · ${a.city} · RWY ${a.rwy}</option>`).join('')}</select></label>
  <section id="planner" hidden><label>Destination<select id="dest"></select></label>
  <div id="planProfile"></div><div id="itinerary"></div><label>Weather source<select id="source"><option>Live · Open-Meteo</option><option>Manual weather</option></select></label><p id="sourceInfo">Current surface and upper winds along the route via Open-Meteo. Refreshes every 15 minutes. Manual conditions apply if offline. City markers use GeoNames. Elevation uses Mapzen Terrain Tiles and colors use Natural Earth.</p><label>Autopilot<select id="pilot"><option>On · takeoff through braking</option><option>Off · fly by hand</option></select></label></section>
  <label>Crosswind in kt (negative pushes left)<input id="wind" type="number" min="-25" max="25" value="0" required></label>
@@ -558,9 +563,10 @@ function practice(departure = false) {
     $('#gusts').selectedIndex = 1
   }
 
-  mode.selectedIndex = full ? 2 : departure ? 1 : 0
+  mode.selectedIndex = explore ? 3 : full ? 2 : departure ? 1 : 0
   const from = $('#airport'),
     to = $('#dest')
+  if(field44 && ports.includes(field44))from.value=String(ports.indexOf(field44))
   to.innerHTML = from.innerHTML
   to.selectedIndex = 1
   function update() {
@@ -594,15 +600,15 @@ function practice(departure = false) {
   $('#craft').onchange = () => mode.onchange()
   mode.onchange = () => {
     $('#source').onchange()
-    const trip = mode.selectedIndex === 2,
-      take = mode.selectedIndex !== 0
+    const trip = mode.selectedIndex === 2, city = mode.selectedIndex===3,
+      take = mode.selectedIndex === 1 || trip
     $('#planner').hidden = !trip
     if (trip && !$('#planProfile').firstChild) update()
-    $('#manual').closest('label').hidden = trip
+    $('#manual').closest('label').hidden = trip||city
     mode.options[2].textContent = sim()
       ? 'Full flight · standard model'
       : 'Full flight'
-    if (trip) $('#manual').selectedIndex = 0
+    if (trip||city) $('#manual').selectedIndex = 0
     const index = $('#craft').selectedIndex, jet = airframe({aircraft:index})
     if (!sim()) $('#aircraft32').innerHTML = flightCard(index)
     $('#brief').textContent = trip
@@ -641,11 +647,16 @@ function practice(departure = false) {
       if (sim() && !take && !trip)
         $('#brief').textContent = 'Tap GEAR to lower. Tap SPLR to arm the spoilers. At 30 ft slide thrust to idle and pull down briefly to flare. After touchdown tap REV and hold BRAKE until stopped.'
     }
+    if(city){
+      $('h2').textContent='3D city flight'
+      $('#brief').textContent='Start above the city in level flight. Bank to explore, or follow the bearing home to land. This flight is unranked.'
+      $('#advancedHint').textContent='Centre the stick to level the wings. Leave the thrust at its starting setting for cruise. For landing, slow down, extend the flaps and lower the gear. City buildings use OpenStreetMap outlines with estimated heights.'
+    }
     $('#manual').options[2].disabled = take
     if (take && $('#manual').selectedIndex === 2) $('#manual').selectedIndex = 1
     $('#gusts').options[3].disabled = take
     if (take && $('#gusts').selectedIndex === 3) $('#gusts').selectedIndex = 0
-    $('form button').textContent = trip
+    $('form button').textContent = city ? 'Fly over city' : trip
       ? 'Start full flight'
       : take
         ? 'Start takeoff'
@@ -662,7 +673,8 @@ function practice(departure = false) {
       real: sim(),
       ...(sim() ? config() : {}),
       aircraft: $('#craft').selectedIndex,
-      takeoff: mode.selectedIndex !== 0,
+      takeoff: mode.selectedIndex === 1 || mode.selectedIndex === 2,
+      city45: mode.selectedIndex === 3,
       route: mode.selectedIndex === 2 ? plan(a, ports[to.value]) : null,
       live: mode.selectedIndex === 2 && !$('#source').selectedIndex,
       autopilot: $('#pilot').selectedIndex === 0,
@@ -692,7 +704,7 @@ async function launch(c) {
   // launches, including briefings which have no camera picker.
   let finish42=$('#erosion42')?.value
   if(!finish42)try{finish42=localStorage.getItem('arc.erosion42')}catch{}
-  c={...c,erosion42:finish42 ? finish42!=='off' : c.erosion42!==false}
+  c={...c,online45:$('#online45')?.value==='extend',erosion42:finish42 ? finish42!=='off' : c.erosion42!==false}
   if(!c.practice&&c.date&&custom38(c.date)&&c.seed===daily(c.date,0).seed)
     c={...c,practice:true}
   stopBriefRadio()
@@ -757,7 +769,7 @@ async function launch(c) {
     '--flight-poster',
     c.hudson ? 'url("./hudson42.webp")' : c.carrier ? 'url("/m' + c.mission.index + '.webp")' : 'url("/cover-' + port.id + '-' + light + '.webp")',
   )
-  loader.querySelector('b').textContent = c.hudson ? 'Hudson Magic' : c.route
+  loader.querySelector('b').textContent = c.city45 ? c.a.city+' · City flight' : c.hudson ? 'Hudson Magic' : c.route
     ? c.route.from.city + ' → ' + c.route.to.city
     : port.city + (c.takeoff ? ' departure' : ' approach')
   loader.querySelector('span').textContent = c.live
@@ -1170,7 +1182,13 @@ function result(c, m, tape, f) {
 cache38()
 if(custom38(day(3))||location.hash==='#outlook')await refresh38()
 else refresh38()
-if(location.hash==='#outlook'){
+const practice44=ports.find(a=>location.hash==='#practice-'+a.id)
+const cityField45=ports.find(a=>location.hash==='#city-'+a.id)
+if(cityField45){
+  practice('city',cityField45)
+}else if(practice44){
+  practice(false,practice44)
+}else if(location.hash==='#outlook'){
   desk38()
   try { history.replaceState(null,'',location.pathname+location.search) } catch {}
 } else if (['#leaders','#countries','#names'].includes(location.hash)) {
@@ -1204,7 +1222,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.8.1'))
+        .then(() => caches.open('final-arc-v33.9.0'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

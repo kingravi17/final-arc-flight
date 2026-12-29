@@ -88,6 +88,15 @@ function transform(probes,points,from,to,t) {
 // elevation first, then intersect each segment's finite-width strip and its
 // two end caps. This handles narrow walls between ticks, corners and courtyards.
 function contact(o,p,x,h,z,dx,dh,dz,r,v,limit) {
+  if(!o.holes?.length)return contactRing(o,p,x,h,z,dx,dh,dz,r,v,limit)
+  let hit=contactRing(o,p,x,h,z,dx,dh,dz,r,v,limit)
+  for(const q of o.holes){
+    const inner=contactRing(o,q,x,h,z,dx,dh,dz,r,v,hit?.t??limit,true)
+    if(inner&&(!hit||inner.t<hit.t))hit=inner
+  }
+  return hit
+}
+function contactRing(o,p,x,h,z,dx,dh,dz,r,v,limit,edgeOnly=false) {
   const bottom=o.bottom-v,top=o.top+v
   let enter=0,exit=limit
   if(dh) {
@@ -97,7 +106,7 @@ function contact(o,p,x,h,z,dx,dh,dz,r,v,limit) {
   } else if(h<bottom||h>top)return
   if(enter>exit)return
   const X=x+dx*enter,Z=z+dz*enter
-  if(inside(p,X,Z)) {
+  if(!edgeOnly&&inside(p,X,Z)&&!o.holes?.some(q=>inside(q,X,Z))) {
     const ny=dh>0&&enter>0?-1:1
     return {t:enter,x:X,z:Z,h:ny>0?o.top:o.bottom,nx:0,ny,nz:0}
   }
@@ -137,7 +146,7 @@ function contact(o,p,x,h,z,dx,dh,dz,r,v,limit) {
 export function obstacles() {
   const grid=new Map()
   let frame=0,ceiling=-Infinity
-  function add(x,z,w,d,top,angle=0,poly,bottom=-Infinity) {
+  function add(x,z,w,d,top,angle=0,poly,bottom=-Infinity,holes) {
     if(![x,z,top,w,d,angle].every(Number.isFinite)||top<=bottom)return
     const cos=Math.cos(angle),sin=Math.sin(angle)
     const rx=(Math.abs(w*cos)+Math.abs(d*sin))/2,rz=(Math.abs(w*sin)+Math.abs(d*cos))/2
@@ -151,7 +160,7 @@ export function obstacles() {
     }
     if(!(x1>x0&&z1>z0)||x1-x0>32000||z1-z0>32000)return
     ceiling=Math.max(ceiling,top)
-    const obj={x,z,w,d,cos,sin,poly,top,bottom,x0,x1,z0,z1,seen:0}
+    const obj={x,z,w,d,cos,sin,poly,holes,top,bottom,x0,x1,z0,z1,seen:0}
     for(let i=Math.floor(x0/cell);i<=Math.floor(x1/cell);i++)
       for(let j=Math.floor(z0/cell);j<=Math.floor(z1/cell);j++) {
         const k=key(i,j)
@@ -165,7 +174,7 @@ export function obstacles() {
     if(list)for(const o of list) {
       if(o.top<=high||x<o.x0||x>o.x1||z<o.z0||z>o.z1)continue
       const dx=x-o.x,dz=z-o.z
-      if(o.poly?inside(o.poly,x,z):
+      if(o.poly?inside(o.poly,x,z)&&!o.holes?.some(q=>inside(q,x,z)):
         Math.abs(dx*o.cos+dz*o.sin)<=o.w/2&&Math.abs(-dx*o.sin+dz*o.cos)<=o.d/2)high=o.top
     }
     return high
@@ -243,7 +252,7 @@ export function cityHeight(area,h,kind,x,z,y) {
 function surveyIndex(m,a) {
   const index=obstacles()
   const safe=runwayClearance([[a.rwy,0,0,0,a.len,50],...(m.others||[])])
-  function insert([area,h,p,kind,already],city) {
+  function insert([area,h,p,kind,already,,meta],city) {
     if(p.length<6||city&&(already||area<12))return
     let x=0,z=0,n=0,minX=Infinity,minZ=Infinity,maxX=-Infinity,maxZ=-Infinity
     for(let i=0;i<p.length;i+=2) {
@@ -260,7 +269,7 @@ function surveyIndex(m,a) {
     if(n<3||!safe(x/=n,z/=n,city?60:75))return
     const w=maxX-minX,d=maxZ-minZ,floor=m.altitude(x,z)
     const height=city?cityHeight(area,h,kind,x,z,floor):terminalHeight(area,h)
-    if(height>=2)index.add(x,z,w,d,floor+height,0,p,floor-(city?Math.min(10,3+(w+d)*.05):4))
+    if(height>=2)index.add(x,z,w,d,floor+height,0,p,floor-(city?Math.min(10,3+(w+d)*.05):4),(city?meta:kind)?.holes)
   }
   for(const entry of m.osm?.buildings||[])insert(entry,false)
   for(const entry of m.detail38?.buildings||[])insert(entry,true)
@@ -293,7 +302,11 @@ function lookup(c) {
   return roof
 }
 export function collisionPose(f,c) {
-  const sweep=lookup(c)?.sweep
+  const base=lookup(c)?.sweep,district=c.sector===1?null:c.geo?.stream45
+  const sweep=district?((from,to,profile)=>{
+    const fixed=base?.(from,to,profile),moving=district.sweep(from,to,profile)
+    return !fixed||moving?.t<fixed.t?moving:fixed
+  }):base
   if(sweep)return {x:f.x,z:f.z,h:f.h,heading:f.heading,attitude:pitch(f),roll:f.roll,gear:f.gear,sweep}
 }
 export function buildingImpact(f,from,profile) {

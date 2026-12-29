@@ -1,3 +1,4 @@
+import {width44,runways44} from './runways44.js'
 import {water42} from './water42.js'
 import {finishPaving42} from './optics16.js'
 import { runwayPaint } from './field14.js'
@@ -565,11 +566,12 @@ export function buildWorld(c, scene) {
   const shoulders = mat(c.wet ? 0xb8c8d8 : 0xe5e0d8, asphalt)
   shoulders.emissive.setHex(c.wet ? 0x1d2126 : 0x121414)
   shoulders.emissiveIntensity = night ? 0.14 : 1
-  flat(0, len / 2, 64, len, 0.102, finishPaving42(shoulders))
+  const runwayWidth=width44(a),edge=runwayWidth*.5-1
+  flat(0, len / 2, runwayWidth+14, len, 0.102, finishPaving42(shoulders))
   const surface = flat(
     0,
     len / 2,
-    50,
+    runwayWidth,
     len,
     0.25,
     new T.MeshStandardMaterial({
@@ -600,7 +602,7 @@ export function buildWorld(c, scene) {
     if (clearDay) shader.fragmentShader = shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
-      vec2 metres22=vec2((vMapUv.x-.5)*50.,vMapUv.y*118.);
+      vec2 metres22=vec2((vMapUv.x-.5)*${runwayWidth.toFixed(1)},vMapUv.y*118.);
       vec2 pixel22=max(fwidth(metres22),vec2(.01));
       float far22=smoothstep(470.,1960.,vViewPosition.z);
       float edge22=abs(metres22.x);
@@ -609,7 +611,7 @@ export function buildWorld(c, scene) {
       vec2 paint22=clamp((half22+.5*pixel22-gap22)/pixel22,vec2(0.),min(vec2(1.),2.*half22/pixel22));
       float threshold22=clamp((15.5+.5*pixel22.y-abs(metres22.y-21.))/pixel22.y,0.,min(1.,31./pixel22.y));
       float ends22=smoothstep(1.,4.,edge22)*(1.-smoothstep(20.,23.,edge22));
-      float margin22=clamp((.32+.50*pixel22.x-abs(edge22-24.))/pixel22.x,0.,min(1.,1.16/pixel22.x));
+      float margin22=clamp((.32+.50*pixel22.x-abs(edge22-${edge.toFixed(1)}))/pixel22.x,0.,min(1.,1.16/pixel22.x));
       float marks22=max(margin22,max(paint22.x*paint22.y,threshold22*ends22*.66));
       outgoingLight=mix(outgoingLight,outgoingLight*.54+vec3(.94,.93,.88)*marks22,far22);
       #include <opaque_fragment>
@@ -647,20 +649,26 @@ export function buildWorld(c, scene) {
   const stroke = (x, z, w, l, color = 0xfaf7e9) =>
     marks.push([x, z, 0.29, w, 0.018, l, color])
   for (const s of [-1, 1]) {
-    stroke(24 * s, len / 2, 0.54, len)
-    for (let j = 0; j < 6; j++) stroke(s * (3 + 3.44 * j), 21, 2.16, 31)
+    stroke(edge * s, len / 2, 0.54, len)
+    const pairs=runwayWidth>=58 ? 8 : runwayWidth>=44 ? 6 : 4
+    const step=(edge-1.6)/pairs
+    for(let j=0;j<pairs;j++){
+      const x=s*(1.15+step*(j+.5))
+      stroke(x,21,step*.59,31)
+      stroke(x,len-21,step*.59,31)
+    }
     for (let j = 1; j < 7; j++)
       if (j !== 2)
         for (let k = 0; k < Math.ceil((7 - j) / 2); k++)
-          stroke(s * (10 + k * 2.5), 150 * j, 1.45, 24)
-    stroke(12 * s, 317, 7.2, 46)
+          stroke(s * (10 + k * 2.5)*Math.min(1,runwayWidth/42), 150 * j, 1.45, 24)
+    stroke(Math.min(12,runwayWidth*.26)*s,317,Math.min(7.2,runwayWidth*.16),46)
   }
-  for (let j = 115; j < len; j += 56) stroke(0, j, 0.78, 32)
+  for (let j = 115; j < len-110; j += 56) stroke(0, j, 0.78, 32)
   const { mounts, sockSite } = airside(c, scene, texture, lamps, marks)
   // Index the utility buildings and masts, never the pavement or edge lights.
   registerDetails(c,mounts,1,50)
   batch(mounts, new T.BoxGeometry(), mat(0xffffff))
-  for (let x = -24; x <= 24; x += 2.4) {
+  for (let x = -edge; x <= edge; x += 2.4) {
     lamps.push([x, 2, 0.55, 0x33ff9b], [x, len, 0.6, 0xff2525])
   }
   batch(
@@ -677,6 +685,11 @@ export function buildWorld(c, scene) {
     0.34,
     finishPaving42(new T.MeshBasicMaterial({ map: digits, transparent: true }),true),
   )
+  if(runways44[a.id]){
+    const reciprocal=texture(512,512,g=>runwayPaint(g,runways44[a.id].far,rnd))
+    const mesh=flat(0,len-70,20,55,.34,finishPaving42(new T.MeshBasicMaterial({map:reciprocal,transparent:true}),true))
+    mesh.rotateZ(Math.PI)
+  }
   if (c.zone) {
     const { aim, radius, width } = c.zone
     const rim = new T.MeshBasicMaterial({color:0x29f6ec, fog:false})
@@ -693,9 +706,9 @@ export function buildWorld(c, scene) {
     flat(0,aim,width*2,2.75,0.41,stripe)
   }
   if (!c.takeoff)
-    flat(0, c.target, 58, 4, 0.36, new T.MeshBasicMaterial({ color: 0xff1aa2 }))
+    flat(0, c.target, runwayWidth+8, 4, 0.36, new T.MeshBasicMaterial({ color: 0xff1aa2 }))
   if (!c.takeoff)
-    for (let x = -28; x <= 28; x += 4) lamps.push([x, c.target, 0.65, 0xff17bc])
+    for (let x = -edge-4; x <= edge+4; x += 4) lamps.push([x, c.target, 0.65, 0xff17bc])
   if (c.abort)
     flat(0, 1050, 52, 3, 0.36, new T.MeshBasicMaterial({ color: 0xff673b }))
   const points = new T.BufferGeometry()

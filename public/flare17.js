@@ -1,3 +1,4 @@
+import {width44} from './runways44.js'
 // A fresh session has no daily date or mission. Only the retry button keeps
 // the best sink rate alive, so closing the drill discards the session.
 export function flareDrill(a, aircraft, pilotView) {
@@ -52,7 +53,7 @@ export function flareCue(f, keys) {
   return keys ? 'FLARE · HOLD ↓ ½ s' : 'FLARE · PULL DOWN ½ s'
 }
 
-export function flareReport(f) {
+export function flareReport(f,a) {
   const sink = f.contact ? Math.round(f.contact.sink) : null
   const safe = Boolean(f.ground && f.contact && !f.crash && !f.bounce)
   const soft = safe && sink <= 350 && f.flareFeet != null
@@ -61,7 +62,7 @@ export function flareReport(f) {
     f.failed ||
     (f.bounce ? 'Bounced landing' : soft ? 'Soft touchdown' : f.flareFeet == null ? 'No flare' : 'Firm touchdown')
   let tip
-  if (f.crash && Math.abs(f.x) > 25)
+  if (f.crash && Math.abs(f.x) > width44(a)/2)
     tip =
       'You start on the centreline. Keep the wings level and pull straight back.'
   else if (f.flareFeet == null)

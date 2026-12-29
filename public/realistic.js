@@ -1,3 +1,4 @@
+import {width44} from './runways44.js'
 import { airframe } from './fleet.js'
 // Fictional performance envelope. SI units except for indicated speeds, altitude input and QNH.
 const kt = 0.514444,
@@ -183,7 +184,7 @@ export function runwayMotion(f, c, u, wind, dt) {
   f.z += f.vz * dt
   f.wheelLoad = normal / weight
   if (!departure) f.v = f.groundSpeed
-  if (Math.abs(f.x) > 25 || f.z > c.a.len) return 'Runway excursion'
+  if (Math.abs(f.x) > width44(c.a)/2 || f.z > c.a.len) return 'Runway excursion'
   if (!departure) {
     if (f.groundSpeed < 0.5) {
       f.v = f.groundSpeed = f.vz = f.vx = 0

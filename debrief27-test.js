@@ -1,3 +1,4 @@
+import {width44} from './public/runways44.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {daily,start,step,grade,measure} from './public/flight.js'
@@ -28,10 +29,10 @@ function checkLead(tape,marker) {
 test('The 16 s Mumbai push identifies a left miss and earlier steering opportunity',()=>{
   // With wind taper on short final the same push now reaches the runway.
   // Offset the starting track to continue probing a genuine lateral miss.
-  const tape=approach(16,-20), f=tape.at(-1)
+  const tape=approach(16,-20-(width44(c.a)-50)/2), f=tape.at(-1)
   assert.equal(f.crash,'Off runway')
   const m=landingFocus(c,tape)
-  assert.ok(f.x < -25)
+  assert.ok(f.x < -width44(c.a)/2)
   assert.equal(m.fact,Math.round(-f.x)+' m left')
   assert.equal(m.label,'Line up')
   assert.equal(m.action,'Bank right earlier.')

@@ -5,6 +5,7 @@ import * as T from './three.js'
 
 export function fighterWidth42(width,touch,memory,cap,preset,saveData){
   if(saveData||preset==='eco'||cap<2048||(memory&&memory<=2))return 1024
+  if(preset==='uhd'&&memory>4&&cap>=4096)return 4096
   if(cap<4096||touch||width<980||(memory&&memory<=4))return 2048
   return 4096
 }
@@ -85,6 +86,23 @@ export function fighterPaint42(g,w){
   text('!',901,446,21,ink)
   text('RESCUE',963,410,18,pale)
   path([1494,464,1740,464,1804,531,2257,531],4,ink)
+  // Round inspection ports with compression latches, chafing strips
+  // and heat streaks behind the air-cycle and engine bleed vents.
+  for(const [x,y,r] of [[1340,324,39],[1987,467,32],[2754,378,61],[1150,1515,64],[1432,1607,40]]){
+    g.beginPath();g.arc(x,y,r,0,Math.PI*2)
+    g.strokeStyle=ink;g.lineWidth=4;g.stroke()
+    rect(x-r*.49,y-4,r*.98,8,edge)
+    for(let i=0;i<12;i++){
+      const s=i*Math.PI/6
+      rect(x+Math.cos(s)*(r-7)-2,y+Math.sin(s)*(r-7)-2,4,4,'#343945')
+    }
+  }
+  for(let i=0;i<14;i++){
+    const x=2704+i*14
+    path([x,590,x+19,533],7,ink)
+    path([x+7,590,x+24,534],3,'#b789a0')
+    rect(x+25,531+i*4,170+roll()*583,3,'#26344a28')
+  }
   // Wing stations and removable access covers.
   path([384,1145,1033,1612,1546,1946],4,edge)
   path([403,1597,1069,1705,1643,1822],4,ink)
@@ -121,7 +139,7 @@ export function fighterMap42(cap,preset){
   const map=new T.CanvasTexture(canvas)
   map.name='Kestrel F7 · service paint'
   map.colorSpace=T.NoColorSpace
-  map.anisotropy=width===4096?4:2
+  map.anisotropy=width===4096?8:2
   return map
 }
 
@@ -209,7 +227,14 @@ export const fighterPBR42=`
      if(fin42&&A.y>4.87)base=vec3(.56,.238,.066)*(1.+variation);
      base*=1.-.29*soot42;
      rough42=clamp(.25+.46*sheet42.g-.12*wet-.07*soot42,.19,.66);
+     // Blue-grey titanium at the trailing edge, satin annular bands on
+     // the engine shroud. Reflections still come from the live sky.
+     float annulus44=smoothstep(3.64,4.4,A.z)*(1.-smoothstep(.56,.72,axial42));
+     float temper44=.5+.5*cos(17.*A.z+sheet42.g*4.);
+     base*=mix(vec3(1.),mix(vec3(.73,.83,.99),vec3(1.,.79,.56),temper44),.62*annulus44);
+     rough42=mix(rough42,.25+.12*sheet42.g,annulus44);
      coat42=mix(coat42,vec3(.20,.194,.18),soot42);
+     coat42+=vec3(.115,.093,.061)*annulus44;
      float near42=1.-smoothstep(38.,148.,length(cameraPosition-P));
      n=relief42(n,sheet42.b+.27*metal,.0042*paint42*near42);
      R=reflect(-V,n);

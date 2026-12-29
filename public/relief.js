@@ -4,6 +4,7 @@ import {
   moraine19,
   terrainSource,
 } from './surface15.js'
+import {dryness44} from './ground37.js'
 import {materialMap42} from './material42.js'
 import {shadowSlopes37} from './daylight37.js'
 import { noiseSource, reliefData } from './terrain.js'
@@ -356,6 +357,7 @@ export function geology(c, material, texture, cruise = false, skyMap) {
       shader.uniforms.arcGrassReady = detailMap.gain
       shader.uniforms.arcGrassPack = detailMap.packed
       shader.uniforms.arcArid = detailMap.arid
+      shader.uniforms.groundClimate44={value:[dryness44(c.a),c.wet?1:0]}
     }
     if (cruise) shader.uniforms.arcCrops = { value: agriculture }
     shader.uniforms.arcRelief = { value: maps.relief }
@@ -385,7 +387,7 @@ export function geology(c, material, texture, cruise = false, skyMap) {
       arcAxis=normal; arcSurface=vec4(position,normal.y);`,
       )
     shader.fragmentShader =
-      'uniform sampler2D arcMoraine;uniform float arcMoraineGain;uniform sampler2D arcInfield; uniform float arcInfieldReady;uniform sampler2D arcGrass;uniform float arcGrassReady,arcGrassPack,arcArid;uniform sampler2D arcCrops;uniform sampler2D arcGrain; uniform sampler2D arcRock; uniform float cutGain42; uniform sampler2D arcRelief; uniform vec3 arcOrigin,arcClimate; uniform vec4 arcParams; varying vec4 arcSurface; varying vec3 arcAxis;\n' +
+      'uniform sampler2D arcMoraine;uniform float arcMoraineGain;uniform sampler2D arcInfield; uniform float arcInfieldReady;uniform sampler2D arcGrass;uniform float arcGrassReady,arcGrassPack,arcArid;uniform vec2 groundClimate44;uniform sampler2D arcCrops;uniform sampler2D arcGrain; uniform sampler2D arcRock; uniform float cutGain42; uniform sampler2D arcRelief; uniform vec3 arcOrigin,arcClimate; uniform vec4 arcParams; varying vec4 arcSurface; varying vec3 arcAxis;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -532,6 +534,7 @@ export function geology(c, material, texture, cruise = false, skyMap) {
         surface+=fieldFade*.44*(fineField-meadow);
         ${airfieldDetail}
         #ifdef FA_CANOPY20
+        if(ready45<.5){
         // Use local metres and terrain elevation so sloping ground does not
         // stretch. The two bearings share one seamless, mipmapped atlas.
         // Offset the swaths by low-frequency watershed noise in world space.
@@ -553,6 +556,7 @@ export function geology(c, material, texture, cruise = false, skyMap) {
         vec3 earth26=natural26*(.85+.41*stone.r)*clamp(faceLight,.7,1.15)*contactShade;
         surface=mix(surface,earth26,.64*matte26);
         surface*=1.+clamp((light26-.16)*1.92,-.27,.32)*matte26;
+        }
         // Keep individual crowns close to their physical diameter on slopes.
         // The DEM defines the tree line. Exclude roads, coast, taxi lanes,
         // commercial plots and the full runway safety strip.
@@ -573,9 +577,148 @@ export function geology(c, material, texture, cruise = false, skyMap) {
           surface=mix(surface,deep,.77*canopyWeight*canopy.a);
         }
         #endif
+        // Keep the actual field boundaries, soil colour and sparse vegetation
+        // from the local aerial. Earlier passes could overwrite a dry field with
+        // a green pasture for a second time. Modulate only below its texel scale.
+        // Neither foliage nor straw may leak onto a paved or flooded surface.
+        float meadow44=(1.-max(max(taxi,roadside),max(river,cityMask)))*
+          (1.-max(ice,exposed))*(1.-mountain)*(1.-forest);
+        float microCover44=meadow44*fieldScale22;
+        float detail44=clamp(.86*windrow22+.66*mottling+.46*soil22
+             +.34*flecks+.24*blades+.44*(sod.r-.48)*micro,-.32,.32);
+        float tussock44=clamp(.71*erosion+.33*(tuft.r-.41)+.68*(stone.r-.5)
+          +.41*(fleck.r-.5)+.63*(bankRough.r-.5),-.39,.39)*midRange;
+        float rawBrightness44=dot(fieldAlbedo37,vec3(.2126,.7152,.0722));
+        float sunBleach44=smoothstep(.36,.79,rawBrightness44);
+        float sward44=clamp(.32+.62*groundClimate44.x+.14*bare22
+             +.23*(pavement18.b-.5)-.18*(greenRun20-.5),0.,1.);
+        vec3 hay44=mix(vec3(.107,.139,.057),vec3(.299,.196,.102),sward44);
+        float nearCut44=(1.-offRunway)*meadow44;
+        #ifdef FA_PHOTO38
+          // Use a controlled highlight shoulder for roofs in bright Sentinel
+          // imagery. Preserve the difference between dark groves and red soil.
+          vec3 measured44=fieldAlbedo37*(.91-.23*sunBleach44);
+          measured44=mix(measured44,vec3(rawBrightness44*.78),.17);
+          #ifdef FA_SHARP44
+            // Recover contrast lost to resampling by comparing two existing
+            // mip levels. Limit halos at dark tree lines and coastlines.
+            vec3 base44=textureLod(map,vMapUv,1.45).rgb;
+            float contrast44=rawBrightness44-dot(base44,vec3(.2126,.7152,.0722));
+            float lift44=clamp(.74*contrast44/max(.08,rawBrightness44),-.22,.18);
+            measured44*=1.+lift44*(1.-smoothstep(3.,14.,footprint))*(1.-sunBleach44);
+          #endif
+          float irrigation44=smoothstep(-.015,.049,fieldAlbedo37.g-fieldAlbedo37.r);
+          vec3 verge44=mix(hay44,vec3(.073,.112,.045),.71*irrigation44);
+          float strip44=nearCut44*(1.-.51*damp20);
+          measured44=mix(measured44,verge44,.41*strip44);
+          // Read the unwarped aerial as long-range colour and the two packed
+          // grass scales as relief. Preserve fine dry stems on red earth too.
+          measured44*=mix(vec3(1.),vec3(.73,.95,.84),damp20*nearCut44*.71);
+          float shade44=(.91+.15*sunlit)*(1.-.73*occlusion);
+          measured44*=shade44*mix(1.,clamp(faceLight,.72,1.2),mountain*.42);
+          measured44*=1.+microCover44*(detail44+mowing*airportGrass-.2*ditch21-.31*tyre21*wear21)
+            +.45*(1.-meadow44)*detail44+(.72-.42*cityMask)*tussock44;
+          float photoWeight44=(1.-max(max(roadside,taxi),river))*(1.-ice)*
+             (1.-.61*mountain)*(1.-.35*exposed);
+          float confidence44=.902-.14*meadow44*micro-.28*forest;
+          #ifdef FA_GROUND45
+            // A 10 m photo carries land colour and field shapes. Preserve
+            // its broad gradient but let existing soil break up bright blobs.
+            confidence44*=1.-meadow44*(.19+.18*sunBleach44)*ready45;
+          #endif
+          surface=mix(surface,measured44,photoWeight44*confidence44);
+        #else
+          // Outside the photo footprint use the climate palette of this
+          // airport. Confine mown lanes to maintained grass, not open fields.
+          vec3 cutGrass44=hay44*contactShade*(.87+.19*sunlit)
+            *(1.+detail44+.55*tussock44+.39*mowing-.23*ditch21-.36*tyre21*wear21);
+          surface=mix(surface,cutGrass44,.57*nearCut44);
+          float parcel44=fieldMask37*meadow44*(1.-nearCut44);
+          surface=mix(surface,fieldAlbedo37*contactShade*(1.+detail44),.61*parcel44);
+        #endif
+        #ifdef FA_GROUND45
+          // This four-quadrant sheet occupies the old shrub sampler. Get
+          // the footprint before branching and wrap only inside each cell.
+          float dry45=clamp(groundClimate44.x*.57+.42,0.,1.);
+          float light45=0.;
+          float dark45=1.-smoothstep(.018,.111,rawBrightness44);
+          float earth45=clamp(.23+.71*dry45-.46*damp20+.62*(stone.r-.5),0.,1.);
+          float crop45=agri*(1.-airportGrass)*(1.-smoothstep(.075,.19,slope));
+          float bare45=clamp((.67*earth45+.48*bare22+.23*(stone.g-.5))*(1.-.64*crop45),0.,1.);
+          float mask45=clamp(meadow44*(1.-artery)*(1.-.66*dark45),0.,1.);
+          #ifdef FA_PHOTO38
+            // Ground paint and parking lots can be spectrally similar to
+            // dry grass. Exclude all projected pavement and muted rooftops.
+            mask45*=1.-max(paving38,.69*neutral38*sunBleach44);
+            earth45=mix(earth45,.94-.88*irrigation44,.43);
+          #endif
+          mask45*=ready45*(1.-smoothstep(23.,63.,footprint));
+          if(mask45>.012){
+            float side45=float(textureSize(faFringe26,0).x)*.5;
+            float cropZone45=step(.47,crop45);
+            vec2 stripe45=mat2(.988,.154,-.154,.988)*st;
+            vec2 cross45=mat2(.648,-.762,.762,.648)*st;
+            vec2 field45=mat2(.965,.262,-.262,.965)*st+44.*edgeWarp.rg+13.*coarse.gb;
+            // A second direction and phase prevent rows of identically
+            // orientated field seams and identical neighbouring grass clumps.
+            float district45=step(.58,watershed.g+.27*(coarse.r-.5));
+            vec2 basin45=mix(field45,field45.yx*vec2(.83,-1.21),district45);
+            float factor45=mix(1./89.,1./403.,cropZone45);
+            vec2 uv45=mix(cross45+6.*coarse.rg+1.8*stone.gb,basin45,cropZone45)*factor45;
+            float scale45=mix(15.,24.,dry45);
+            // Drift across turf patches in world space. Two incommensurate
+            // frequencies break up whole rows on long, level final approaches.
+            vec2 warp45=4.65*sin(st.yx*vec2(.116,.073)+5.9*coarse.rg)
+                       +6.13*sin(uv0*vec2(.078,.049)+4.8*tuft.rg);
+            vec2 fine45=(stripe45+warp45+.37*fleck.rb+6.2*bankRough.rg+3.3*stone.gb)/scale45;
+            // Choosing an explicit LOD avoids pollution across the atlas
+            // boundaries. The finest blades fade before mips get too small.
+            vec2 lod45=clamp(log2(max(vec2(1.),.56*footprint*side45*vec2(1./scale45,factor45))),vec2(0.),vec2(log2(side45)-3.));
+            vec2 edge45=.56*exp2(ceil(lod45))/side45;
+            float green45=1.-smoothstep(.35,.67,earth45);
+            vec2 grass45=vec2(step(.5,green45),1.);
+            vec2 plate45=mix(vec2(0.,0.),vec2(1.,0.),cropZone45);
+            vec2 st45=clamp(fract(fine45),vec2(edge45.x),vec2(1.-edge45.x));
+            vec2 macro45=clamp(fract(uv45),vec2(edge45.y),vec2(1.-edge45.y));
+            vec3 stem45=textureLod(faFringe26,(grass45+st45)*.5,lod45.x).rgb;
+            if(green45>.02&&green45<.98){
+              vec3 alternate45=textureLod(faFringe26,(vec2(1.-grass45.x,1.)+st45)*.5,lod45.x).rgb;
+              stem45=mix(stem45,alternate45,abs(grass45.x-green45));
+            }
+            vec3 soil45=textureLod(faFringe26,(plate45+macro45)*.5,lod45.y).rgb;
+            float patch45=mix(.15+.64*bare45,.39+.43*crop45,cropZone45);
+            // Linear luminance per tile. Keep local hue from both the
+            // imagery and the climate palette while transferring fine detail.
+            float stemL45=dot(stem45,vec3(.2126,.7152,.0722));
+            float soilL45=dot(soil45,vec3(.2126,.7152,.0722));
+            float stemNorm45=stemL45/mix(.255,.157,green45);
+            float soilNorm45=soilL45/mix(.179,.146,cropZone45);
+            float gain45=mix(clamp(stemNorm45,.49,1.56),clamp(soilNorm45,.47,1.61),patch45)-1.;
+            light45=mask45*gain45;
+            vec3 paint45=mix(stem45,soil45,patch45);
+            // Keep unpaved parcels in the colour family of their own
+            // catchment. Shared shadows stay continuous across the cut.
+            vec3 finish45=paint45*(.79+.39*sunlit)*contactShade;
+            float weight45=(.22+.12*cropZone45+.11*nearGrass)*(1.-.37*arcArid);
+            surface=mix(surface,finish45,mask45*weight45);
+            surface*=1.+mix(.39,.68,max(cropZone45,micro))*light45;
+          }
+          #ifdef FA_PHOTO38
+            // At 10 m/texel a pale roof in older imagery bleeds onto soil
+            // beyond its OSM footprint. Compress that highlight locally,
+            // retaining its gravel colour and fine variation. Leave mapped
+            // roads, aprons, snow, water and runway paint alone.
+            float glare45=neutral38*smoothstep(.21,.49,rawBrightness44)*ready45;
+            glare45*=1.-max(max(max(roadside,taxi),max(ice,river)),paving38);
+            vec3 gravel45=mix(vec3(.124,.117,.092),vec3(.182,.126,.073),earth45);
+            gravel45*=contactShade*(.91+.19*sunlit+.92*detail44+.77*tussock44+.49*light45);
+            surface=mix(surface,gravel45,clamp(.91*glare45,0.,1.));
+          #endif
+        #endif
+        surface*=1.-groundClimate44.y*microCover44*(.11+.12*damp20);
         // A river is neither a dark stand of trees nor a blue meadow.
         // Keep the channel separate from all vegetation and soil shading.
-        float channel=classes.r+.098*(fleck.r-.5)+.045*(grain.r-.5);
+        float channel=(classes.r+.038*(fleck.r-.5)+.02*(grain.r-.5))*(1.-max(taxi,artery));
         float waterBand=smoothstep(.328,.397,channel)*smoothstep(.65,.98,diffuseColor.a);
         float bankBand=smoothstep(.16,.302,channel)*(1.-smoothstep(.35,.431,channel));
         vec3 stones=mix(vec3(.076,.069,.048),vec3(.39,.348,.248),clamp(.54+crack*2.4+blades,0.,1.));
@@ -584,7 +727,8 @@ export function geology(c, material, texture, cruise = false, skyMap) {
         mat2 flowAxis=mat2(.97,.24,-.24,.97);
         vec2 current=flowAxis*st;
         vec3 ripples=texture2D(arcGrain,current*vec2(.0035,.0095)+.024*fleck.rg).rgb;
-        vec3 stream=mix(vec3(.088,.215,.179),vec3(.019,.095,.109),smoothstep(.36,.75,channel));
+        vec3 stream=mix(vec3(.088,.186,.146),vec3(.019,.075,.087),smoothstep(.36,.75,channel));
+        stream=mix(stream,vec3(.068,.078,.048),.62*max(0.,groundClimate44.x));
         stream*=.98+.38*(ripples.r-.5)+.12*(ripples.b-.5)+.14*(sod.b-.5);
         surface=mix(surface,stream,waterBand);
       #endif
@@ -604,6 +748,16 @@ export function geology(c, material, texture, cruise = false, skyMap) {
         surface*=1.+strengthE42*(.27*heightE42-.21*runoffE42+
           vec3(.29,.17,.057)*(soilMix42.b-.17)*(1.-.78*steepness));
         heightE42*=mix(.18,.83,exposed);
+        #ifdef ARC_AIRFIELD
+          // Reuse the existing normal differential for low grass and loose
+          // soil instead of spending a seventeenth sampler on a normal map.
+          float sodGain44=microCover44*(1.-smoothstep(.23,1.6,footprint));
+          heightE42=heightE42*strengthE42+sodGain44*(.061*windrow22+.046*blades+.03*flecks);
+          #ifdef FA_GROUND45
+            heightE42+=.036*sodGain44*light45;
+          #endif
+          strengthE42=1.;
+        #endif
       #endif
       diffuseColor.rgb=clamp(mix(surface,diffuseColor.rgb,ocean),.0001,1.);`,
       )
@@ -1203,7 +1357,7 @@ function canopyMesh(c, pine) {
 // Plant along mapped woodland edges, sheltered slopes and stream banks.
 // Use the same exclusion test as buildings, then reserve each tree before
 // choosing the next one. All sites are registered in the obstacle index.
-export function plantTrees(c, trees, safe, occupied, parcelAt) {
+export function plantTrees(c, trees, safe, occupied, parcelAt, mappedFields) {
   const { a, geo } = c
   const alpine = a.type === 'mountains' && a.id !== 'IXL'
   const arid = a.type === 'desert' || a.id === 'IXL'
@@ -1239,10 +1393,14 @@ export function plantTrees(c, trees, safe, occupied, parcelAt) {
   for (let i = 0; i < 7600 && trees.length - base < limit; i++) {
     let x = (randomSite() - 0.5) * (i % 4 ? 4300 : 7200)
     let z = randomSite() * 7300 - 5570
+    const kind=mappedFields?.kind(x,z)
+    if(kind==='water'||kind==='soil'||kind==='sand'||kind==='wetland')continue
     const ground = geo.ground(x, z)
-    const wood = ground === 0 || ground === 9
-    const garden = ground === 4
-    if (!wood && !garden && (arid || (ground !== 2 && ground !== 3))) continue
+    if(ground===7)continue
+    const wood = kind ? kind==='wood'||kind==='park' : ground===0||ground===9
+    const garden = !kind && ground === 4
+    const scrub=kind==='scrub'
+    if (!wood && !garden && !scrub && (arid || (ground !== 2 && ground !== 3))) continue
     if (!safe(x, z, 245)) continue
     let count = 1,
       radius = 12,
@@ -1252,6 +1410,9 @@ export function plantTrees(c, trees, safe, occupied, parcelAt) {
       if (Math.abs(x) > 1700 || z > 480 || randomSite() < 0.14) continue
       count = 5
       radius = 54
+    } else if (scrub) {
+      count=2+Math.floor(4*randomSite())
+      radius=42
     } else if (wood) {
       const patch = density(x * 0.0032, z * 0.0032)
       if (patch < 0.36) continue
@@ -1295,6 +1456,8 @@ export function plantTrees(c, trees, safe, occupied, parcelAt) {
         geo.ground(px, pz) !== ground
       )
         continue
+      if(mappedFields?.kind(px,pz)!==kind)continue
+      if(!wood&&geo.survey44?.inScope(px,pz)&&geo.survey44.inAirport(px,pz))continue
       const y = geo.altitude(px, pz)
       const slope =
         Math.abs(geo.altitude(px + 10, pz) - y) +
@@ -1303,8 +1466,8 @@ export function plantTrees(c, trees, safe, occupied, parcelAt) {
       const height =
         vigour *
         (wood
-          ? 10 + randomSite() * 18
-          : garden
+          ? 9 + randomSite() * 15
+          : scrub ? 3 + randomSite()*5 : garden
             ? 6 + randomSite() * 8
             : 5 + randomSite() * 11)
       const width =
@@ -1313,7 +1476,7 @@ export function plantTrees(c, trees, safe, occupied, parcelAt) {
           ? 0.49 + randomSite() * 0.22
           : 0.65 + randomSite() * 0.36)
       const space = clamp(width * 0.59, 3.8, 10)
-      if (occupied(px, pz, space, space, 0)) continue
+      if (occupied(px, pz, space, space, 0, false, true)) continue
       const floor = root(px, pz, y)
       if (Math.abs(px) < 365 && Math.max(y, floor) + height > -pz * 0.034 - 8)
         continue
@@ -1416,7 +1579,7 @@ const groveData = new Float64Array(128 * 8 * 4)
 const groveColors = [0x314a3c, 0x405831, 0x2c5034, 0x576d40, 0x375d48]
   .map((color) => new T.Color(color))
 
-export function grove(tile, geo, crown, pine) {
+export function grove(tile, geo, crown, pine, mappedFields) {
   const rnd = random(1777 + tile.x * 2723 + tile.z)
   const rows = groveData
   let n = 0, min = Infinity, max = -Infinity
@@ -1428,6 +1591,8 @@ export function grove(tile, geo, crown, pine) {
       const x = centerX + (rnd() - 0.5) * 130,
         z = centerZ + (rnd() - 0.5) * 130,
         y = geo.altitude(x, -z)
+      const kind=mappedFields?.kind(x,-z)
+      if(kind&&kind!=='wood')continue
       if (geo.ground(x, -z) !== 0 || geo.roof?.(x, -z) > y + 1) continue
       const h = 9 + rnd() * 15
       rows[n++] = x
@@ -1520,7 +1685,7 @@ export function localLandCells(c) {
   return keep
 }
 
-export function localDetail(c, scene, material, texture) {
+export function localDetail(c, scene, material, texture, mappedFields) {
   const geo = c.geo,
     span = 1920
   const mountain = c.a.type === 'mountains'
@@ -1559,7 +1724,7 @@ export function localDetail(c, scene, material, texture) {
     if (pending) {
       const cell = pending
       pending = null
-      const trees = grove(cell, geo, crown, mountain)
+      const trees = grove(cell, geo, crown, mountain, mappedFields)
       if (trees) cell.tile.add(trees)
       return
     }

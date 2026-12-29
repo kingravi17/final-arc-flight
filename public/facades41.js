@@ -1,11 +1,37 @@
 // Footprints and roof heights come from the survey. The extract contains no
 // use classification. Infer a finish, never an address or a measured feature.
 import {materialMap42} from './material42.js'
+import {sheet45,incoming45} from './surface15.js'
 import * as T from './three.js'
 import {cityKit, parcelKey} from './district23.js'
 import {airportLight37} from './daylight37.js'
 
-export function plot41(id,x,z,area,high,ring,budget){
+// A district and all neighbouring streamed districts share one GPU
+// texture. Materials own no copy, and releasing a tile cannot break others.
+let faceTexture45
+export function plates45(c){
+  if(c?.hudson||c?.carrier)return null
+  const img=sheet45('facades45'), job=incoming45('facades45')
+  if(!img&&!job)return null
+  if(!faceTexture45){
+    // A slow connection may outlive the preflight budget. Retain
+    // the procedural surface until the decoded texture is ready to bind.
+    const initial=img||document.createElement('canvas')
+    if(!img)initial.width=initial.height=1
+    const texture=faceTexture45=new T.CanvasTexture(initial)
+    texture.name='facades45'
+    texture.colorSpace=T.SRGBColorSpace
+    if(!img)job.then(image=>{
+      if(!image){if(faceTexture45===texture)faceTexture45=null;return}
+      texture.dispose()
+      texture.image=image
+      texture.needsUpdate=true
+    })
+  }
+  return faceTexture45
+}
+
+export function plot41(id,x,z,area,high,ring,budget,urban=false){
   const kit=cityKit(id),seed=.001+.998*parcelKey(x,z,kit.seed)/4294967296
   const local=['alpine','brick','highland','limestone'].includes(kit.region)
   // Rendered types: stucco, office glass, light industrial, brick, tile house.
@@ -27,7 +53,7 @@ export function plot41(id,x,z,area,high,ring,budget){
   // Drop just the deck. The parapet and plant stay at the original obstacle
   // height. The extra geometry costs ten triangles plus two per parapet.
   const plant=budget>=10+ring.length*2&&inside&&clear>5&&type!==4&&
-    Math.abs(x)<1150&&area>=90&&high>=3.7&&seed>.09?
+    (urban||Math.abs(x)<1150)&&area>=90&&high>=3.7&&seed>.09?
     (clear>17&&area>330?2:1):0
   return {style:type+seed,cs,sn,plant}
 }
@@ -37,6 +63,36 @@ export function plot41(id,x,z,area,high,ring,budget){
 export const close41=`
 #ifdef SKY41
 uniform sampler2D sky41;
+#endif
+#ifdef FA_PLATES45
+uniform sampler2D fronts45;
+bool valid45(){return textureSize(fronts45,0).x>1;}
+// Use the local bay grid and the unwrapped footprint in tile units.
+// The texture's upper row contains curtain wall and concrete. The lower
+// row contains office windows and roof panels. WebGL flips DOM images in Y.
+vec3 swatch45(vec2 uv,vec2 quadrant,float pixels){
+  float side=float(textureSize(fronts45,0).x)*.5;
+  float lod=clamp(log2(max(1.,pixels*side)),0.,log2(side)-3.);
+  float margin=.57*exp2(ceil(lod))/side;
+  return textureLod(fronts45,(clamp(fract(uv),vec2(margin),vec2(1.-margin))+quadrant)*.5,lod).rgb;
+}
+vec3 panes45(vec2 cells,float seed,float blur,float glazed){
+  vec2 offset=floor(fract(seed*vec2(234.51,71.31))*vec2(6.,4.));
+  return swatch45((cells+offset)/vec2(6.,4.),vec2(0.,glazed),blur*.138);
+}
+// Preserve regional paint, pitch, flashing, skylights and ventilation.
+// Variations in seam reflectivity and grime continue beyond the near LOD.
+vec3 roof45(vec3 cap,vec2 p,float type,float seed,float blur){
+  float visibility=1.-smoothstep(.57,2.7,blur);
+  if(visibility<.001||type==4.||!valid45())return cap;
+  float panels=max(float(type==2.),step(.57,seed));
+  float width=mix(12.2,18.6,fract(37.1*seed));
+  vec2 uv=p/vec2(width,width*(1.12+.6*seed))+fract(seed*vec2(36.29,12.49));
+  vec3 tex=swatch45(uv,vec2(1.,1.-panels),1.48*blur/width);
+  float light=dot(tex,vec3(.21,.72,.07));
+  float gain=clamp(.63+light*1.6,.5,1.48);
+  return mix(cap,cap*gain+tex*.037,visibility*(.67+.22*panels));
+}
 #endif
 float edge41(vec2 p,vec2 b,float aa){
   vec2 d=abs(p)-b;
@@ -143,11 +199,23 @@ vec3 glass41(vec3 reflected, float fresnel, float r, vec2 cell, vec2 p, float aa
   }
   float mirror=clamp(.33+.5*fresnel+.14*r-.21*lamp,.15,.94);
   vec3 glaze=mix(vec3(.71,.86,1.02),vec3(.88,.99,.935),seed);
+  #ifdef FA_PLATES45
+    // The atlas modulates the sky reflection. Preserve the illuminated
+    // interior and real viewing-angle dependence as the camera moves.
+    if(valid45()){
+      vec3 panel45=panes45(cell,seed,aa*3.4,1.);
+      outside*=clamp(vec3(.68)+panel45*1.55,vec3(.66),vec3(1.43));
+    }
+  #endif
   return mix(room,outside*glaze,mirror);
 }
 
 // Close surface pass above existing roof colour and hardware. Texture
 // coordinates are anchored to the building's long axis, never to the eye.
+vec2 skylightGrid45(float seed){
+  // Keep distant louvers and close glazing on the same roof modules.
+  return vec2(8.8+11.9*fract(342.1*seed),10.7+9.3*fract(814.9*seed));
+}
 vec3 coping42(vec3 cap,vec2 p,float type,float seed,float blur,float night){
   bool tile=type==4.,metal=type==2.;
   vec2 surface=tile?vec2(1.,1.):metal?vec2(0.,0.):vec2(0.,1.);
@@ -167,7 +235,7 @@ vec3 coping42(vec3 cap,vec2 p,float type,float seed,float blur,float night){
     float seam=grid41(p.x*1.25,.064,blur*1.25);
     float rivets=grid41(p.y*1.61,.035,blur*1.61)*seam;
     detail*=1.-.29*seam+.27*edge-.47*rivets;
-    vec2 scale=vec2(9.6,12.);
+    vec2 scale=skylightGrid45(seed);
     vec2 frame=(fract(p/scale+.5+vec2(.5,.23))-.5)*scale;
     float shade=edge41(frame+vec2(.19,-.24),vec2(.93,3.77),.24+blur);
     float flashing=edge41(frame,vec2(.91,3.78),blur);
@@ -211,6 +279,12 @@ vec3 front41(vec3 coat,vec2 p,float width,float height,float type,float seed,
   float glow=1.-.93*night;
   vec2 tile=cargo?vec2(0.,0.):vec2(type==3.?1.:0.,type==3.?0.:1.);
   vec3 wall=surface42(coat,p+vec2(13.23*seed,0.),tile,blur,office?.26:.76);
+  #ifdef FA_PLATES45
+    if(!office&&type!=3.&&valid45()){
+      vec3 stone45=swatch45(p/vec2(10.,8.)+seed,vec2(1.),blur*.16);
+      wall*=clamp(vec3(.74)+stone45*1.25,vec3(.63),vec3(1.34));
+    }
+  #endif
   float fade=1.-smoothstep(.12,.45,blur);
   // Anchor finish variation to the concrete bays and edge drainage.
   float wet=faHash(vec2(floor(p.x*3.),floor(seed*443.)));
@@ -230,7 +304,17 @@ vec3 front41(vec3 coat,vec2 p,float width,float height,float type,float seed,
     wall*=1.-.69*seal;
     vec3 roller=mix(vec3(.123,.156,.176),vec3(.384,.411,.417),course);
     roller*=1.-.35*slats-.27*smoothstep(.28,.52,center.y);
+    // Recessed loading bays, plinth and rain streaks break up long
+    // industrial walls. The seed and bay never depend on the camera.
+    float bay45=faHash(vec2(floor(cell.x),floor(293.*seed)));
+    float open45=step(.77,bay45)*smoothstep(.2,.8,top/height);
+    roller*=.74+.39*bay45;
+    roller*=1.-open45*(1.-smoothstep(2.55,2.83,p.y))*.88;
     wall=mix(wall,roller*glow,door);
+    wall*=.92+.15*bay45-.34*(1.-smoothstep(.2,1.3,p.y))
+      -.21*grid41(cell.x,.036,aa)-.13*grid41((top-3.28)/3.35,.022,blur*.298);
+    float drain45=(1.-smoothstep(.024+aa,.042+aa,abs(q.x-.455)))*step(.61,bay45);
+    wall*=1.-drain45*.31-.34*step(.01,top)*(1.-smoothstep(.08,.58,top));
     vec3 band=mix(vec3(.57,.19,.047),vec3(.037,.155,.264),step(.6,course));
     wall=mix(wall,band*glow,edge41(vec2(0.,top-.68),vec2(2.,.18),blur));
     aperture=vec2(q.x,(1.93-top)*.76);
@@ -319,9 +403,12 @@ export function mappedMaterial41(c,sky){
   if(sky)material.defines={SKY41:1}
   const atlas=materialMap42('facade')
   if(atlas)material.defines={...material.defines,FA_MATERIAL42:1}
+  const fronts45=plates45(c)
+  if(fronts45)material.defines={...material.defines,FA_PLATES45:1}
   material.onBeforeCompile=s=>{
     if(sky)s.uniforms.sky41={value:sky}
     if(atlas)s.uniforms.materials42={value:atlas}
+    if(fronts45)s.uniforms.fronts45={value:fronts45}
     s.uniforms.walls41={value:kit.walls.map(rgb=>new T.Color(rgb))}
     s.uniforms.roofs41={value:kit.roofs.map(rgb=>new T.Color(rgb))}
     s.uniforms.sun41={value:new T.Vector3(...airportLight37(c).direction)}
@@ -391,13 +478,64 @@ export function mappedMaterial41(c,sky){
           vec3 detail=deck41(cap,p,local41.z,blur);
           cap=mix(cap,coping42(detail,p,type,seed,blur,night41),near41);
         }
+        #ifdef FA_PLATES45
+          cap=roof45(cap,p,type,seed,blur);
+          if(type==2.&&valid45()){
+            // Wide panels retain a readable change in pitch after the
+            // sub-metre seams and raised skylights have left the near LOD.
+            float span45=mix(13.,24.,fract(seed*42.19));
+            float run45=p.y/span45+.5;
+            float edge45=blur/span45;
+            float slope45=smoothstep(.5-edge45,.5+edge45,fract(run45));
+            float drain45=grid41(run45,.018,edge45);
+            float ridge45=grid41(run45-.5,.014,edge45);
+            float gain45=mix(.88,1.095,slope45)+.1*ridge45-.36*drain45;
+            vec2 scale45=skylightGrid45(seed);
+            float panel45=grid41(p.x/scale45.x,1./scale45.x,blur/scale45.x);
+            float vents45=grid41(p.y/scale45.y+.23,3.78/scale45.y,blur/scale45.y);
+            float skylight45=panel45*vents45*(1.-near41*(1.-smoothstep(.12,.43,blur)));
+            cap*=mix(1.,gain45,1.-smoothstep(.087,.26,edge45));
+            cap=mix(cap,vec3(.062,.122,.151),.64*skylight45);
+          }
+        #endif
         finish=cap*glow;
       }else{
         vec2 district=p/vec2(type==1.?2.1:3.6,3.25);
         float fd=1.-smoothstep(.38,2.1,blur);
+        float masonry45=1.-smoothstep(820.,2980.,length(eye41));
         float light=step(.73,faHash(floor(district)+floor(seed*73.)));
         float band=grid41(district.y-.49,.28,blur*.29)*grid41(district.x-.5,.29,blur*.29);
         vec3 distant=finish*glow*(.69+.18*seed-.37*band);
+        #ifdef FA_PLATES45
+          // Project whole windows at a scale consistent with the close
+          // procedural interiors. Short or blind walls retain their cladding.
+          if(masonry45>.001&&near41<1.&&local41.z>1.4&&valid45()){
+            bool office45=type==1.;
+            float course45=fract(seed*19.033);
+            float gap45=office45?1.61+.81*course45:3.2+1.41*course45;
+            float floors45=max(1.,floor(id41.x/(office45?3.62+.61*course45:3.+.35*course45)+.41));
+            vec2 lattice45=p*vec2(max(1.,floor(local41.z/gap45+.5)),floors45)/max(vec2(.1),vec2(local41.z,id41.x));
+            vec3 cladding45=type==2. ? swatch45(p*.073+seed,vec2(1.),blur*.12):
+              panes45(lattice45,seed,blur,float(office45));
+            vec3 tinted45=cladding45*(vec3(.52)+finish*1.2);
+            float baseShadow45=.67+.33*smoothstep(.1,3.4,p.y);
+            distant=mix(distant,tinted45*glow,masonry45*(office45?.74:type==2.?.37:.54))*baseShadow45;
+            float soffit45=smoothstep(id41.x-1.25-blur,id41.x-.13+blur,p.y);
+            distant*=1.-.29*soffit45;
+            // Keep loading bays on the long, industrial elevations legible
+            // after fine window lines and roof hardware blend into the mip.
+            if(type==2.&&local41.z>12.&&id41.x>4.8){
+              float count45=max(1.,floor(local41.z/(7.25+2.6*course45)+.5));
+              vec2 bay45=vec2(fract(p.x*count45/local41.z)-.5,p.y/4.6-.5);
+              float doors45=edge41(bay45,vec2(.366,.49),.14*blur);
+              float lintel45=edge41(vec2(bay45.x,id41.x-.85-p.y),vec2(.51,.42),blur);
+              vec3 stripe45=mix(vec3(.42,.15,.061),vec3(.042,.165,.211),step(.6,course45));
+              distant=mix(distant,stripe45*glow,.78*lintel45*masonry45);
+              float rib45=grid41(p.x*count45/local41.z,.031,.14*blur);
+              distant*=1.-(.56*doors45+.26*rib45)*masonry45;
+            }
+          }
+        #endif
         distant+=vec3(.69,.416,.208)*night41*(.017+fd*band*light);
         if(near41>.0){
           vec3 eye=normalize(eye41),ray=reflect(eye,face41);

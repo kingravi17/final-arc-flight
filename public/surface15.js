@@ -150,6 +150,40 @@ export function meadow22() {
 export function usesParcels27(c){
   return c.time==='Night' || ['DXB','DOH','DEL','BOM','COK','HYD','CCU','BLR','GOI','MAA','JAI','AMD'].includes(c.a.id)
 }
+// High-frequency sources are introduced only by an explicit flight or tour.
+// A touch display decodes 1/4 the pixels. One decoded sheet is shared by all
+// materials and by streamed blocks. A failed fetch leaves the old shader intact.
+export function sourceTier45(){
+  const device=globalThis.navigator
+  if(device?.connection?.saveData)return 0
+  return (device?.deviceMemory||8)<=4 ||
+    globalThis.matchMedia?.('(pointer:coarse)')?.matches ? 1024 : 2048
+}
+const sheets45=new Map()
+const download45=new Map()
+export function sheet45(name){return sheets45.get(name)}
+export function incoming45(name){return download45.get(name)}
+export function load45(name){
+  if(!['ground45','facades45'].includes(name))throw Error('Unknown scenery sheet')
+  if(sheets45.has(name))return Promise.resolve(sheets45.get(name))
+  if(download45.has(name))return download45.get(name)
+  const tier=sourceTier45()
+  if(!tier||typeof Image==='undefined')return Promise.resolve(null)
+  const get=async size=>{
+    const file=name+(size===1024?'-1':'')
+    const img=await terrainSource(file)
+    if(img && img.naturalWidth===size && img.naturalHeight===size)return img
+    sourceCache.delete(file)
+    return null
+  }
+  const job=get(tier).then(img=>img||(tier===2048?get(1024):null))
+    .then(img=>{
+      if(img)sheets45.set(name,img)
+      return img
+    }).finally(()=>download45.delete(name))
+  download45.set(name,job)
+  return job
+}
 export function prepareTerrain(c) {
   const jobs = [
     groundReady,
@@ -165,7 +199,10 @@ export function prepareTerrain(c) {
     for (const name of wallSources) jobs.push(terrainSource(name))
   if (c?.a?.id && !c.carrier && !c.overflight) jobs.push(prepareDistrict28())
   if (c?.a?.id && usesParcels27(c)) jobs.push(prepareParcels27())
-  if (c?.time !== 'Night') jobs.push(terraces25(),scrub26())
+  const onLand=!!c?.a?.id&&!c.carrier&&!c.hudson
+  if(onLand)jobs.push(load45('facades45'))
+  if (c?.time !== 'Night') jobs.push(terraces25(),
+    onLand?load45('ground45').then(img=>img||scrub26()):scrub26())
   return Promise.all(jobs)
 }
 
@@ -279,11 +316,11 @@ export const airfieldDetail = `
    float windrow22=(grassFine.g-.44)*micro+(grassFine.r-.44)*.32;
    float cover22=smoothstep(.26,.73,grassWide.g-.43*bare22+.19*meadowWarp20.y);
    float dried22=smoothstep(.40,.70,grassWide.b-.31*soil22+.22*meadowClump20.x+.095*arcArid);
-   float dryGrass=clamp(.24+.54*arcArid+.45*stone.r+.55*coarse.g-.48*grassWide.g,0.,1.);
+   float dryGrass=clamp(.32+.61*groundClimate44.x+.21*(stone.r-.5)+.32*(coarse.r-.5)-.32*mottling,0.,1.);
    float speckle=(grassFine.g-.44)*micro*(1.-fieldScale22*.27)+.60*mottling*midRange+.21*erosion+.24*flecks;
    float agriculture=clamp(agri*(1.-.90*airportGrass)*(1.-arcArid),0.,1.);
-   vec3 grassColor=mix(vec3(.085,.164,.042),vec3(.245,.206,.092),dryGrass);
-   grassColor*=clamp(1.+1.7*speckle+.56*(fleck.r-.5)+.39*blades,.28,1.75);
+   vec3 grassColor=mix(vec3(.075,.125,.048),vec3(.271,.182,.084),dryGrass);
+   grassColor*=clamp(1.+1.19*speckle+.26*(fleck.r-.5)+.26*blades,.52,1.49);
    grassColor*=1.+mowing*airportGrass;
    // Warm, exposed soil and cooler growth share the same baked relief.
    // Preserve the drier climate at arid aerodromes.
@@ -321,7 +358,7 @@ export const airfieldDetail = `
                     .40*(stone.r-.5)+.28*(tuft.r-.48),-.45,.47);
    vec3 turf18 = mix(surface,earth18*contactShade,straw18);
    vec3 waterTint20=mix(vec3(1.12,1.025,.94),vec3(.74,.945,.86),damp20);
-   turf18 *= mix(waterTint20,vec3(1.20,1.036,.86),strawTint20*.88)*(1.+mottled18);
+   turf18 *= mix(waterTint20,vec3(1.15,1.031,.91),strawTint20*.88)*(1.+.65*mottled18);
    turf18 *= 1.+.33*(sod.r-.48)+.29*(greenRun20-.5)+.36*mottling;
    // A shallow drainage swale and the two wheel ruts of the maintenance
    // track run parallel to the strip. Sample the lateral footprint alone.
@@ -350,7 +387,7 @@ export const airfieldDetail = `
    float scale22=clamp(.72*mottling+.47*windrow22+.28*soil22,-.245,.27);
    turf18*=1.+fieldScale22*(scale22-.17*cutEdge22*wear21-.28*bank22*bankFade22*cover22);
    turf18=mix(turf18,worn22,fieldScale22*dried22*(.11+.47*dirty21+.22*verge18));
-   surface = mix(surface,turf18,mask18);
+   surface = mix(surface,turf18,.69*mask18);
    // Riparian shrubs and weathered gravel outside the mown airfield.
    // Do not project these over streets or airport paving.
    float natural19=unpaved18*(1.-local18)*(1.-agriculture);

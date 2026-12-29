@@ -1,3 +1,4 @@
+import {fetchTwin44,merge44} from './twin44.js'
 import {addSurvey38} from './survey38.js'
 import { extendSurvey } from './diversion34.js'
 import { clamp } from './flight.js'
@@ -5,20 +6,37 @@ import {pack39} from './packs39.js'
 const cache = new Map(),versions=new Map()
 export async function loadSite(a) {
   const revision=pack39(a.id)?.id
-  if (cache.has(a.id)&&versions.get(a.id)===revision) return cache.get(a.id)
+  if (cache.has(a.id)&&versions.get(a.id)===revision) {
+    const site=cache.get(a.id)
+    cache.delete(a.id)
+    cache.set(a.id,site)
+    return site
+  }
   versions.set(a.id,revision)
+  const layer=fetchTwin44(a.id)
   const request = import(`./site-${a.id}.js`)
     .then(({ default: data }) => addSurvey38(decode(data, a)))
-    .then(m=>{
-      if(revision&&!m.pack39&&versions.get(a.id)===revision)cache.delete(a.id)
+    .then(async m=>{
+      const data=await layer
+      if(data){
+        try{merge44(m,data)}catch(e){console.warn('Airport detail unavailable',e)}
+      }
+      if(cache.get(a.id)===request&&((revision&&!m.pack39)||(typeof document!=='undefined'&&!m.twin44)))cache.delete(a.id)
       return m
     })
     .catch((e) => {
       console.warn('Local generic scenery for ' + a.id, e)
-      cache.delete(a.id)
+      if(cache.get(a.id)===request)cache.delete(a.id)
       return null
     })
   cache.set(a.id, request)
+  // A decoded city can contain tens of thousands of footprints. Keep both ends
+  // of a route and the next airport while it is loading.
+  if(cache.size>3){
+    const oldest=cache.keys().next().value
+    cache.delete(oldest)
+    versions.delete(oldest)
+  }
   return request
 }
 function decode(data, a) {

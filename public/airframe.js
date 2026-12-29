@@ -2,6 +2,7 @@ import * as T from './three.js'
 import {
   fleetPaint42, tailSkin42, finMesh42, finPoint42, pearl42, riverSkin42, riverWing42, riverCowl42,
   riverMount42, riverTail42, riverApu42, riverGlass42, riverFan42,
+  serviceCoat44, servicePaint44, serviceCoordinates44,
 } from './hudsonJet42.js'
 import { mergeGeometries } from './three.js'
 
@@ -127,7 +128,7 @@ function livery(profile, kit) {
 function uploadLivery(sheet) {
   const map = new T.CanvasTexture(sheet)
   map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 4
+  map.anisotropy = sheet.width === 4096 ? 8 : 4
   return map
 }
 
@@ -308,7 +309,10 @@ export function airliner(profile, c, preset) {
     lamps = [],
     wheels = [],
     tabs = []
-  if (kit) jet.userData.livery42 = kit.kind
+  if (kit) {
+    jet.userData.livery42 = kit.kind
+    jet.userData.skinWidth44 = kit.width
+  }
   if (beacon) jet.add(beacon)
   let output = parts
   const white = kit ? kit.pearl : 0xe6edf2,
@@ -366,7 +370,7 @@ export function airliner(profile, c, preset) {
     paint(g, c)
   }
   function shell(x, y, rings, c) {
-    const segments = full ? 36 : 20
+    const segments = kit?.width === 4096 ? 42 : full ? 36 : 20
     for (let j = 1; j < rings.length; j++) {
       const [z1, a, h1 = 0] = rings[j - 1],
         [z2, b, h2 = 0] = rings[j]
@@ -519,6 +523,13 @@ export function airliner(profile, c, preset) {
         [0.72, 1, 0xc5d0d9, -0.16, -0.54],
       ]) {
         if (a === 0.72) {
+          if (kit) {
+            const {g,setTravel}=flap44(at,l,r)
+            const flap=new T.Mesh(g,panelCoat)
+            jet.add(flap)
+            tabs.push([flap,null,l>10?s:0,setTravel])
+            continue
+          }
           const root = at(l, a, ya),
             edge = at(r, a, ya)
           const panel = new T.BufferGeometry()
@@ -538,6 +549,12 @@ export function airliner(profile, c, preset) {
           const flap = new T.Mesh(panel, panelCoat)
           jet.add(flap)
           tabs.push([flap, points, l > 10 ? s : 0])
+        } else if (kit && a === 0) {
+          const nose=[[0,-.13],[.006,-.082],[.017,-.039],[.038,-.004],[.065,.02]]
+          for(let i=1;i<nose.length;i++){
+            const [t,y]=nose[i-1],[u,h]=nose[i]
+            skin(i<3?alloy:col,at(l,t,y),at(r,t,y),at(r,u,h),at(l,u,h))
+          }
         } else skin(col, at(l, a, ya), at(r, a, ya), at(r, b, yb), at(l, b, yb))
       }
       skin(
@@ -547,7 +564,7 @@ export function airliner(profile, c, preset) {
         at(r, 0.72, -0.18),
         at(l, 0.72, -0.18),
       )
-      skin(
+      if(!kit)skin(
         steel,
         at(l, 0.72, -0.16),
         at(l + 0.065, 0.72, -0.16),
@@ -580,7 +597,12 @@ export function airliner(profile, c, preset) {
         at(a + 0.033, 0.626, 0.013),
         at(a, 0.626, 0.013),
       )
-      if (j < 4) {
+      if (kit) {
+        // The rail hangs under the fixed wing. Its aft canoe is attached
+        // to the moving flap, so it cannot protrude through the wing skin.
+        const p = at(x, .666, -.293)
+        paint(new T.SphereGeometry(1, 10, 5).scale(.162, .145, .56),grey,...p)
+      } else if (j < 4) {
         const p = at(x, 0.77, -0.38)
         paint(
           new T.SphereGeometry(1, 12, 6).scale(0.166, 0.224, 1.52),
@@ -606,7 +628,7 @@ export function airliner(profile, c, preset) {
     panel.position.copy(pivot)
     spoilers.push([panel, hinge, s])
     jet.add(panel)
-    skin(
+    if (!kit) skin(
       alloy,
       at(1.85, 0, -0.13),
       at(17.45, 0, -0.13),
@@ -996,10 +1018,10 @@ export function airliner(profile, c, preset) {
       0,
     )
     paint(
-      new T.CylinderGeometry(0.065, 0.068, 1.75, 12).rotateZ(-s * 0.59),
+      new T.CylinderGeometry(0.065, 0.068, 1.75, 12).rotateZ(s * 0.59),
       steel,
-      2.46 * s,
-      1.86,
+      2.395 * s,
+      1.972,
       0,
     )
     paint(
@@ -1017,12 +1039,24 @@ export function airliner(profile, c, preset) {
       -14.04,
     )
     box(s * 0.105, 1.964, -14.55, 0.124, 0.192, 0.13, 0xfffbdb)
-    box(2.86 * s, 1.88, 0, 0.37, 0.82, 0.39, black)
+    if(kit){
+      // Hydraulic barrel, chrome oleo, scissor links and wheel well door.
+      paint(new T.CylinderGeometry(.165,.15,1.19,12),grey,2.86*s,2.16,0)
+      paint(new T.CylinderGeometry(.181,.181,.084,12),steel,2.86*s,1.58,0)
+      for(const end of [-1,1])
+        paint(new T.CylinderGeometry(.032,.032,.415,6).rotateX(-end*.84),alloy,
+          2.86*s,1.26+end*.137,.26)
+      for(const d of [-1,1]){
+        const p=(y,z)=>[(3.06+(2.72-y)*.087+d*.016)*s,y,z]
+        skin(d===s?white:grey,p(2.73,-.44),p(2.73,.42),p(1.58,.37),p(1.42,-.22),p(1.51,-.34))
+      }
+    }else box(2.86 * s, 1.88, 0, 0.37, 0.82, 0.39, black)
     for (const x of [2.56 * s, 3.16 * s, 0.23 * s]) {
       const main = Math.abs(x) > 1,
         r = main ? 0.63 : 0.405,
         z = main ? 0 : -14.4
       paint(
+        kit && kit.width>=2048 ? tyre44(r,main ? .43 : .29) :
         new T.CylinderGeometry(r, r, main ? 0.43 : 0.29, 18).rotateZ(
           Math.PI / 2,
         ),
@@ -1114,12 +1148,19 @@ export function airliner(profile, c, preset) {
         tints.getZ(i) * (1 - shade * 0.38),
       )
   }
-  jet.add(new T.Mesh(geom, paintBody))
+  const structure=new T.Mesh(geom,paintBody)
+  jet.add(structure)
   const yawPanel = new T.Mesh(mergeGeometries(rudder), paintBody)
   const yawAxis = new T.Vector3(0, 6.82, 2.25).normalize()
   rudder.forEach((g) => g.dispose())
   yawPanel.position.set(0, 5.24, 14.13)
   jet.add(yawPanel)
+  if (kit) fitService44(kit,paintBody,panelCoat,[
+    [structure,'static'],[yawPanel,'rudder'],[gear,'gear'],
+    ...tabs.map(([m])=>[m,'flap']),
+    ...spoilers.map(([m])=>[m,'spoiler']),
+    ...elevators.map(([m])=>[m,'elevator'])
+  ])
   jet.traverse((mesh) => {
     if (!mesh.isMesh || mesh.material.isMeshBasicMaterial) return
     mesh.castShadow = full
@@ -1173,10 +1214,14 @@ export function airliner(profile, c, preset) {
         fan.rotation.z = f.sector === 1 ? f.t * 16 : f.fan || 0
       }
     }
-    for (const [mesh, points, side] of tabs) {
-      const deflection = side ? 0.16 - side * (f.stickX || 0) * 0.64 : f.flaps
+    for (const [mesh, points, side, setTravel] of tabs) {
+      const deflection = side ? 0.16 - side * (f.stickX || 0) * 0.64 : (f.flaps || 0)
       if (mesh.userData.deflection === deflection) continue
       mesh.userData.deflection = deflection
+      if(setTravel){
+        setTravel(deflection,side!==0)
+        continue
+      }
       const attr = mesh.geometry.attributes.position
       for (const i of [2, 4, 5]) {
         attr.setY(i, points[i][1] + 0.39 - 0.62 * deflection)
@@ -1195,4 +1240,117 @@ export function airliner(profile, c, preset) {
     for (const l of lamps) l.scale.setScalar(f.t % 1.13 < 0.09 ? 2.5 : 1)
   }
   return jet
+}
+
+// Draw the aircraft-specific service chart on demand. Retry keeps one
+// source canvas. Both GPU users refer to one texture and releaseScene
+// collects it through userData.grain exactly once per scene.
+let cachedPlate44
+function fitService44(kit,body,controls,parts){
+  if(kit.width<2048)return
+  const width=kit.width,key=kit.kind+':'+width
+  for(const [mesh,part] of parts){
+    const offset=part==='rudder'?[0,0,0]:mesh.position.toArray()
+    const uv=serviceCoordinates44(mesh.geometry,part,offset)
+    mesh.geometry.setAttribute('uv',new T.BufferAttribute(uv,2))
+    mesh.userData.surface44=part
+  }
+  if(typeof document==='undefined')return
+  if(cachedPlate44?.key!==key){
+    const sheet=document.createElement('canvas')
+    sheet.width=width
+    sheet.height=width/4
+    servicePaint44(sheet.getContext('2d'),width,kit)
+    cachedPlate44={key,sheet}
+  }
+  const map=new T.CanvasTexture(cachedPlate44.sheet)
+  map.colorSpace=T.NoColorSpace
+  map.name=kit.name+' • airfoil and powerplant PBR'
+  map.anisotropy=width===4096?8:4
+  serviceCoat44(body,map)
+  serviceCoat44(controls,map)
+}
+
+// Closed cross sections have a rounded nose, a spar and a thin trailing
+// edge. Rotate each station about its own hinge instead of stretching the
+// tips by a fixed vertical offset regardless of local wing chord.
+function flap44(at,l,r){
+  const points=[],hinges=[]
+  const stations=[l+.008,r-.008]
+  const section=[[.721,-.153],[.737,-.118],[.797,-.122],[.936,-.147],[1,-.167],[1,-.184],[.79,-.223],[.734,-.198]]
+  function push(side,edge){
+    const x=stations[side],[t,y]=section[edge]
+    points.push(...at(x,t,y))
+    hinges.push(...at(x,.721,-.153))
+  }
+  for(let j=0;j<section.length;j++){
+    const k=(j+1)%section.length
+    push(0,j);push(1,j);push(1,k)
+    push(1,k);push(0,k);push(0,j)
+    if(j>0&&j<section.length-1){
+      push(0,0);push(0,j);push(0,k)
+      push(1,0);push(1,k);push(1,j)
+    }
+  }
+  for(let j=0;j<5;j++){
+    const x=3.45+j*1.82
+    if(x<=l||x>=r)continue
+    const rings=[[.715,-.278,.115],[.775,-.30,.137],[.939,-.28,.103],[1.015,-.24,.068],[1.079,-.222,.012]]
+    const point=(station,k)=>{
+      const [t,y,r]=rings[station],angle=k*Math.PI/4
+      // Fairing rings are perpendicular to aircraft travel, not wing sweep.
+      const a=at(x,t,y+Math.cos(angle)*r)
+      a[0]+=Math.sin(angle)*r
+      points.push(...a)
+      hinges.push(...at(x,.721,-.153))
+    }
+    for(let n=1;n<rings.length;n++)for(let k=0;k<8;k++){
+      point(n-1,k);point(n,k);point(n,k+1)
+      point(n-1,k);point(n,k+1);point(n-1,k+1)
+    }
+  }
+  const g=new T.BufferGeometry()
+  const attr=new T.Float32BufferAttribute(points,3)
+  g.setAttribute('position',attr)
+  g.computeVertexNormals()
+  function setTravel(amount,outer){
+    const pitch=outer?amount*.52:Math.max(0,amount)*.58
+    const c=Math.cos(pitch),s=Math.sin(pitch)
+    const run=outer?0:.21*amount,drop=outer?0:.052*amount
+    for(let i=0;i<points.length;i+=3){
+      const y=points[i+1]-hinges[i+1],z=points[i+2]-hinges[i+2]
+      attr.setY(i/3,hinges[i+1]+y*c-z*s-drop)
+      attr.setZ(i/3,hinges[i+2]+y*s+z*c+run)
+    }
+    attr.needsUpdate=true
+    g.computeVertexNormals()
+    g.boundingSphere=null
+  }
+  return {g,setTravel}
+}
+
+// Continuous rounded sidewalls and two recessed tread channels. Reuse the
+// original axle and rim meshes so touchdown still meets y=0 exactly.
+function tyre44(radius,width){
+  const segments=20,position=[],index=[]
+  const profile=[
+    [.47,-1],[.77,-1],[.93,-.90],[1,-.63],[1,-.3],[.966,-.21],
+    [1,-.14],[1,.14],[.966,.21],[1,.3],[1,.63],[.93,.90],[.77,1],[.47,1]
+  ]
+  for(let j=0;j<profile.length;j++){
+    const [r,x]=profile[j]
+    for(let i=0;i<segments;i++){
+      const a=i*(2*Math.PI)/segments
+      position.push(x*width*.5,Math.sin(a)*r*radius,Math.cos(a)*r*radius)
+      if(j){
+        const n=j*segments+i,k=j*segments+(i+1)%segments
+        index.push(n-segments,n,k-segments,k-segments,n,k)
+      }
+    }
+  }
+  const g=new T.BufferGeometry()
+  g.setAttribute('position',new T.Float32BufferAttribute(position,3))
+  g.setIndex(index)
+  g.computeVertexNormals()
+  return g
 }

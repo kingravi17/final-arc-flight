@@ -145,6 +145,7 @@ export function followTerrain(T,scene,c) {
           flatShading:true,vertexColors:true,side:T.DoubleSide,
         }))
         mesh.name='Diversion ground'
+        scene.userData?.metro45?.apply(mesh.material)
         mesh.frustumCulled=false
         scene.add(mesh)
       }

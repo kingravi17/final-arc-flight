@@ -1,0 +1,94 @@
+import {decode45} from './tiles45.js'
+import {contains44,bounds44} from './twin44.js'
+import {runwayClearance} from './collision41.js'
+import {city38} from './scene38.js'
+import {paint45} from './tilePaint45.js'
+
+export function floor45(grid,x,z){
+ const {step,i,j,w,d,y,outer}=grid
+ const u=Math.max(0,Math.min(w-1.00001,x/step-i))
+ const v=Math.max(0,Math.min(d-1.00001,z/step-j))
+ const a=Math.floor(u),b=Math.floor(v),p=a+w*b
+ const l=u-a,r=v-b
+ return outer?(l+r<1?y[p]*(1-l-r)+y[p+1]*l+y[p+w]*r:
+     y[p+1+w]*(l+r-1)+y[p+1]*(1-r)+y[p+w]*(1-l)):
+   (l<r?y[p]*(1-r)+y[p+w]*(r-l)+y[p+1+w]*l:
+     y[p]*(1-l)+y[p+1]*(l-r)+y[p+1+w]*r)
+}
+function streets(grid,corners){
+ const {step,i,j,w,d,y,outer}=grid
+ const vertices=new Float32Array(w*d*3),uv=new Float32Array(w*d*2)
+ const indices=new Uint16Array(6*(w-1)*(d-1))
+ const [x,z,u,v,,,s,t]=corners
+ const det=(u-x)*(t-z)-(v-z)*(s-x)
+ let n=0
+ for(let b=0;b<d;b++)for(let a=0;a<w;a++){
+   const X=(i+a)*step,Z=(j+b)*step,k=a+w*b
+   vertices[3*k]=X;vertices[3*k+1]=y[k]+.09;vertices[3*k+2]=-Z
+   uv[k*2]=((X-x)*(t-z)-(Z-z)*(s-x))/det
+   uv[k*2+1]=((Z-z)*(u-x)-(X-x)*(v-z))/det
+   if(b===d-1||a===w-1)continue
+   if(outer){
+     indices[n++]=k;indices[n++]=k+1;indices[n++]=k+w
+     indices[n++]=k+w;indices[n++]=k+1;indices[n++]=k+1+w
+   }else{
+     indices[n++]=k;indices[n++]=k+1;indices[n++]=k+1+w
+     indices[n++]=k;indices[n++]=k+1+w;indices[n++]=k+w
+   }
+ }
+ return {vertices,uv,indices}
+}
+function keep(data,request){
+ const {clip,phone,near,existing,strip}=request
+ const filtered=[]
+ // Include exact source rings once. The local airport crop takes precedence.
+ for(const row of data.buildings){
+   const [area,h,p]=row
+   const [x,z,u,v]=bounds44(p),X=(x+u)/2,Z=(z+v)/2
+   if(clip&&contains44(clip,X,Z)||contains44(strip,X,Z))continue
+   if(existing?.some(o=>X>=o[0]&&X<o[2]&&Z>=o[1]&&Z<o[3]))continue
+   if(Math.abs(X)<200&&Z>-5800&&Z<0&&h>Math.max(0,-Z*.032-7))continue
+   // Prefer distinctive buildings and the nearest blocks under memory pressure.
+   const distance=Math.hypot(X-request.fx,Z-request.fz)
+   const priority=(Math.sqrt(area)+Math.max(0,h)*1.9)/(1+distance/680)
+   filtered.push([priority,row])
+ }
+ const limit=phone?(near?1550:520):(near?3700:1500)
+ if(filtered.length>limit)filtered.sort((a,b)=>b[0]-a[0])
+ let left=phone?(near?11200:4500):(near?31500:11500)
+ const kept=[]
+ for(let i=0;i<filtered.length&&kept.length<limit;i++){
+   const row=filtered[i][1]
+   const count=(row[2].length+row[6].holes.reduce((sum,p)=>sum+p.length,0))/2
+   if(count>left)continue
+   left-=count
+   kept.push(row)
+ }
+ return kept
+}
+export function bake45(input,buffer){
+ const {tx,ty,frame,grid,corners,clip,strip,runways,options}=input
+ const data=decode45(buffer,frame,tx,ty)
+ const rows=keep(data,input)
+ const obstacles=[]
+ const site={id:input.id,detailBudget45:input.near?(input.phone?2300:4000):650,detail38:{buildings:rows},altitude:(x,z)=>floor45(grid,x,z)}
+ const city=city38(site,runwayClearance(runways),{add(...args){obstacles.push(args)}},()=>{})
+ const shape=city?.mesh
+ const geometry=shape?{
+   vertices:shape.attributes.position.array,indices:shape.index.array,
+   uv:shape.attributes.uv.array,normals:shape.attributes.normal.array,
+   metrics:shape.attributes.metric41.array
+ }:null
+ const drawn=new Map(city?.records.map(r=>[r[2],r[1]]))
+ data.buildings=rows.filter(row=>drawn.has(row[2]))
+ for(const row of data.buildings)row[1]=drawn.get(row[2])
+ data.exclusion45=clip
+ data.strip45=strip
+ let bitmap=null
+ // Some embedded browsers expose OffscreenCanvas but cannot transfer a
+ // 2D bitmap. Retain every visible building and its collision in that case.
+ try{bitmap=paint45(data,corners,options)}catch{}
+ const street=bitmap?streets(grid,corners):null
+ const water=data.land.filter(row=>row[0]==='water').map(row=>[row[1],row[3]])
+ return {geometry,street,bitmap,obstacles,water,roads:data.roads.length}
+}

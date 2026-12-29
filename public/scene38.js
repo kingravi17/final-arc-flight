@@ -2,18 +2,72 @@ import * as T from './three.js'
 import {cityHeight} from './collision41.js'
 import {plot41} from './facades41.js'
 
+// Reserve the upper bound for the whole batch once. Writable typed buffers
+// avoid both growing JS number arrays and a second full copy on GPU upload.
+function stream(Type,capacity){
+ const data=new Type(capacity)
+ return {
+   length:0,
+   push(...values){
+     let k=this.length
+     for(let i=0;i<values.length;i++)data[k++]=values[i]
+     this.length=k
+   },
+   finish(){
+     if(this.length>data.length)throw new RangeError('City mesh allocation exceeded')
+     // Release the spare capacity when most footprints were filtered out.
+     return this.length<data.length*.65?data.slice(0,this.length):data.subarray(0,this.length)
+   }
+ }
+}
+function reserve(buildings){
+ let sides=0,rows=0,holes=0
+ for(const row of buildings){
+   if(row[4]||row[0]<12||row[2].length<6)continue
+   rows++
+   sides+=row[2].length>>1
+   for(const hole of row[6]?.holes||[]){sides+=hole.length>>1;holes++}
+ }
+ // Each side has four wall vertices and one roof point. A simple roof
+ // needs n-2 triangles, plus two for each hole. Hips replace flat quads
+ // (+8 vertices, +2 triangles). Equipment adds two vertices per triangle.
+ const hips=Math.min(400,rows),detail=Math.min(4000,10*rows+2*sides)
+ const size=5*sides+8*hips+2*detail
+ const elements=9*sides+6*(holes-rows)+6*hips+3*detail
+ return {
+   vertices:stream(Float32Array,size*3),normals:stream(Float32Array,size*3),
+   uv:stream(Float32Array,size*2),metrics:stream(Int16Array,size*3),
+   indices:stream(size<65535?Uint16Array:Uint32Array,elements),
+   ranges:stream(Float32Array,rows*8)
+ }
+}
+
+// Preserve Three's clockwise vertex order and the same ear-cut diagonal.
+// Concave, collinear and courtyard roofs still go through ShapeGeometry.
+const triangle=[1,0,2],quad=[1,0,3,3,2,1]
+function simpleRoof(ring,sign){
+ if(ring.length===3&&sign)return triangle
+ if(ring.length!==4||!sign)return null
+ for(let i=0;i<4;i++){
+   const a=ring[i],b=ring[(i+1)%4],c=ring[(i+2)%4]
+   if(((b.x-a.x)*(c.y-b.y)-(b.y-a.y)*(c.x-b.x))*sign<=0)return null
+ }
+ return quad
+}
+
 // Construct a single indexed building mesh from surveyed rings. UVs carry
 // actual local height and a stable material variant. The signed metre grid
 // costs six bytes per vertex and is independent of site elevation.
 export function city38(m,safe,structures,occupied){
  if(!m.detail38)return null
- const records=[],vertices=[],normals=[],uv=[],indices=[],metrics=[],ranges=[]
+ const records=[],{vertices,normals,uv,indices,metrics,ranges}=reserve(m.detail38.buildings)
  const fixed=n=>Math.max(-32767,Math.min(32767,Math.round(16*n)))
  const metric=(a,b,d)=>metrics.push(fixed(a),fixed(b),fixed(d))
- let budget=4000,hips=0
+ const allowance=m.detailBudget45??4000
+ let budget=allowance,hips=0
  const cover=new Set()
  const key=(x,z)=>Math.floor(x/250)+1000*Math.floor(z/250)
- for(const [area,h,points,kind,already] of m.detail38.buildings){
+ for(const [area,h,points,kind,already,,meta] of m.detail38.buildings){
    if(already||area<12||points.length<6)continue
    const ring=[]
    let x=0,z=0,loX=Infinity,hiX=-Infinity,loZ=Infinity,hiZ=-Infinity
@@ -29,19 +83,39 @@ export function city38(m,safe,structures,occupied){
    x/=n;z/=n
    if(!safe(x,z,60)||!ring.every(v=>safe(v.x,v.y,31)))continue
    const y=m.altitude(x,z)
-   const high=cityHeight(area,h,kind,x,z,y)
+   // The airport approach retains its existing clearances. Allow tall
+   // downtown towers and elevated podiums beyond that corridor.
+   const metro=meta?.stream45&&(Math.abs(x)>500||z< -5800||z>6000)
+   const high=metro&&h>180?Math.min(900,h):cityHeight(area,h,kind,x,z,y)
    if(high<2)continue
-   const roof=y+high,low=y-Math.min(10,3+(hiZ-loZ+hiX-loX)*.05)
-   const faces=new T.ShapeGeometry(new T.Shape(ring))
-   const pos=faces.attributes.position
-   if(!faces.index?.count){faces.dispose();continue}
-   const startIndex=indices.length
-   const {style,cs,sn,plant}=plot41(m.id||'SFO',x,z,area,high,ring,budget)
+   const base=metro&&meta.base>.2&&meta.base<high-1?meta.base:0
+   const roof=y+high,low=base?y+base:y-Math.min(10,3+(hiZ-loZ+hiX-loX)*.05)
    let sign=0
    for(let i=0;i<n;i++){const a=ring[i],b=ring[(i+1)%n];sign+=a.x*b.y-b.x*a.y}
+   const holes=(meta?.holes||[]).map(p=>{
+     const q=[]
+     for(let i=0;i<p.length;i+=2)q.push(new T.Vector2(p[i],p[i+1]))
+     if(q.length&&q[0].equals(q.at(-1)))q.pop()
+     return q
+   }).filter(q=>q.length>=3)
+   let roofIndex=holes.length?null:simpleRoof(ring,sign),faces,pos
+   if(!roofIndex){
+     const shape=new T.Shape(ring)
+     for(const q of holes)shape.holes.push(new T.Shape(q))
+     faces=new T.ShapeGeometry(shape)
+     pos=faces.attributes.position
+     if(!faces.index?.count){faces.dispose();continue}
+     roofIndex=faces.index.array
+   }
+   const startIndex=indices.length
+   const plot=plot41(m.id||'SFO',x,z,area,high,ring,budget,metro)
+   const {cs,sn}=plot
+   const plant=holes.length?0:plot.plant
+   const type=({industrial:2,warehouse:2,hangar:2,commercial:1,office:1,hotel:1,greenhouse:1,school:3})[meta?.use]
+   const style=type===undefined?plot.style:type+plot.style%1
    // Up to 400 compact houses get four sloping planes. Only fan out when
    // the centre clears every side. The apex retains the original height.
-   const pitched=style>=4&&n===4&&faces.index.count===6&&hips<400&&Math.abs(x)<1500&&
+   const pitched=!holes.length&&style>=4&&n===4&&roofIndex.length===6&&hips<400&&(metro||Math.abs(x)<1500)&&
      ring.every((a,i)=>{
        const b=ring[(i+1)%n],dx=b.x-a.x,dz=b.y-a.y
        return ((z-a.y)*dx-(x-a.x)*dz)*Math.sign(sign)>1.6*Math.hypot(dx,dz)
@@ -51,14 +125,17 @@ export function city38(m,safe,structures,occupied){
    if(pitched)hips++
    else{
      const root=vertices.length/3
-     for(let i=0;i<pos.count;i++){
-       const u=pos.getX(i)-x,v=pos.getY(i)-z
-       vertices.push(pos.getX(i),deck,-pos.getY(i));normals.push(0,1,0);uv.push(high,style)
+     const count=pos?pos.count:n
+     for(let i=0;i<count;i++){
+       const point=ring[sign>0?n-1-i:i]
+       const X=pos?pos.getX(i):Math.fround(point.x),Z=pos?pos.getY(i):Math.fround(point.y)
+       const u=X-x,v=Z-z
+       vertices.push(X,deck,-Z);normals.push(0,1,0);uv.push(high,style)
        metric(u*cs+v*sn,v*cs-u*sn,plant)
      }
-     for(const k of faces.index.array)indices.push(root+k)
+     for(const k of roofIndex)indices.push(root+k)
    }
-   faces.dispose()
+   faces?.dispose()
    for(let i=0;i<n;i++){
      const a=ring[i],b=ring[(i+1)%n],dx=b.x-a.x,dz=b.y-a.y
      const width=Math.hypot(dx,dz),r=(sign>0?1:-1)/width,j=vertices.length/3
@@ -87,6 +164,21 @@ export function city38(m,safe,structures,occupied){
        else indices.push(p,p+1,p+2,p,p+2,p+3)
      }
    }
+   // Courtyard walls face into the opening. Roof indices already exclude the hole.
+   for(const q of holes){
+     let winding=0
+     for(let i=0;i<q.length;i++){const a=q[i],b=q[(i+1)%q.length];winding+=a.x*b.y-a.y*b.x}
+     if(winding>0)q.reverse()
+     for(let i=0;i<q.length;i++){
+       const a=q[i],b=q[(i+1)%q.length],dx=b.x-a.x,dz=b.y-a.y
+       const w=Math.hypot(dx,dz),j=vertices.length/3
+       if(w<.001)continue
+       vertices.push(a.x,low,-a.y,b.x,low,-b.y,b.x,roof,-b.y,a.x,roof,-a.y)
+       for(let k=0;k<4;k++){normals.push(dz/w,0,dx/w);uv.push(high,style)}
+       metric(0,low-y,w);metric(w,low-y,w);metric(w,high,w);metric(0,high,w)
+       indices.push(j,j+1,j+2,j,j+2,j+3)
+     }
+   }
    if(plant){
      budget-=10+n*2
      const u=plant===2?3:1.45,v=plant===2?1.35:.8
@@ -111,23 +203,23 @@ export function city38(m,safe,structures,occupied){
      }
    }
    const u=(loX+hiX)/2,v=(loZ+hiZ)/2
-   structures.add(u,v,hiX-loX+1,hiZ-loZ+1,roof,0,points,low)
+   structures.add(u,v,hiX-loX+1,hiZ-loZ+1,roof,0,points,low,meta?.holes)
    occupied(u,v,hiX-loX+1,hiZ-loZ+1,0,true)
    // Local WebGL coordinates. Offset and count refer to index elements,
    // including walls, roofs and any equipment inside this same footprint.
    ranges.push(loX,hiX,-hiZ,-loZ,low,roof,startIndex,indices.length-startIndex)
-   records.push([area,high,points,true])
+   records.push([area,high,points,true,meta])
    cover.add(key(x,z))
  }
  if(!records.length)return null
  const mesh=new T.BufferGeometry()
- mesh.setAttribute('position',new T.Float32BufferAttribute(vertices,3))
- mesh.setAttribute('normal',new T.Float32BufferAttribute(normals,3))
- mesh.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
- mesh.setAttribute('metric41',new T.BufferAttribute(new Int16Array(metrics),3))
+ mesh.setAttribute('position',new T.BufferAttribute(vertices.finish(),3))
+ mesh.setAttribute('normal',new T.BufferAttribute(normals.finish(),3))
+ mesh.setAttribute('uv',new T.BufferAttribute(uv.finish(),2))
+ mesh.setAttribute('metric41',new T.BufferAttribute(metrics.finish(),3))
  mesh.userData.hippedRoofs=hips
- mesh.userData.detailTriangles=4000-budget+2*hips
- mesh.userData.ranges42=new Float32Array(ranges)
- mesh.setIndex(indices)
+ mesh.userData.detailTriangles=allowance-budget+2*hips
+ mesh.userData.ranges42=ranges.finish()
+ mesh.setIndex(new T.BufferAttribute(indices.finish(),1))
  return {mesh,records,covered:(x,z)=>cover.has(key(x,z))}
 }

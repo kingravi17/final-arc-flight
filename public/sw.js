@@ -1,4 +1,4 @@
-const version = 'final-arc-v33.8.1'
+const version = 'final-arc-v33.9.0'
 const shell = [
   '/',
   '/index.html',
@@ -105,7 +105,9 @@ const shell = [
   '/app.webmanifest',
   '/icon192.png',
   '/icon512.png',
-  '/geography.js',
+  '/metro45.js','/metroSurface45.js','/metroOffsets45.js','/imagery45.js','/tiles45.js','/coverage45.js','/stream45.js','/streetMesh45.js',
+  '/cityWorker45.js','/tilePaint45.js','/lattice45.js',
+  '/survey44.html', '/survey44.css', '/survey44.js', '/geography.js', '/twin44.js', '/water44.js', '/runways44.js', '/bridges44.js',
   '/landscape.js',
   '/displays.js',
   '/cockpit.js',
@@ -147,6 +149,21 @@ self.addEventListener('message', (e) => e.ports[0]?.postMessage(version))
 self.addEventListener('fetch', (e) => {
   const u = new URL(e.request.url)
   if (e.request.method !== 'GET' || u.origin !== location.origin) return
+  if(/^\/v45-\d{1,5}-\d{1,5}\.bin$/.test(u.pathname)){
+    e.respondWith((async()=>{
+      const cache=await caches.open(version+'-districts')
+      const stored=await cache.match(u.pathname)
+      if(stored)return stored
+      const response=await fetch(e.request)
+      if(response.ok)try{
+        await cache.put(u.pathname,response.clone())
+        const keys=await cache.keys()
+        for(const k of keys.slice(0,Math.max(0,keys.length-32)))await cache.delete(k)
+      }catch{}
+      return response
+    })())
+    return
+  }
   if(/^\/scenery\/20\d\d-\d\d-\d\d\/[a-f0-9]{64}\/(map\.json|ground\.webp|poster\.webp)$/.test(u.pathname)){
     e.respondWith((async()=>{
       const cache=await caches.open(version+'-maps')
@@ -165,6 +182,9 @@ self.addEventListener('fetch', (e) => {
     return
   }
   const site =
+    /^\/metro45-[A-Z]{3}\.webp$/.test(u.pathname) ||
+    /^\/(ground|facades)45(-1)?\.webp$/.test(u.pathname) ||
+    /^\/twin44-[A-Z]{3}\.json$/.test(u.pathname) ||
     /^\/(canopy|erosion|facade|paving|splash|riverNormals)42(-lite)?\.webp$/.test(u.pathname) ||
     /^\/(?:aerial|detail)38-(?:HYD|SFO|ZRH)\.(?:js|webp)$/.test(u.pathname) ||
     /^\/still38-(?:HYD|SFO|ZRH)\.webp$/.test(u.pathname) ||

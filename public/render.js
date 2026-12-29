@@ -24,6 +24,7 @@ import {
 import { airframe } from './fleet.js'
 import { traffic } from './traffic.js'
 import { airliner } from './airframe.js'
+import {streaming45} from './stream45.js'
 import { buildWorld } from './environment.js'
 import { papi, clamp, windAt } from './flight.js'
 import { chaseBearing, draw as basic } from './scene.js'
@@ -214,6 +215,7 @@ export function releaseScene(scene) {
 }
 let navalScene, navalKey
 function clearLand() {
+  level?.districts?.dispose()
   level?.vapour?.dispose()
   level?.mist?.dispose()
   level?.rig.dispose()
@@ -228,6 +230,7 @@ function build(c, key, preset) {
   clearDeck()
   clearLand()
   const scene = new T.Scene()
+  scene.userData.uhd44=preset==='uhd'
   if (c.sortie?.scene) scene.userData.ops26 = c.sortie.scene(T,scene,c)
   const terrain = buildWorld(c, scene),
     profile = airframe(c),
@@ -347,6 +350,7 @@ function build(c, key, preset) {
   }
   level = {
     fringe: c.hudson ? null : followTerrain(T, scene, c),
+    districts: c.camera44 || c.overflight ? null : streaming45(c,scene,preset),
     optics: surfaceOptics(terrain, jet, c, profile),
     rig: lightRig(scene, c, engine, terrain, jet, preset),
     mist: c.wet && c.sector !== 1 ? sprayTexture() : null,
@@ -381,6 +385,8 @@ export function sceneKey(c) {
     !!c.takeoff,
     !!c.geo,
     c.geo?.pack39?.id || '',
+    c.geo?.twin44?.source?.date || '',
+    !!c.city45,!!c.online45,!!c.camera44,
     c.a.id,
     c.a.hdg,
     c.date,
@@ -475,6 +481,8 @@ export async function prepareFlight(c, f, preset, notify) {
       .getContext()
       .getExtension('KHR_parallel_shader_compile')
     const promises = parallel ? lens.precompile(level, preset) : []
+    const districtStart=level.districts?.start(f)
+    if(districtStart)promises.push(districtStart)
     if (parallel && c.pilotView)
       promises.push(prepareCabin(engine, scene.environment))
     // A WebView may lose its GPU context while hidden. Don't leave the
@@ -535,7 +543,7 @@ export function draw(
     if (!w || !h) return
     const aspect = w / h
     const budget = pixelBudget(w, h, devicePixelRatio, quality, view === 1 && !hero,
-      preset, !hero && mobileInput.matches)
+      preset, !hero && mobileInput.matches && !(preset==='uhd' && navigator.deviceMemory>=8 && Math.min(screen.width,screen.height)>=720))
     const W = Math.round(w * budget.display), H = Math.round(h * budget.display)
     const sceneW = Math.round(w * budget.world), sceneH = Math.round(h * budget.world)
     if (engine.domElement.width !== W || engine.domElement.height !== H)
@@ -598,7 +606,10 @@ export function draw(
     const yaw = -(f.heading || 0) * rad,
       pitch = (f.attitude ?? f.pitch + 2.4) * rad
     jet.position.set(x, y - (f.hullDrop ?? 0), z)
-    if (!hero) level.fringe?.(f)
+    if (!hero) {
+      level.fringe?.(f)
+      level.districts?.advance(f)
+    }
     scene.userData.ops26?.(f)
     jet.rotation.set(pitch, yaw, -f.roll * rad, 'YXZ')
     jet.visible = view !== 1
@@ -799,6 +810,16 @@ export function draw(
       else level.traffic?.(f,view,camera,aspect)
       flyoverCamera(camera,pose,aspect)
     }else level.traffic?.(f, hero ? view : 0, camera, aspect)
+    if(hero && view===10 && c.camera44){
+      const {x,z,h:focusHeight,yaw,tilt,range}=c.camera44
+      const flat=range*Math.cos(tilt)
+      camera.fov=46
+      camera.near=Math.max(.4,Math.min(6,range*.003))
+      camera.zoom=1
+      camera.position.set(x+Math.sin(yaw)*flat,focusHeight+Math.sin(tilt)*range,-z+Math.cos(yaw)*flat)
+      camera.lookAt(x,focusHeight,-z)
+      camera.setViewOffset(w,h,0,h*(aspect<1?.115:.04),w,h)
+    }
     if (f.hit41) level.wallFx.update(f, c, camera, aspect)
     ramp?.reflect(camera, hero && view === 3)
     camera.updateProjectionMatrix()

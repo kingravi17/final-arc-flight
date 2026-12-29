@@ -1,0 +1,16 @@
+{
+  "version": "45.1",
+  "device": "cuda:0",
+  "gpu": true,
+  "source_size": 2048,
+  "device_name": "Tesla T4",
+  "files": {
+    "ground45.webp": "f10b0d2577ec04c628a0bd7a7e8efb65e5e09569b2d67a7d18edd5e9b3d58ebc",
+    "ground45-1.webp": "75059c56c949e2a001e9c52e2db97a3a15dddd621f5dce9b654b6fb127dbf54c",
+    "facades45.webp": "a511daab6796a24e4d01d429a0519b564d0f76d2c100226349c39994110a77b6",
+    "facades45-1.webp": "1b449ec83a0ec8d59810ac0258dcb22e1fd3a4cc090e800fee33a22425fdf9c6"
+  },
+  "elapsed": 7.24,
+  "source_sha256": "4eba53fb2e0ca4bd5aca46752dcad9071ce139525360e397a2b791ef8dc83d68",
+  "kernel_version": 1
+}

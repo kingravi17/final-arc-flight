@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0a1722">
+<title>Airport survey · Final Arc</title>
+<link rel="icon" href="icon192.png">
+<link rel="stylesheet" href="survey44.css">
+</head>
+<body>
+<canvas id="world" aria-label="3D airport view. Drag to orbit or use the angle controls."></canvas>
+<header>
+<a href="index.html" class="back">‹ Final Arc</a>
+<select id="airport" aria-label="Airport"></select>
+<select id="quality" aria-label="Render quality"><option value="auto">Auto</option><option value="high">High</option></select>
+</header>
+<main>
+<section>
+<div class="tag" id="status" role="status">Loading airport…</div>
+<h1 id="label">Airport survey</h1>
+<p id="note"></p>
+<div class="controls">
+<select id="point" aria-label="Viewpoint"><option value="airport">Airfield</option><option value="final">On final</option><option value="terminal">Terminal</option><option value="town">Neighbourhood</option></select>
+<select id="time" aria-label="Time of day"><option>Day</option><option>Dusk</option><option>Night</option></select>
+<button aria-label="Zoom in" id="closer">+</button><button aria-label="Zoom out" id="further">−</button>
+</div>
+<a class="atlas fly" id="fly" href="index.html">Land here ↗</a><a class="atlas fly" id="cityFly" href="index.html">Fly over city ↗</a> <a class="atlas" id="atlas" href="city44.html">Explore city in 3D · Online ↗</a>
+<details>
+<summary>Inspect map data</summary>
+<label>Orbit<input id="orbit" type="range" min="-180" max="180" step="1" value="-32"></label>
+<label>Elevation<input id="tilt" type="range" min="7" max="89" value="38"></label>
+<label>Search<input id="search" type="search" placeholder="OSM ID or building type" maxlength="80"></label>
+<label>Building<select id="building"></select></label>
+<div class="paging"><button id="prev" aria-label="Previous buildings">‹</button><span id="count" aria-live="polite"></span><button id="next" aria-label="Next buildings">›</button></div>
+<p id="source"></p>
+<a id="object" target="_blank" rel="noopener" hidden>View original outline ↗</a>
+<a id="data" download>Download map</a>
+</details>
+</section>
+<footer><span id="output"></span> · <a href="credits.html">© OpenStreetMap contributors and other sources</a></footer>
+</main>
+<script type="module" src="survey44.js"></script>
+</body></html>

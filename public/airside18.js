@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {width44} from './runways44.js'
 import { airfieldLights } from './field14.js'
 
 // Keep only nearby segments. Taxiway coordinates and longitudinal stations
@@ -125,10 +126,10 @@ function signs(scene, texture, boards) {
 }
 
 export function airside(c, scene, texture, lamps, marks) {
-  const side = scene.userData.apron?.side
+  const side = c.geo?.twin44 ? null : scene.userData.apron?.side
   const { exits, dry, free, onExit } = layout(c, side)
   const { len, rwy } = c.a
-  const mounts = airfieldLights(len, lamps, marks, onExit)
+  const mounts = airfieldLights(len, lamps, marks, onExit,width44(c.a))
   if (c.overflight) return { mounts }
   const boards = []
   const steel = 0x8c9799,

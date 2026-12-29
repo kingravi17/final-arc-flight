@@ -413,18 +413,23 @@ export function riverWing42(s,at,skin,steel,kit=hudsonInk42){
   }
   // Three-sided wingtip sail with a rolled leading edge. Its inboard and
   // outboard panels narrow differently, giving chase view a visible silhouette.
+  // Distinct wingtip silhouettes within the fleet's existing clearance box.
+  const regional=kit.kind==='regional',cargo=kit.kind==='cargo'
+  const tip=regional?6.41:cargo?6.83:7.2
+  const reach=regional?.72:cargo?.99:.87
+  const sweep=regional?5.41:cargo?6.39:5.7
   function sail(h,t,d){
-    const root=at(17.4,t,-.05-.47*t)
+    const root=at(17.4,t,-.12-.056*t)
     return [
-      s*(17.4+h*.87+d*(.151-.105*h)),
-      root[1]*(1-h)+(7.2-.015*t)*h,
-      root[2]*(1-h)+(5.7+.585*t)*h,
+      s*(17.4+h*reach+d*(.117-.085*h)),
+      root[1]*(1-h)+(tip-.015*t)*h,
+      root[2]*(1-h)+(sweep+.585*t)*h,
     ]
   }
   for(const d of [-1,1]){
     for(const [a,b,col] of [[0,.54,navy],[.54,.585,pearl],[.585,.83,aqua],[.83,.95,navy],[.95,1,aqua]]){
-      const bias=.09
-      skin(col,sail(a,0,d),sail(b,0,d),sail(b+(1-b)*bias,1,d),sail(a+(1-a)*bias,1,d))
+      const aft=h=>h===0?0:h+(1-h)*.09
+      skin(col,sail(a,0,d),sail(b,0,d),sail(aft(b),1,d),sail(aft(a),1,d))
     }
     skin(steel,sail(0,0,d),sail(1,0,d),sail(1,.05,d*1.07),sail(0,.05,d*1.07))
     skin(pearl,sail(.287,.115,d*1.08),sail(.488,.83,d*1.08),sail(.254,.575,d*1.08))
@@ -661,5 +666,196 @@ export function finMesh42(pos,norm,uv,index){
         else index.push(a,c,b,c,d,b)
       }
     }
+  }
+}
+
+// Paint the wing box, powered surfaces, nacelles and empennage into one
+// linear data texture. R controls base tone, G microsurface roughness,
+// B the relief of countersunk fasteners, latches and inspection doors.
+// This atlas is separate from the full-resolution fuselage graphics.
+export function servicePaint44(g,width,kit){
+  const seed={hudson:31,passenger:11,regional:43,cargo:73}[kit.kind]||11
+  let state=seed
+  const rand=()=>((state=Math.imul(state,1664525)+1013904223>>>0)/4294967296)
+  g.save()
+  g.scale(width/4096,width/4096)
+  const steel='#86a093',joint='#4f9b37',ink='#2e8a58',edge='#b16cb9',silver='#9b6090'
+  const rect=(x,y,w,h,c)=>{g.fillStyle=c;g.fillRect(x,y,w,h)}
+  const line=(x,y,x2,y2,c,w=2,d=[])=>{
+    g.strokeStyle=c;g.lineWidth=w;g.setLineDash(d)
+    g.beginPath();g.moveTo(x,y);g.lineTo(x2,y2);g.stroke()
+  }
+  function panel(x,y,w,h,r){
+    g.setLineDash([])
+    g.beginPath();g.roundRect(x,y,w,h,r)
+    g.fillStyle=steel;g.fill()
+    g.lineWidth=4;g.strokeStyle=edge;g.stroke()
+    g.lineWidth=2;g.strokeStyle=joint;g.stroke()
+    for(const y0 of [y+6,y+h-6])line(x+r,y0,x+w-r,y0,ink,3,[2,15])
+  }
+  function stencil(text,x,y,size=16){
+    g.fillStyle=ink;g.textAlign='center';g.font='bold '+size+'px Arial'
+    g.fillText(text,x,y)
+  }
+  // The first 16 pixels are neutral for airframe parts without service UVs.
+  rect(0,0,4096,1024,'#808080')
+  const ribX=x=>24+(x-1.30)/16.15*4048
+  const chord=t=>16+t*584
+  const ribs=[1.34,2.52,3.48,4.42,5.35,6.29,7.17,8.13,9.03,9.96,10.86,11.76,12.68,13.57,14.54,15.48,16.36,17.40]
+  for(let i=0;i<ribs.length-1;i++){
+    const x=ribX(ribs[i]),w=ribX(ribs[i+1])-x
+    for(const [t,h] of [[.068,.092],[.16,.28],[.446,.175],[.63,.087],[.733,.26]]){
+      const base=121+Math.round(rand()*13)
+      rect(x,chord(t),w,584*h,'rgb('+base+','+Math.round(94+rand()*60)+',128)')
+    }
+    line(x,24,x,596,joint,2.6)
+    line(x-2,24,x-2,596,edge,1.5)
+    for(const sign of [-1,1])line(x+sign*7,24,x+sign*7,595,ink,2.7,[2,9])
+    if(i>0&&i<16){
+      panel(x+w*.36,161,62,39,14)
+      rect(x+w*.36+23,176,17,6,ink)
+      panel(x+w*.52,308,44,29,11)
+      if(i%2===1)for(let k=0;k<3;k++)line(x+w*.5+k*10,518,x+w*.5+k*10-5,532,ink,5)
+      if(i>3&&i<12)for(let k=0;k<4;k++)rect(x+43+k*26,407,20,10,silver)
+    }
+  }
+  for(const t of [.066,.16,.22,.439,.625,.718,.729,.954]){
+    const y=chord(t)
+    line(28,y,4062,y,joint,t===.718?5:2)
+    line(28,y+2,4062,y+2,edge,1.5)
+    line(29,y+7,4062,y+7,ink,3,[2,13])
+  }
+  // Rescue arrows and textured non-slip walkway that follows the wing sweep.
+  rect(ribX(2.04),chord(.174),167,225,'#4eb06e')
+  for(let i=0;i<9;i++)rect(ribX(2.08),130+i*22,149,8,'#729678')
+  for(let i=0;i<3;i++){
+    const x=405+i*83
+    line(x,185,x+31,215,ink,9)
+    line(x+31,215,x+4,237,ink,9)
+  }
+  line(403,230,1871,230,ink,5)
+  stencil('WALKWAY',866,218,19)
+  stencil(kit.reg,2927,208,74)
+  // Nacelle unwrap. Leading lip, fan case latch track and reverser frame.
+  for(let i=0;i<24;i++){
+    const x=32+i*82
+    rect(x,644,82,350,i%3===0?'#847780':'#7d8880')
+    line(x,646,x,995,joint,2)
+    line(x+6,646,x+6,990,ink,3,[2,9])
+    if(i%3===1)panel(x+12,728,120,71,13)
+    if(i%2===1)for(let k=0;k<5;k++)rect(x+11+k*12,881,7,40,ink)
+    if(i%6===1){
+      line(x+52,777,x+67,743,ink,5)
+      line(x+67,743,x+82,777,ink,5)
+      line(x+82,777,x+52,777,ink,5)
+      rect(x+65,757,4,9,ink);rect(x+65,768,4,4,ink)
+    }
+  }
+  for(const y of [665,684,711,817,852,871,952,973]){
+    line(30,y,2003,y,joint,3);line(30,y+3,2003,y+3,edge,2)
+    line(32,y+8,2000,y+8,ink,3,[2,9])
+  }
+  // Tailplane and rudder inspection doors and trailing edge bonding strips.
+  for(let i=0;i<9;i++){
+    const x=2064+142*i
+    line(x,656,x,994,joint,2)
+    line(x+6,661,x+6,990,ink,3,[2,12])
+    if(i<8)panel(x+48,727,52,36,10)
+    if(i%3===1)rect(x+46,902,43,5,ink)
+  }
+  for(const y of [689,804,831,966]){
+    line(2057,y,3335,y,joint,3)
+    line(2057,y+5,3335,y+5,edge,1)
+  }
+  for(let i=0;i<10;i++){
+    const y=651+i*37
+    line(3395,y,4080,y,joint,1.8)
+    line(3402,y+3,4071,y+3,silver,2,[2,13])
+    if(i%3===0)panel(3412,y+5,56,24,6)
+  }
+  for(const x of [3485,3972,4041])line(x,646,x,1005,joint,2)
+  // Fine streaks follow the stream on the wing and engine panels.
+  for(let i=0;i<1600;i++){
+    const x=25+rand()*4016,y=35+rand()*893
+    rect(x,y,1+rand()*8,6+rand()*64,rand()<.65?'#2e81411f':'#bbe4ab19')
+  }
+  g.restore()
+}
+
+// Reuse the mesh's UV slot, unused by the untextured metal batch. Charts
+// for the moving surfaces are projected in their undeployed position once.
+// This keeps fasteners attached at full flap travel and during rudder turns.
+export function serviceCoordinates44(geometry,part,offset=[0,0,0]){
+  const pos=geometry.attributes.position
+  const uv=new Float32Array(pos.count*2)
+  function place(i,u,v){
+    uv[i*2]=u/4096
+    uv[i*2+1]=1-v/1024
+  }
+  const inside=v=>v>=-.002&&v<=1.002
+  const range=v=>Math.max(0,Math.min(1,v))
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i)+offset[0],span=Math.abs(x),y=pos.getY(i)+offset[1],z=pos.getZ(i)+offset[2]
+    const chord=(z+5.7-.565*span)/Math.max(.1,7.85-.373*span)
+    const tail=span/6.9
+    const aft=(z-11-4.96*tail)/(4.71-3.45*tail)
+    const radial=Math.hypot(span-5.78,y-1.96)
+    if(part==='rudder'){
+      const height=y/6.82
+      place(i,3400+656*range((z-.019-2.25*height)/(2.34-1.55*height)),995-346*range(height))
+    }else if(part==='elevator'||(part==='static'&&inside(tail)&&y>=4.83&&y<=6.1&&z>=11&&inside(aft))){
+      place(i,2064+1268*tail,651+341*range(aft))
+    }else if(part==='static'&&radial>=1.11&&radial<1.48&&z>=-6.01&&z<=-2.077){
+      place(i,1016+984*Math.atan2(span-5.78,1.96-y)/Math.PI,646+346*range((z+6)/3.93))
+    }else if((part==='flap'&&y>2.86+.095*span-.227&&inside(chord))||part==='spoiler'||(part==='static'&&span>1.29&&span<17.46&&inside(chord)&&
+        Math.abs(y-2.86-.095*span)<.202)){
+      place(i,24+4048*range((span-1.3)/16.15),16+584*range(chord))
+    }
+  }
+  // All batches here use independent triangles. Do not interpolate across
+  // atlas islands on a slat end cap, the pylon, or the intake's angle seam.
+  const island=i=>uv[i]===0?0:uv[i+1]>.39?1:uv[i]<.5?2:uv[i]<.82?3:4
+  for(let i=0;i<uv.length;i+=6){
+    if(island(i)!==island(i+2)||island(i)!==island(i+4)||
+       (island(i)===2&&Math.max(uv[i],uv[i+2],uv[i+4])-Math.min(uv[i],uv[i+2],uv[i+4])>.24))
+      uv.fill(0,i,i+6)
+  }
+  return uv
+}
+
+// A single filtered fetch supplies three different surface properties.
+// Recover the local normal from the height derivatives in view space.
+// Avoid a second BRDF and keep the renderer's shadows and clearcoat.
+export function serviceCoat44(material,map){
+  const apply=material.onBeforeCompile,key=material.customProgramCacheKey()
+  material.userData.grain=map
+  material.customProgramCacheKey=()=>key+':service44'
+  material.onBeforeCompile=function(shader,renderer){
+    apply.call(this,shader,renderer)
+    shader.uniforms.arcPlate44={value:map}
+    shader.vertexShader='varying vec2 plateUv44;\n'+shader.vertexShader.replace(
+      '#include <project_vertex>','plateUv44=vec2(position.x<0.&&uv.y>.39?-uv.x:uv.x,uv.y);\n#include <project_vertex>')
+    shader.fragmentShader='uniform sampler2D arcPlate44; varying vec2 plateUv44;\n'+shader.fragmentShader.replace(
+      '#include <clearcoat_normal_fragment_begin>',`
+       vec2 coord44=abs(plateUv44);
+       // Only the decals reverse on the port wing. Keep all ribs and
+       // skin laps at their true stations on both sides of the aircraft.
+       if(plateUv44.x<0.){
+         vec2 px=vec2(coord44.x,1.-coord44.y)*vec2(4096.,1024.);
+         if(abs(px.x-2927.)<190.&&abs(px.y-182.)<36.)coord44.x=(5854.-px.x)/4096.;
+         if(abs(px.x-866.)<69.&&abs(px.y-211.)<11.)coord44.x=(1732.-px.x)/4096.;
+       }
+       vec3 pack44=texture2D(arcPlate44,coord44).rgb;
+       float mask44=step(.002,coord44.x);
+       float tooth44=(pack44.z-.502)*mask44;
+       vec3 px44=-dFdx(vViewPosition),py44=-dFdy(vViewPosition);
+       vec3 du44=cross(py44,normal),dv44=cross(normal,px44);
+       float det44=dot(px44,du44);
+       vec3 slope44=dFdx(tooth44)*du44+dFdy(tooth44)*dv44;
+       float blend44=1.-smoothstep(.035,.23,max(length(px44),length(py44)));
+       normal=normalize(normal-slope44*(.0027*blend44*sign(det44)/max(.0000001,abs(det44))));
+       diffuseColor.rgb*=1.+mask44*clamp((pack44.r-.502)*1.92,-.80,.19);
+       roughnessFactor=clamp(roughnessFactor+mask44*(pack44.g-.502)*.54,.07,.97);
+       #include <clearcoat_normal_fragment_begin>`)
   }
 }

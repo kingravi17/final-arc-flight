@@ -423,7 +423,7 @@ export function hangar(page, launch, get, save, replay, preload) {
   }
   function flareResult(c, f, retry) {
     const session = c.flareDrill
-    const { title, tip, sink, safe, soft } = flareReport(f)
+    const { title, tip, sink, safe, soft } = flareReport(f,c.a)
     session.attempts++
     const eligible = safe && f.flareFeet != null
     const improved = eligible && session.best != null && sink < session.best

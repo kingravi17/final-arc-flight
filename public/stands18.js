@@ -47,6 +47,42 @@ function candidates(p, slots, rnd) {
     }
 }
 
+// A parking_position way is a lead-in, not the airframe's centre. Follow
+// the final straight section to the nose-wheel stop. Reverse a way only
+// when the last endpoint, rather than the first, connects to a taxi lane.
+function mappedCandidates(m, slots, clear, rnd) {
+  const lines = m.twin44?.lines
+  if (!lines) return
+  const aprons = m.osm.apron.map(p => {
+    let l=Infinity, r=-Infinity, b=Infinity, t=-Infinity
+    for (let i=0;i<p.length;i+=2) {
+      l=Math.min(l,p[i]); r=Math.max(r,p[i])
+      b=Math.min(b,p[i+1]); t=Math.max(t,p[i+1])
+    }
+    return {p,l,r,b,t}
+  })
+  for (const [type, way, , id] of lines) {
+    if (type !== 'parking_position' || way.length < 4) continue
+    const end = way.length - 2
+    const reversed = !clear(way[end],way[end+1],8) && clear(way[0],way[1],8)
+    const k = reversed ? 0 : end, step = reversed ? 2 : -2
+    const X = way[k], Z = way[k+1]
+    let j = k + step
+    // Ignore tiny final kinks and unusably short marked positions.
+    while (j >= 0 && j <= end && Math.hypot(X-way[j],Z-way[j+1]) < 14) j += step
+    if (j < 0 || j > end) continue
+    const angle = Math.atan2(X-way[j], way[j+1]-Z)
+    const cs = Math.cos(angle), sn = Math.sin(angle)
+    const scale = 0.84 + rnd()*0.19
+    const x = X-14*scale*sn, z = Z+14*scale*cs
+    if (Math.abs(x)<180 || Math.abs(x)>1460 || z < -680 || z > 3040) continue
+    const apron = aprons.find(q => x>=q.l && x<=q.r && z>=q.b && z<=q.t && inside(q.p,x,z))
+    if (!apron) continue
+    const rank = Math.abs(x)*1.25 + Math.abs(z-650)*0.51 + rnd()*760
+    slots.push({x,z,angle,cs,sn,scale,rank,p:apron.p,standId:id})
+  }
+}
+
 function inside(p, x, z) {
   let ok = false
   for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2)
@@ -244,45 +280,57 @@ export function parkedStands(c, scene, safe, boxes, contact) {
   const rnd = random(2271 + c.a.len)
   const slots = [],
     occupied = []
-  for (const p of m.osm.apron) candidates(p, slots, rnd)
-  if (!slots.length) return
   const clear = clearLanes(m.osm.taxi)
+  mappedCandidates(m, slots, clear, rnd)
+  const cutouts = new Map()
+  for (const [kind, p, , holes] of m.twin44?.pavement || [])
+    if (kind==='apron' && holes?.length) cutouts.set(p, holes)
   const limit = typeof innerWidth === 'number' && innerWidth < 800 ? 14 : 42
-  place: for (const o of slots.sort((a, b) => a.rank - b.rank)) {
-    const { x, z, cs, sn, p } = o
-    if (
-      !safe(x, z, 135) ||
-      !clear(x, z, 16 + 20 * o.scale) ||
-      occupied.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 44 ** 2)
-    )
-      continue
-    const y = m.altitude(x, z)
-    // Some terminals sit beyond the flattened runway terrain. Match
-    // the local apron grade, rejecting banks and uneven sites.
-    const dx = (m.altitude(x + 18, z) - m.altitude(x - 18, z)) / 36
-    const dz = (m.altitude(x, z + 18) - m.altitude(x, z - 18)) / 36
-    if (Math.hypot(dx, dz) > 0.032) continue
-    for (const u of [-18, -9, 0, 9, 18])
-      for (const v of [-20, -10, 0, 10, 20]) {
-        const X = x + cs * u - sn * v,
-          Z = z + sn * u + cs * v
-        if (
-          !inside(p, X, Z) ||
-          m.ground(X, Z) === 7 ||
-          m.roof(X, Z) > y ||
-          Math.abs(m.altitude(X, Z) - y - (X - x) * dx - (Z - z) * dz) > 0.19
-        )
-          continue place
-        // Keep the main observation terminal and its active forecourt clear.
-        if (
-          scene.userData.apron &&
-          m.roof(X + scene.userData.apron.side * 32, Z) > y
-        )
-          continue place
-      }
-    if (occupied.length && rnd() < 0.29) continue
-    occupied.push({ ...o, y, dx, dz })
-    if (occupied.length >= limit) break
+  // Run all the same clearance and grade checks on real and fallback
+  // stands. Only fill from procedural positions on sparsely mapped sites.
+  for (const mapped of [true, false]) {
+    if (!mapped) {
+      if (occupied.length >= 4) break
+      slots.length = 0
+      for (const p of m.osm.apron) candidates(p, slots, rnd)
+    }
+    place: for (const o of slots.sort((a, b) => a.rank - b.rank)) {
+      const { x, z, cs, sn, p } = o
+      if (
+        !safe(x, z, 135) ||
+        !clear(x, z, 16 + 20 * o.scale) ||
+        occupied.some((q) => (q.x - x) ** 2 + (q.z - z) ** 2 < 44 ** 2)
+      )
+        continue
+      const y = m.altitude(x, z)
+      // Some terminals sit beyond the flattened runway terrain. Match
+      // the local apron grade, rejecting banks and uneven sites.
+      const dx = (m.altitude(x + 18, z) - m.altitude(x - 18, z)) / 36
+      const dz = (m.altitude(x, z + 18) - m.altitude(x, z - 18)) / 36
+      if (Math.hypot(dx, dz) > 0.032) continue
+      for (const u of [-18, -9, 0, 9, 18])
+        for (const v of [-20, -10, 0, 10, 20]) {
+          const X = x + cs * u - sn * v,
+            Z = z + sn * u + cs * v
+          if (
+            !inside(p, X, Z) ||
+            cutouts.get(p)?.some(hole => inside(hole, X, Z)) ||
+            m.ground(X, Z) === 7 ||
+            m.roof(X, Z) > y ||
+            Math.abs(m.altitude(X, Z) - y - (X - x) * dx - (Z - z) * dz) > 0.19
+          )
+            continue place
+          // Keep the main observation terminal and its active forecourt clear.
+          if (
+            scene.userData.apron &&
+            m.roof(X + scene.userData.apron.side * 32, Z) > y
+          )
+            continue place
+        }
+      if (!mapped && occupied.length && rnd() < 0.29) continue
+      occupied.push({ ...o, y, dx, dz })
+      if (occupied.length >= limit) break
+    }
   }
   if (!occupied.length) return
   // Metadata only. The renderer batches moving support vehicles after
@@ -298,6 +346,7 @@ export function parkedStands(c, scene, safe, boxes, contact) {
   const jets = mesh(shell, true),
     livery = mesh(paint, false)
   jets.name = 'Parked jets'
+  jets.userData.standIds = occupied.map(o => o.standId || null)
   scene.add(jets, livery)
   if(typeof document!=='undefined')jets.add(standShade(c,occupied))
   const now = new T.Object3D()

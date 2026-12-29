@@ -209,7 +209,7 @@ export function fly(c, exit, finish, journal, held = {}) {
   const transmit = radio()
   // Short final needs the height callouts, without an ATC exchange or
   // advancing the alternating radio conversation for the next free flight.
-  const comms = (currentRadio = c.flareDrill
+  const comms = (currentRadio = c.flareDrill||c.city45
     ? null
     : flightComms(c, game, enabled ? ctx : null))
   let eventAge = 0, stopImpact
@@ -268,6 +268,13 @@ export function fly(c, exit, finish, journal, held = {}) {
       buffer.width +
       '×' +
       buffer.height
+    if(c.geo?.stats45){
+      const meta=document.createElement('span'),d=c.geo.stats45
+      meta.style.display='block'
+      meta.textContent=d.tiles?'3D map · '+d.count.toLocaleString()+' buildings · '+d.tiles+' tiles':
+        d.failed?'3D map · base survey only':'3D map · airport survey'
+      report.append(meta)
+    }
     if (stats) {
       const separate = webgl && screen.dataset.path === 'lens' &&
         screen.worldWidth && screen.worldWidth !== screen.width
@@ -638,6 +645,7 @@ export function fly(c, exit, finish, journal, held = {}) {
       } else if (c.sortie) $('#pauseCoach').innerHTML = c.sortie.pause(c,f,keyTips)
       else pauseFlight(c, f, keyTips)
       const coach = $('#pauseCoach')
+      if(c.city45)coach.innerHTML='<div class="pauseMeta">CITY FLIGHT · PRACTICE</div><h3>'+c.a.city+'</h3><p>Bank to explore. Follow the bearing to join final. Extend the flaps and lower the landing gear before landing.</p><small>© OpenStreetMap contributors · OpenFreeMap · © OpenMapTiles</small>'
       const alert = $('#hud').classList.contains('warning') && $('#airPrompt')?.textContent
       if (alert) {
         const headline = coach.querySelector('h3') || document.createElement('h3')
@@ -895,7 +903,13 @@ export function fly(c, exit, finish, journal, held = {}) {
         if(!warning(c,f))set('airPrompt',f.fuelOut?'GLIDE · HOLD SPEED':'RETURN TO '+c.a.id)
       }
     }
-    if(air&&!f.ap&&f.gear<1-1e-8&&!c.sortie?.gearUp&&!c.takeoff&&!c.gates&&
+    if(air&&c.city45&&f.gear<.5&&!warning(c,f)){
+      const g=runwayGuide(c,f),s=c.geo?.stats45
+      set('airCourse',c.a.id+' · '+round(g.bearing)+'° · '+(g.distance/1000).toFixed(1)+' km')
+      set('airPhase','CITY FLIGHT')
+      set('airPrompt',s?.tiles?'OSM · '+c.a.city.toUpperCase():s?.failed?'LOCAL TERRAIN':'CITY · EXPLORE')
+    }
+    if(air&&!c.city45&&!f.ap&&f.gear<1-1e-8&&!c.sortie?.gearUp&&!c.takeoff&&!c.gates&&
       !c.deckDrill&&!c.check32&&(!c.sortie||['wave','glide','tower','reject'].includes(c.sortie.id))&&
       !guidance && !warning(c,f) && f.t<5 && !u.gear)
       set('airPrompt',keyTips?'G · LOWER GEAR':'TAP GEAR ↓')

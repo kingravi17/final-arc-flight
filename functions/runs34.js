@@ -62,10 +62,12 @@ function course(b){
   else ensure(!dest&&(id==='flare'||(['practice','takeoff','real','departure'].includes(kind)&&id===kind+'-'+airport)))
   return {a:byCode[dest||airport],takeoff:kind==='takeoff'||kind==='departure'}
 }
+import {width44} from '../public/runways44.js'
 function landed(f,a,deck=false){
+  const edge=deck?26:Math.max(26,width44(a)/2+.01)
   const m=f.contact
   ensure(m&&f.ground===true&&f.v===0&&f.gear>=1-1e-8&&
-    between(m.td,deck?-50:0,a.len)&&between(m.offset,-26,26)&&between(m.sink,0,deck?1900:1050)&&
+    between(m.td,deck?-50:0,a.len)&&between(m.offset,-edge,edge)&&between(m.sink,0,deck?1900:1050)&&
     between(m.speed,65,260)&&between(m.bank,0,deck?25:15)&&between(f.z,m.td-1,a.len+2))
 }
 function result(b,c) {
@@ -82,7 +84,7 @@ function result(b,c) {
   if(kind==='daily'){
     landed(f,a)
     const m=f.contact,d=f.z-m.td,scale=Math.exp((a.elev*.3048)/19400)
-    ensure(b.seconds>=40&&m.speed>=114&&m.speed<=215&&Math.abs(m.offset)<=25&&
+    ensure(b.seconds>=40&&m.speed>=114&&m.speed<=215&&Math.abs(m.offset)<=Math.max(25,width44(a)/2)&&
       b.seconds>=(4550+m.td)/(115*scale)+d/(.51444*m.speed*scale+4)&&
       d>(m.speed-c.head-3)**2*(c.wet?.042:.035)&&d<m.speed**2*.26)
     return grade(c,{...m,stop:f.z}).score
@@ -90,8 +92,8 @@ function result(b,c) {
   if(kind==='flight'){
     ensure(evaluate(c,f)&&b.seconds>=3)
     if(c.gates)ensure(b.seconds>12&&Array.isArray(f.ringOffsets)&&f.ringOffsets.length===3&&f.ringOffsets.every((d,i)=>between(d,0,c.gates[i].radius)))
-    else if(c.abort)ensure(f.abortNow===true&&between(f.drift,0,25)&&between(f.z,100,1050)&&between(f.groundSpeed,0,.5))
-    else if(c.mission.type==='Takeoff')ensure(b.seconds>=10&&between(f.h,152,170)&&between(f.liftoff,100,a.len)&&between(f.drift,0,25)&&between(f.v,65,330))
+    else if(c.abort)ensure(f.abortNow===true&&between(f.drift,0,Math.max(25,width44(a)/2))&&between(f.z,100,1050)&&between(f.groundSpeed,0,.5))
+    else if(c.mission.type==='Takeoff')ensure(b.seconds>=10&&between(f.h,152,170)&&between(f.liftoff,100,a.len)&&between(f.drift,0,Math.max(25,width44(a)/2))&&between(f.v,65,330))
     else{
       landed(f,c.route?.to||a,c.carrier)
       ensure(b.seconds>=(c.carrier?8:30))

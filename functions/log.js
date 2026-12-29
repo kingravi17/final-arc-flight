@@ -1,3 +1,4 @@
+import {width44} from '../public/runways44.js'
 import {readBounded, validIdentity} from './guard29.js'
 import {
   byCode,
@@ -151,7 +152,7 @@ function checkedData(b) {
         m.abortNow === true &&
           between(m.groundSpeed, 0, 0.5) &&
           between(z, 200, 1050) &&
-          between(m.drift, 0, 26) &&
+          between(m.drift, 0, Math.max(26,width44(byCode[b.airport])/2+.01)) &&
           b.seconds > 10,
       )
     } else if (
@@ -169,13 +170,14 @@ function checkedData(b) {
       if (mission)
         ensure(
           between(m.liftoff, 100, byCode[b.airport].len) &&
-            between(m.drift, 0, 26) &&
+            between(m.drift, 0, Math.max(26,width44(byCode[b.airport])/2+.01)) &&
             (m.peakPitch === undefined || between(m.peakPitch, 0, 90)) &&
             typeof m.stalled === 'boolean' &&
             between(m.gear, 0, 1),
         )
     } else {
       const a = byCode[b.dest || b.airport],
+        edge44=Math.max(26,width44(a)/2+.01),
         td = m.contact
       ensure(
         m.ground === true &&
@@ -183,14 +185,14 @@ function checkedData(b) {
           td &&
           between(td.td, 0, a.len) &&
           between(td.sink, 0, 1051) &&
-          between(td.offset, -26, 26) &&
+          between(td.offset, -edge44, edge44) &&
           between(td.bank, 0, 16) &&
           between(td.speed, 35, 240) &&
           between(m.z, td.td, a.len + 2) &&
           b.seconds >= 30,
       )
       ensure(
-        Math.abs(x) <= 26 &&
+        Math.abs(x) <= edge44 &&
           Math.abs(h) <= 2 &&
           (!route || b.seconds > route.length / 600),
       )

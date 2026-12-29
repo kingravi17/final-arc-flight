@@ -1,13 +1,14 @@
+import { landRaster44 } from './ground37.js'
 import { region28, drawLanes28 } from './district28.js'
 import { prepareDistrict28 } from './surface15.js'
 import { urbanPlanner, kitShape, siteDesign26, siteModel26 } from './architecture25.js'
 import { cityKit, localModel, regionalSlot, parcelKey } from './district23.js'
-import { farmland, terrainSource, cityPlates24, terraces25, scrub26, parcelImage27, usesParcels27, prepareParcels27 } from './surface15.js'
+import { farmland, terrainSource, cityPlates24, terraces25, scrub26, sheet45, incoming45, parcelImage27, usesParcels27, prepareParcels27 } from './surface15.js'
 import * as T from './three.js'
 import {airportLight37} from './daylight37.js'
 import {materialMap42} from './material42.js'
 import {glazing42} from './erosion42.js'
-import {close41} from './facades41.js'
+import {close41,plates45} from './facades41.js'
 import {registerDetails} from './collision41.js'
 import { random } from './flight.js'
 
@@ -184,10 +185,13 @@ export function facade(c, detailed = false, sky = null) {
   if (sky) mat.defines = {...mat.defines, SKY41: 1}
   if (c.sector===1 && !detailed) mat.defines = {...mat.defines, FA_ROUTE42:1}
   const atlas=materialMap42('facade')
+  const fronts45=plates45(c)
+  if(fronts45)mat.defines={...mat.defines,FA_PLATES45:1}
   if (atlas) mat.defines = {...mat.defines, FA_MATERIAL42:1}
   mat.onBeforeCompile = (shader) => {
     if (sky) shader.uniforms.sky41 = {value:sky}
     if (atlas) shader.uniforms.materials42 = {value:atlas}
+    if (fronts45) shader.uniforms.fronts45 = {value:fronts45}
     if (streetscape) shader.uniforms.faPlate = { value: streetscape }
     if (maps) {
       shader.uniforms.faResidential = { value: maps[0] }
@@ -799,6 +803,14 @@ export function facade(c, detailed = false, sky = null) {
                               frame42.xy,moduleWidth*.2/storey,seed);
         concourse=mix(concourse,glassHall+lightBand*.59,.73*nearHall);
       }
+      #ifdef FA_PLATES45
+      // Keep the airport pier's own bay spacing at all distances. The
+      // nearby concourse retains the sky reflection and interior parallax.
+      if(faWall.x<.5 && band>.01 && valid45()){
+        vec3 tint45=panes45(vec2(paneIndex,-(fromRoof-1.25)/storey),seed,max(blur.x,blur.y),1.);
+        concourse=mix(concourse,tint45*(.86+.3*section),.41*(1.-nearHall)*(1.-faLight));
+      }
+      #endif
       float jamb=abs(fract(paneIndex+.5)-.5)*moduleWidth*.2;
       float mullion=1.-smoothstep(.058-blur.x,.058+blur.x,jamb);
       concourse=mix(concourse,vec3(.076,.117,.141)*(1.-.78*faLight),mullion*fine);
@@ -854,6 +866,15 @@ export function facade(c, detailed = false, sky = null) {
         cap=coping42(cap,faPoint.xz,roofKind42,seed,roofBlur42,faLight);
         #endif
       }
+      #ifdef FA_PLATES45
+      if(faWall.x>.5 && family!=8.){
+        #ifdef FA_AIRPORT
+          cap=roof45(cap,roofAxis,2.,seed,roofBlur42);
+        #else
+          cap=roof45(cap,faPoint.xz,home>.5?4.:shed>.5?2.:0.,seed,roofBlur42);
+        #endif
+      }
+      #endif
       diffuseColor.rgb=mix(wall,cap*(1.-.94*faLight),faWall.x);
       if(family==8.)diffuseColor.rgb=vec3(1.,.8,.5);
       #ifdef FA_CITY21
@@ -2824,7 +2845,7 @@ export function occupiedStreets26(cover, buildings, n=384) {
   }
   return lanes
 }
-function landClasses(geo,buildings,extended=false) {
+function landClasses(geo,buildings,extended=false,runways) {
   const village26=occupiedStreets26(geo.cover,buildings)
   if(extended && buildings){
     // Give each real cluster a dry yard and access spurs, even where the
@@ -2864,7 +2885,7 @@ function landClasses(geo,buildings,extended=false) {
     masks[i * 4 + 3] = k === 0 || k === 9 ? 255 : k===4?40:100
   }
   g.putImageData(pixels, 0, 0)
-  const map = new T.CanvasTexture(canvas)
+  const map = new T.CanvasTexture(landRaster44(geo,canvas,runways))
   map.flipY = false
   map.colorSpace = ''
   map.needsUpdate = true
@@ -2939,7 +2960,7 @@ function roofField27(image,seed){
   return mat
 }
 let lastDistrict
-export function streets(c, surface, texture, contacts) {
+export function streets(c, surface, texture, contacts,runways) {
   const night = c.time === 'Night',
     dry = desert.has(c.a.id),
     trop = tropical.has(c.a.id)
@@ -3242,13 +3263,25 @@ export function streets(c, surface, texture, contacts) {
   if(gulf27)surface.defines={...surface.defines,FA_CREEK27:1}
   // Separate the shader cache entry from fallback airports, including a
   // reload after an optional photo becomes available.
-  if(c.geo?.photo38)surface.defines={...surface.defines,FA_PHOTO38:1}
+  if(c.geo?.photo38){
+    surface.defines={...surface.defines,FA_PHOTO38:1}
+    if(!globalThis.matchMedia?.('(pointer:coarse)')?.matches)surface.defines.FA_SHARP44=1
+  }
   fields.wrapS = fields.wrapT = T.RepeatWrapping
   fields.anisotropy = 2
   // A transparent placeholder keeps the original brush and terrain
   // visible when the optional atlas is unavailable or still decoding.
   const canopy20 = night ? null : elevation(surface, 'woodland20')
-  const fringe = night ? null : elevation(surface, scrub26())
+  // Reuse the two low-altitude shrub samples. Adding one more terrain
+  // sampler would exceed the 16-unit limit on several Android devices.
+  const ground45 = !night && !c.hudson && (sheet45('ground45')||incoming45('ground45'))
+  const ready45={value:0}
+  const fringe = night ? null : elevation(surface,ground45?Promise.resolve(ground45).then(img=>{
+    if(!img)return scrub26()
+    ready45.value=1
+    return img
+  }):scrub26())
+  if(ground45)surface.defines={...surface.defines,FA_GROUND45:1}
   if (canopy20) surface.defines = { ...surface.defines, FA_CANOPY20: 1 }
   const old = surface.onBeforeCompile
   surface.onBeforeCompile = (shader) => {
@@ -3260,14 +3293,15 @@ export function streets(c, surface, texture, contacts) {
     shader.uniforms.cityLots = { value: atlas }
     if (canopy20) shader.uniforms.faWoodland = { value: canopy20 }
     if (fringe) shader.uniforms.faFringe26 = { value: fringe }
+    shader.uniforms.ready45=ready45
     shader.uniforms.stripLength = { value: c.a.len }
     shader.uniforms.cityContact = { value: contacts }
     shader.uniforms.soilFields = { value: fields }
     shader.uniforms.city28 = {value:district28}
     shader.uniforms.districtReady28=districtReady28
-    shader.uniforms.landClasses = { value: classes ??= landClasses(c.geo) }
+    shader.uniforms.landClasses = { value: classes ??= landClasses(c.geo,null,false,runways) }
     shader.fragmentShader =
-      'uniform sampler2D faWoodland,faFringe26,city28; uniform float districtReady28; uniform sampler2D soilFields; uniform sampler2D landClasses; uniform sampler2D cityLots; uniform sampler2D cityContact; uniform vec3 cityAxis; uniform float stripLength;\n' +
+      'uniform float ready45; uniform sampler2D faWoodland,faFringe26,city28; uniform float districtReady28; uniform sampler2D soilFields; uniform sampler2D landClasses; uniform sampler2D cityLots; uniform sampler2D cityContact; uniform vec3 cityAxis; uniform float stripLength;\n' +
       shader.fragmentShader.replace(
         '#include <map_fragment>',
         `#include <map_fragment>
@@ -3277,7 +3311,9 @@ export function streets(c, surface, texture, contacts) {
       float cityMask=smoothstep(.45,.7,diffuseColor.a)*(1.-smoothstep(.77,.966,diffuseColor.a));
       vec2 edgeWarp=texture2D(arcGrain,gridCity*.000426).rg;
       vec2 bankRough=texture2D(arcGrain,gridCity*.00271).rg;
-      vec4 classes=texture2D(landClasses,vec2(.5)+vec2(1.,-1.)*(gridCity+42.*(edgeWarp-.38)+21.*(bankRough-.4))/15360.);
+      // Keep registered shorelines and field perimeters fixed in the airport frame.
+      vec4 sites27=texture2D(landClasses,vec2(.5)+vec2(1.,-1.)*gridCity/15360.);
+      vec4 classes=sites27;
       vec2 lots=citySpace;
       // Crop strips follow different parcels in neighbouring catchments.
       vec2 watershed=texture2D(arcGrain,gridCity*.00017).rg;
@@ -3300,6 +3336,8 @@ export function streets(c, surface, texture, contacts) {
       #endif
       float conifers=smoothstep(.42,.95,classes.a)*smoothstep(.16,.72,edgeWarp.y);
       diffuseColor.rgb*=1.-.24*conifers;
+      float safeWater44=max(smoothstep(32.,44.,abs(gridCity.x)),smoothstep(4.,18.,endDistance));
+      classes.r*=safeWater44;
       float river=smoothstep(.29,.41,classes.r)*smoothstep(.67,1.,diffuseColor.a);
       float shore=smoothstep(.08,.26,classes.r)*(1.-smoothstep(.37,.54,classes.r));
       diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.36,.33,.22)*(.48+.82*bankRough.r),.54*shore);
@@ -3343,9 +3381,7 @@ export function streets(c, surface, texture, contacts) {
       vec3 spur26=mix(gravel26,block,smoothstep(.23,.74,classes.b));
       diffuseColor.rgb=mix(diffuseColor.rgb,spur26*(.81+.42*bankRough.r),.91*under26);
       cityMask=max(cityMask,under26*smoothstep(.23,.74,classes.b));
-      // Centre the service driveways on the actual occupied land survey
-      // cells rather than the warped edge used for field boundaries.
-      vec4 sites27=texture2D(landClasses,vec2(.5)+vec2(1.,-1.)*gridCity/15360.);
+      // Centre the service driveways on the occupied land cells.
       float safe27=offRunway*(1.-roadside)*(1.-smoothstep(.055,.28,max(classes.r,sites27.r)));
       float plot27=smoothstep(.042,.52,sites27.b)*safe27;
       float road27=smoothstep(.34,.74,parcel26.a);
@@ -3384,6 +3420,11 @@ export function streets(c, surface, texture, contacts) {
       float undeveloped28=1.-smoothstep(7000.,7610.,max(abs(gridCity.x),abs(gridCity.y)));
       float usable28=far28*safe27*undeveloped28*districtReady28;
       float roofs28=usable28*max(land28,.70*plot27);
+      #ifdef FA_PHOTO38
+        // Imagery already contains real roof patterns. Reserve the procedural
+        // lot sampler for city light emission in occupied cells at night.
+        roofs28=0.;
+      #endif
       if(roofs28>.002){
         vec2 pos28=citySpace+.32*lots;
         // Two scales with unrelated periods, selected by district,
@@ -3421,8 +3462,12 @@ export function streets(c, surface, texture, contacts) {
       // The packed mask starts at 8/255 on secondary runways. Higher
       // values already belong to taxiways and aprons drawn below.
       float paving38=max(airport38*neutral38,smoothstep(.006,.026,streetInfo.b));
-      vec3 photo38=fieldAlbedo37*(.91+.21*grit);
-      diffuseColor.rgb=mix(diffuseColor.rgb,photo38,.83*(1.-river)*(1.-.22*vergeMask));
+      // Blend in the measured parcel mask and fine soil detail at grazing
+      // angles. Preserve aerial hue and keep water and pavement clean.
+      float parcel44=clamp((fieldMask37+.46*vergeMask+.23*offRunway)*(1.-paving38)*(1.-river),0.,1.);
+      float grain44=clamp((grit-.50)*.39+(bankRough.g-.5)*.27+(fineField.g-.13)*.82,-.26,.28);
+      vec3 photo38=fieldAlbedo37*(.91+.21*grit+grain44*parcel44);
+      diffuseColor.rgb=mix(diffuseColor.rgb,photo38,(1.-river)*(1.-.06*vergeMask));
       #endif
       vec3 verge=mix(vergeGrass,vec3(.208,.183,.142),.34+.55*edgeWarp.r);
       diffuseColor.rgb=mix(diffuseColor.rgb,verge*(.73+.52*grit),roadside*.87);
@@ -3459,6 +3504,11 @@ export function streets(c, surface, texture, contacts) {
       // taxi lines, roads, contact shade and cloud shadows on top.
       float unmarked38=paving38*(1.-max(taxi,artery));
       vec3 slab38=photo38*(.69+.17*bankRough.r);
+      // Sub-pixel utility pads in satellite data can bloom into large
+      // white rectangles. Keep the footprint, but limit the peak albedo
+      // and reuse the existing linked concrete detail in the next pass.
+      float pad44=smoothstep(.14,.36,max38)*neutral38*(1.-smoothstep(154.,420.,abs(gridCity.x)));
+      slab38=mix(slab38,min(slab38,vec3(.232,.220,.198)*(.68+.54*bankRough.r)),pad44);
       diffuseColor.rgb=mix(diffuseColor.rgb,slab38,unmarked38);
       apronMask=max(apronMask,unmarked38);
       taxi=max(taxi,unmarked38);
@@ -3538,7 +3588,7 @@ export function streets(c, surface, texture, contacts) {
       return null
     return [px, pz, angle]
   }
-  locate.bakeDistrict = buildings => {classes=landClasses(c.geo,buildings,!night && ['DEL','DXB','DOH','HYD','BLR'].includes(c.a.id))}
+  locate.bakeDistrict = buildings => {classes=landClasses(c.geo,buildings,!night && ['DEL','DXB','DOH','HYD','BLR'].includes(c.a.id),runways)}
   return locate
 }
 

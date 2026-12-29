@@ -39,7 +39,7 @@ export function runwayPaint(g, code, rng) {
   g.restore()
 }
 
-export function airfieldLights(len, lamps, marks, onExit = () => false) {
+export function airfieldLights(len, lamps, marks, onExit = () => false, width = 50) {
   const mounts = []
   for (let j = -900; j < 0; j += 30) {
     const cross = j % 150 === 0 && j >= -300,
@@ -75,7 +75,7 @@ export function airfieldLights(len, lamps, marks, onExit = () => false) {
   }
   for (const s of [-1, 1]) {
     for (let j = 0; j < len; j += 46) {
-      const x = s * 25.36
+      const x = s * (width*.5+.36)
       const inset = onExit(x, j, 1)
       const y = inset ? 0.23 : 0.56
       lamps.push([x, j, y + 0.09, j > len - 560 ? 0xffa953 : 0xfff3d7])
@@ -89,8 +89,8 @@ export function airfieldLights(len, lamps, marks, onExit = () => false) {
       )
     }
     for (let j = 14; j < len - 10; j += 31)
-      if (!onExit(s * 28.7, j, 4))
-        marks.push([s * 28.7, j, 0.204, 0.58, 0.018, 7.65, 0xe1b249, s * 1.16])
+      if (!onExit(s * (width*.5+3.7), j, 4))
+        marks.push([s * (width*.5+3.7), j, 0.204, 0.58, 0.018, 7.65, 0xe1b249, s * 1.16])
   }
   for (let j = 0; j < 4; j++) {
     const x = -62 + j * 7

@@ -1,8 +1,86 @@
 import * as T from './three.js'
+import {mappedGround44} from './water44.js'
+export {mappedGround44}
 
 // The polygons are measured local metres. Only the crop treatment, rooftop
 // hardware and lettering are illustrative. No external advertising is fetched.
+// Land-use polygons are in runway-local metres. The georeferenced aerial
+// provides colour where available. Elsewhere these palettes distinguish
+// managed verge, cropland, woodland and exposed mineral surfaces.
+// Positive values describe dry-season straw, negative values a wetter sward.
+// These are illustrative climate defaults, never a substitute for imagery.
+export function dryness44(a) {
+  if(a.type==='desert'||['IXL','SAN'].includes(a.id))return 1
+  if(['HYD','JAI','AMD'].includes(a.id))return .71
+  if(['BLR','PNQ','DEL','LAX','CPT','SFO'].includes(a.id))return .44
+  if(['GOI','COK','SIN','BKK','DPS','FNC','HKG','CCU','BOM','MAA'].includes(a.id))return -.58
+  if(['ZRH','INN','SEA','LHR','CDG'].includes(a.id))return -.27
+  return 0
+}
+const dry44={
+  farm:['#90755c','#a37d57','#ae8d62','#665938','#9c7652','#68673e','#846148'],
+  grass:['#97845c','#867652','#92815d','#978b64'], park:['#677342','#797849','#6e753d'],
+  scrub:['#69583c','#746344','#655a3c'], soil:['#a27b5a','#956b4c','#ad8866'],
+}
+const wet44={
+  farm:['#78814c','#606c40','#8f8757','#53713d','#89874f','#526642','#798454'],
+  grass:['#61713f','#7d8750','#73804a','#667c42'],park:['#48623a','#45613e','#658049'],
+  scrub:['#58633a','#56613f','#51623a'], soil:['#836c59','#796049','#948260']
+}
+function loop44(g,p,holes) {
+  trace(g,p)
+  for(const island of holes||[])if(island.length>=6)trace(g,island)
+}
+
+// Refine the existing class texture. No additional texture unit, frame pass
+// or per-frame upload. Its image origin is the opposite of the colour map.
+// Red is inland water, green crops, blue urban yards, alpha canopy.
+const classes44={
+  water:'rgba(255,0,0,.39)', farm:'rgba(0,255,0,.39)', grass:'rgba(0,95,0,.39)',
+  wood:'#000', park:'rgba(0,50,0,.51)', scrub:'rgba(0,30,0,.44)',
+  wetland:'rgba(33,62,0,.49)', sand:'rgba(0,0,0,.39)',soil:'rgba(0,0,0,.39)'
+}
+export function landRaster44(geo,coarse,runways){
+  const fields=mappedGround44(geo)
+  if(!fields.length)return coarse
+  const map=document.createElement('canvas')
+  const side=globalThis.matchMedia?.('(pointer:coarse)')?.matches?768:1536
+  map.width=map.height=side
+  const g=map.getContext('2d')
+  if(!g)return coarse
+  g.drawImage(coarse,0,0,side,side)
+  g.setTransform(side/15360,0,0,side/15360,side/2,side/2)
+  for(const [kind,p,,holes] of fields){
+    if(!classes44[kind]||p.length<6)continue
+    g.beginPath()
+    loop44(g,p,holes)
+    // Replace all four channels. A translucent source-over wash would retain
+    // obsolete water or buildings, and turn grass into dense woodland.
+    g.globalCompositeOperation='destination-out'
+    g.fillStyle='#000'
+    g.fill('evenodd')
+    g.globalCompositeOperation='source-over'
+    g.fillStyle=classes44[kind]
+    g.fill('evenodd')
+  }
+  // Water from low-lying estuaries must never tint landing strips.
+  for(const [,x,z,u,v,width] of runways||[]){
+    g.beginPath()
+    g.moveTo(x,z)
+    g.lineTo(u,v)
+    g.lineWidth=width+24
+    g.globalCompositeOperation='destination-out'
+    g.strokeStyle='#000'
+    g.stroke()
+    g.globalCompositeOperation='source-over'
+    g.strokeStyle=classes44.soil
+    g.stroke()
+  }
+  return map
+}
 const colours = {
+  scrub:['#666548','#76744e','#646741'], soil:['#9e8769','#8e7b62','#b19980'],
+  wetland:['#475e4a','#456051','#535f43'],
   farm:['#898757','#737b45','#99905c','#626f43','#b29a61','#607343','#807651'],
   grass:['#667842','#879259','#7b8651','#83945c'],
   park:['#5d7f47','#567542','#738a51'],
@@ -19,25 +97,26 @@ function trace(g,p) {
 
 // Draw along each polygon's actual long axis. The high-frequency detail is
 // provided by the same grass and soil samplers as the rest of the landscape.
-export function paintFields37(g,fields) {
+export function paintFields37(g,fields,dry=0,photo=false) {
   if(!fields?.length)return
   g.save()
   g.globalCompositeOperation='source-atop'
   g.lineJoin='round'
-  for(const [kind,p] of fields){
-    const palette=colours[kind]
+  const colours44=dry>.25?dry44:dry<-.2?wet44:{}
+  for(const [kind,p,,holes] of fields){
+    const palette=colours44[kind]||colours[kind]
     if(!palette||p.length<6)continue
     const hash=seed(p[0],p[1])
     g.save()
     g.beginPath()
-    trace(g,p)
+    loop44(g,p,holes)
+    g.globalAlpha=photo?(kind==='water' ? .38 : kind==='farm' ? .25 : .17):.89
     g.fillStyle=palette[hash%palette.length]
-    g.fill()
-    g.lineWidth=kind==='farm'?6:4
-    g.strokeStyle=kind==='water'?'#727b55':'rgba(32,50,25,.55)'
-    g.stroke()
-    if(kind==='farm'||kind==='grass'){
-      g.clip()
+    g.fill('evenodd')
+    // Painted parcel outlines and uniform parallel stripes are especially
+    // conspicuous in a cockpit view. Only tilled land receives low-contrast rows.
+    if(kind==='farm'){
+      g.clip('evenodd')
       let longest=0,angle=0
       for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
         const dx=p[i]-p[j], dz=p[i+1]-p[j+1], d=dx*dx+dz*dz
@@ -50,10 +129,10 @@ export function paintFields37(g,fields) {
         l=Math.min(l,x); r=Math.max(r,x); b=Math.min(b,z); t=Math.max(t,z)
       }
       g.rotate(angle)
-      const step=Math.max(19+hash%13,(t-b)/42)
-      g.fillStyle='rgba(244,224,151,.15)'
+      const step=Math.max(15+hash%17,(t-b)/38)
+      g.fillStyle='rgba(244,224,151,.107)'
       for(let y=b;y<t;y+=step)g.fillRect(l,y,r-l,step*.43)
-      g.fillStyle='rgba(52,38,16,.23)'
+      g.fillStyle='rgba(52,38,16,.153)'
       for(let y=b+step*.8;y<t;y+=step*3)g.fillRect(l,y,r-l,3.4)
     }
     g.restore()
@@ -67,7 +146,7 @@ export function plotMask37(g,fields){
   if(!fields?.length)return
   g.save()
   g.beginPath()
-  for(const [,p] of fields)if(p.length>=6)trace(g,p)
+  for(const [,p,,holes] of fields)if(p.length>=6)loop44(g,p,holes)
   g.globalCompositeOperation='destination-out'
   g.fillStyle='rgba(0,0,0,.6)'
   g.fill()
@@ -80,23 +159,26 @@ export function fieldGuard37(fields){
   if(!fields?.length)return null
   const size=768,grid=new Uint8Array(size*size)
   const row=x=>Math.floor(x/20+384)
-  for(const [,p] of fields){
+  const kinds=[null,...Object.keys(classes44)]
+  for(const [name,p,,holes] of fields){
+    const index=kinds.indexOf(name)
+    const paths=[p,...(holes||[])]
     let min=Infinity,max=-Infinity
     for(let j=1;j<p.length;j+=2){min=Math.min(p[j],min);max=Math.max(p[j],max)}
     for(let i=Math.max(0,row(min));i<=Math.min(767,row(max));i++){
       const z=i*20-7670,edges=[]
-      for(let u=0,v=p.length-2;u<p.length;v=u,u+=2){
-        const a=p[u+1],b=p[v+1]
-        if((a>z)!==(b>z))edges.push(p[u]+(p[v]-p[u])*(z-a)/(b-a))
+      for(const path of paths)for(let u=0,v=path.length-2;u<path.length;v=u,u+=2){
+        const a=path[u+1],b=path[v+1]
+        if((a>z)!==(b>z))edges.push(path[u]+(path[v]-path[u])*(z-a)/(b-a))
       }
       edges.sort((a,b)=>a-b)
       for(let j=0;j+1<edges.length;j+=2){
         const a=Math.max(0,row(edges[j])), b=Math.min(size,row(edges[j+1])+1)
-        if(b>a)grid.fill(1,i*size+a,i*size+b)
+        if(b>a)grid.fill(index,i*size+a,i*size+b)
       }
     }
   }
-  return (x,z,w,d)=>{
+  const occupied=(x,z,w,d)=>{
     const a=row(x),b=row(z)
     if(a<0||b<0||a>=size||b>=size)return false
     if(grid[b*size+a])return true
@@ -107,6 +189,11 @@ export function fieldGuard37(fields){
         if(grid[j*size+i])return true
     return false
   }
+  occupied.kind=(x,z)=>{
+    const i=row(x),j=row(z)
+    return i>=0&&j>=0&&i<size&&j<size?kinds[grid[j*size+i]]:null
+  }
+  return occupied
 }
 
 // Mount a location-specific fascia on a long, runway-facing surveyed edge.

@@ -1,3 +1,4 @@
+import {width44} from './runways44.js'
 import { papi } from './flight.js'
 import { speeds } from './fleet.js'
 
@@ -82,7 +83,7 @@ export function landingFocus(c, tape) {
     if(f.crash!=='Obstacle impact' && f.crash!=='Terrain strike')
       return at('Impact',end,fact,'Reduce the descent sooner.','Keep the aiming blocks steady and watch for two white and two red lights.')
   }
-  if ((f.crash==='Off runway' && f.z>=0 && abs(f.x)>25) ||
+  if ((f.crash==='Off runway' && f.z>=0 && abs(f.x)>width44(c.a)/2) ||
       (!f.crash && td && abs(td.offset)>5 && td.sink<=550)) {
     const x=td?.offset ?? f.x
     const allowed=s=>Math.max(5,abs(tape[0].x)*s.z/Math.min(-1,tape[0].z))
@@ -109,7 +110,7 @@ export function landingFocus(c, tape) {
       'Select gear down at least five seconds before touchdown and confirm the green lights.')
   }
   if (f.crash==='Runway excursion') {
-    if (abs(f.x)>25) {
+    if (abs(f.x)>width44(c.a)/2) {
       const index=first(tape,s=>s.ground && s.x*Math.sign(f.x)>12)
       return at('Drift',index<0?end:index,round(abs(f.x))+' m '+side(f.x),'Steer '+side(-f.x)+' sooner.',
         'Use small corrections during rollout. Centre the stick before you reach the line.')
@@ -435,7 +436,7 @@ function climbReview(c, f, tape) {
     )
   } else if (after != null && after > 3)
     notes.push('Select gear up earlier, once the climb is positive.')
-  if (f.crash === 'Runway excursion' && abs(f.x) > 25)
+  if (f.crash === 'Runway excursion' && abs(f.x) > width44(c.a)/2)
     notes.unshift(
       `Left the runway on the ${side(f.x)}. Use smaller steering inputs.`,
     )
@@ -491,7 +492,7 @@ function landingReview(c, f, tape) {
     note = `You touched down ${round(abs(f.heading))}° off heading. Ease in opposite rudder to align with the runway.`
   else if (f.crash === 'Runway excursion')
     note =
-      abs(f.x) > 25
+      abs(f.x) > width44(c.a)/2
         ? `You left the runway on the ${side(f.x)}. Use small corrections at touchdown.`
         : c.real
           ? 'Close the throttle, deploy spoilers and select reverse before holding the brakes.'
@@ -502,7 +503,7 @@ function landingReview(c, f, tape) {
   else if (!td) {
     if (f.z < 0)
       note = `You came down ${round(abs(f.z))} m short. Hold ${target} and two white, two red lights on final.`
-    else if (abs(f.x) > 25)
+    else if (abs(f.x) > width44(c.a)/2)
       note = `You missed ${round(abs(f.x))} m ${side(f.x)}. Steer ${side(-f.x)} earlier and straighten before the threshold.`
     else
       note = `Aim for the first large blocks at ${target}. Reduce pitch if the jet starts to float.`
@@ -631,7 +632,7 @@ export function flightTip(c, f, tape = []) {
     ['Water impact', 'Off runway', 'Terrain strike'].includes(f.crash)
   )
     return `You came down ${round(-f.z)} m short of the runway. Hold ${ref} kt and aim for two white and two red lights.`
-  if (abs(f.x) > 25)
+  if (abs(f.x) > width44(c.a)/2)
     return `You were ${round(abs(f.x))} m ${side(f.x)} of centre. Bank ${side(-f.x)} earlier and level out before the threshold.`
   return `Fly at ${ref} kt. Use small pitch corrections to hold two white and two red lights until the flare.`
 }

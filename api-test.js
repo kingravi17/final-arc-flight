@@ -26,7 +26,9 @@ while (!f.done)
         : clamp(-f.x * 0.035 - (f.yaw + c.cross * 0.075) * 0.19, -1, 1),
       y:
         f.h > 12 ? clamp(((300 - f.z) * 0.0524 - f.h) * 0.025, -0.18, 0.18) : 0,
-      throttle: 48,
+      gear: 1,
+      flaps: 1,
+      throttle: f.ground ? 0 : 48,
       brake: true,
     },
     1 / 60,

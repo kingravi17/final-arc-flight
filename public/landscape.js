@@ -2,8 +2,12 @@ import {composite38} from './survey38.js'
 import {city38} from './scene38.js'
 import {mappedMaterial41} from './facades41.js'
 import { shadowSlopes37 } from './daylight37.js'
-import { addSigns37, boards37, fieldGuard37, hallFace37, paintFields37, plotMask37, roadVehicle37 } from './ground37.js'
+import { addSigns37, boards37, fieldGuard37, mappedGround44, dryness44, hallFace37, paintFields37, plotMask37, roadVehicle37 } from './ground37.js'
 import { populate28 } from './district28.js'
+import {width44} from './runways44.js'
+import {boundsTile45,frame45,tile45} from './tiles45.js'
+import {coverage45} from './coverage45.js'
+import {bridges44} from './bridges44.js'
 import { runwayClearance, terminalHeight } from './collision41.js'
 import { harbour } from './harbour15.js'
 import { routeHeight } from './earth.js'
@@ -29,7 +33,7 @@ import { random, clamp } from './flight.js'
 // The packed contact map stores a concrete apron as full red plus blue.
 // Place the stands parallel to the longest surveyed edge of each polygon.
 // Drawing the actual taxiways last keeps the movement lanes continuous.
-function paintStands(g, polygon) {
+function paintStands(g, polygon, holes, useMapped) {
   if (polygon.length < 6) return
   let longest = 0,
     angle = 0
@@ -46,8 +50,14 @@ function paintStands(g, polygon) {
     path.lineTo(polygon[j], polygon[j + 1])
   }
   path.closePath()
+  for(const ring of holes||[]){
+    path.moveTo(ring[0],ring[1])
+    for(let j=2;j<ring.length;j+=2)path.lineTo(ring[j],ring[j+1])
+    path.closePath()
+  }
   g.fillStyle = '#ff0054'
-  g.fill(path)
+  g.fill(path,'evenodd')
+  if(useMapped)return
   let lo = Infinity,
     hi = -Infinity,
     first = Infinity,
@@ -64,7 +74,7 @@ function paintStands(g, polygon) {
   }
   if (hi - lo < 44 || last - first < 34) return
   g.save()
-  g.clip(path)
+  g.clip(path,'evenodd')
   g.rotate(angle)
   const rows = Math.max(1, Math.floor((last - first) / 84))
   const pitch = (last - first) / rows
@@ -1014,6 +1024,55 @@ export function hangarBays(night, station, skyMap) {
   }
   return { add, concourse, mesh, terminalRoof, terminalVault }
 }
+// Test the full footprint of synthetic lots, not just their centre. The
+// registered airport and Web Mercator tiles have different bearings. Reserve
+// only districts in the bundled manifest. Online extensions, which may be
+// unavailable, must not delete a neighbourhood simply because of a setting.
+export function mappedLots45(c,canStream=typeof Worker!=='undefined'){
+  const m=c.geo, survey=m?.survey44
+  if(!survey)return null
+  const regions=[]
+  function add(x,z,u,v,cs,sn){
+    regions.push({x,z,u,v,cs,sn,
+      rx:Math.abs(cs)*u+Math.abs(sn)*v,
+      rz:Math.abs(sn)*u+Math.abs(cs)*v})
+  }
+  const extent=m.twin44?.source?.extent
+  if(extent){
+    const [l,b,r,t]=extent
+    const {x=0,z=0,cos=1,sin=0}=survey.registration||{}
+    const u=(l+r)*.5-x,v=(b+t)*.5-z
+    add(u*cos-v*sin,u*sin+v*cos,(r-l)*.5,(t-b)*.5,cos,sin)
+  }
+  if(canStream&&extent&&!c.camera44&&!c.overflight&&!c.hudson&&!c.carrier&&c.sector!==1){
+    const frame=frame45(m),origin=tile45(frame,0,0)
+    // Route scenery extends to 14.4 km beyond the threshold. Allow for
+    // transverse displacement, rotation, and a tile containing the origin.
+    const limit=1+Math.ceil(18000/(frame.east*360/16384))
+    for(let u=origin.x-limit;u<=origin.x+limit;u++)
+      for(let v=origin.y-limit;v<=origin.y+limit;v++){
+        if(!coverage45.has(u+'-'+v))continue
+        const [x,z,a,b,X,Z]=boundsTile45(frame,u,v)
+        add((x+X)*.5,(z+Z)*.5,Math.hypot(a-x,b-z)*.5,Math.hypot(X-a,Z-b)*.5,frame.cos,frame.sin)
+      }
+  }
+  return (x,z,w,d,angle=0)=>{
+    if(!extent&&survey.inScope(x,z))return true
+    const cs=Math.cos(angle),sn=Math.sin(angle),u=w*.5,v=d*.5
+    const rx=Math.abs(cs)*u+Math.abs(sn)*v,rz=Math.abs(sn)*u+Math.abs(cs)*v
+    for(const box of regions){
+      const dx=x-box.x,dz=z-box.z
+      if(Math.abs(dx)>=box.rx+rx||Math.abs(dz)>=box.rz+rz)continue
+      const a=Math.abs(box.cs*cs+box.sn*sn),b=Math.abs(box.cs*sn-box.sn*cs)
+      if(Math.abs(dx*cs+dz*sn)<u+box.u*a+box.v*b&&
+         Math.abs(dz*cs-dx*sn)<v+box.v*a+box.u*b&&
+         Math.abs(dx*box.cs+dz*box.sn)<box.u+u*a+v*b&&
+         Math.abs(dz*box.cs-dx*box.sn)<box.v+v*a+u*b)return true
+    }
+    return false
+  }
+}
+
 export function landscape(
   c,
   scene,
@@ -1034,7 +1093,7 @@ export function landscape(
   // the local streets they serve. Close each pair onto a curved frontage
   // street in the adjoining dry block, meeting the next mapped junction.
   // These are illustrative connectors in local metres, not survey data.
-  const serviceLinks = a.id === 'DXB' ? [
+  const serviceLinks = !m.twin44 && a.id === 'DXB' ? [
     [10,[796,-3707,791,-3713,784,-3715,775,-3715,764,-3713,
       746,-3710,712,-3706,697,-3703,687,-3698,681,-3690,678,-3679,678,-3655]],
     [10,[773,-3684,777,-3696,776,-3704,772,-3709,764,-3713]],
@@ -1055,6 +1114,8 @@ export function landscape(
     'HKG',
     'BOM',
   ].includes(a.id)
+  const dry44=dryness44(a), plots44=mappedGround44(m)
+  const mappedFields=fieldGuard37(plots44)
   const pal = [
     rich ? '#295337' : '#375334',
     '#777955',
@@ -1069,8 +1130,13 @@ export function landscape(
     '#758a58',
   ]
   if (rich) {
-    pal[2] = '#60934e'
-    pal[3] = '#699254'
+    pal[2] = '#627649'
+    pal[3] = '#6c794b'
+  } else if(dry44>.25){
+    pal[0]='#51543b'
+    pal[1]='#816945'
+    pal[2]=sand?'#ae9774':'#927753'
+    pal[3]=sand?'#ac905e':'#9b7a54'
   }
   const sea = ['coast', 'island'].includes(a.type)
   const shoreMask = sea ? shoreline(m.cover) : null
@@ -1126,8 +1192,16 @@ export function landscape(
       : opacity
   }
   fc.putImageData(pixels, 0, 0)
-  const runways = [[a.rwy, 0, 0, 0, a.len, 50], ...m.others]
-  const resolution = c.overflight ? 1024 : m.inset38&&innerWidth>=1100&&!matchMedia('(pointer:coarse)').matches?4096:2048
+  const runways = [[a.rwy, 0, 0, 0, a.len, width44(a)], ...m.others]
+  const resolution = c.overflight ? 1024 :
+    scene.userData.uhd44 || (m.inset38&&innerWidth>=1100&&!matchMedia('(pointer:coarse)').matches) ? 4096 : 2048
+  const taxiWidths=new Map(),apronHoles=new Map(),standLines=[]
+  for(const [kind,p,w] of m.twin44?.lines||[]){
+    if(kind==='taxiway'&&w>=7&&w<=55)taxiWidths.set(p,Math.round(w))
+    if(kind==='parking_position')standLines.push(p)
+  }
+  for(const [type,p,,holes] of m.twin44?.pavement||[])
+    if(type==='apron'&&holes?.length)apronHoles.set(p,holes)
   const terrainMap = texture(resolution, resolution, (g, w) => {
     const step = w / 15360
     g.drawImage(field, 0, 0, w, w)
@@ -1136,7 +1210,7 @@ export function landscape(
     // tracks. Leave the low-resolution land-class map free of baked strips.
     g.translate(w / 2, w / 2)
     g.scale(step, -step)
-    if(!m.photo38)paintFields37(g,m.osm.fields37)
+    paintFields37(g,plots44,dry44,!!m.photo38)
     function path(arr) {
       g.beginPath()
       for (let j = 0; j < arr.length; j += 2) g.lineTo(arr[j], arr[j + 1])
@@ -1155,7 +1229,7 @@ export function landscape(
       // Keep the shoulder visible in the registered image. The painted
       // strip would also replace concrete at intersecting runways.
       if (!m.photo38) {
-        g.fillStyle = sand ? '#968363' : '#75794f'
+        g.fillStyle = sand ? '#99876a' : dry44>.25 ? '#93805e' : '#777953'
         g.fillRect(-79, -32, 158, len + 64)
       }
       g.fillStyle = '#363a3e'
@@ -1169,8 +1243,8 @@ export function landscape(
     if (!m.photo38) {
       for (const pts of m.osm.taxi) {
         path(pts)
-        g.lineWidth = 77
-        g.strokeStyle = sand ? '#9b8966' : '#7b8063'
+        g.lineWidth = 48
+        g.strokeStyle = sand ? '#9b8966' : dry44>.25 ? '#968463' : '#787b58'
         g.stroke()
       }
       for (const pts of m.osm.apron) {
@@ -1183,7 +1257,7 @@ export function landscape(
     g.lineJoin = 'round'
     for (const pts of m.osm.taxi) {
       path(pts)
-      g.lineWidth = 26
+      g.lineWidth = taxiWidths.get(pts)||26
       g.strokeStyle = '#515354'
       g.stroke()
     }
@@ -1203,7 +1277,7 @@ export function landscape(
   surface.userData.riverSky = skyMap
   if (c.route?.sample && c.route.length > 41000)
     airportPatch(c, scene, surface, texture, skyMap)
-  else localDetail(c, scene, surface, texture)
+  else localDetail(c, scene, surface, texture, mappedFields)
 
   // Single packed map for the approach. Red stores road materials, green
   // stores projected shadows and ambient contact, blue stores taxiway markings.
@@ -1212,7 +1286,7 @@ export function landscape(
     g.fillRect(0, 0, w, h)
     g.setTransform(w / 5120, 0, 0, -h / 8192, w * 0.5, h * 0.375)
     g.lineJoin = g.lineCap = 'round'
-    plotMask37(g,m.osm.fields37)
+    plotMask37(g,plots44)
     const roads = new Map()
     for (const [width, pts] of approachRoads) {
       if (!roads.has(width)) roads.set(width, new Path2D())
@@ -1303,9 +1377,25 @@ export function landscape(
       g.restore()
     }
 
-    for (const polygon of m.osm.apron) paintStands(g, polygon)
-    const taxiways = new Path2D()
+    // Preserve paved polygons, including grass islands. Measured surface
+    // width overrides nominal pavement width for tagged taxiways.
+    function trace44(p){
+      g.moveTo(p[0],p[1])
+      for(let i=2;i<p.length;i+=2)g.lineTo(p[i],p[i+1])
+    }
+    for(const [type,p,,holes] of m.twin44?.pavement||[]){
+      if(type!=='taxiway'&&type!=='taxilane'&&type!=='helipad')continue
+      g.beginPath();trace44(p)
+      for(const hole of holes||[])trace44(hole)
+      g.fillStyle=type==='helipad'?'#ff0054':'#00005b'
+      g.fill('evenodd')
+    }
+    for (const p of m.osm.apron) paintStands(g,p,apronHoles.get(p),standLines.length>=4)
+    const lanes44=new Map()
     for (const p of m.osm.taxi) {
+      const w=taxiWidths.get(p)||26
+      if(!lanes44.has(w))lanes44.set(w,new Path2D())
+      const taxiways=lanes44.get(w)
       taxiways.moveTo(p[0], p[1])
       for (let j = 2; j < p.length; j += 2) taxiways.lineTo(p[j], p[j + 1])
     }
@@ -1318,13 +1408,24 @@ export function landscape(
       [1.55, night || c.overflight ? '#0000ff' : '#000055'],
     ]) {
       g.strokeStyle = col
-      g.lineWidth = width
-      g.stroke(taxiways)
+      for(const [w,taxiways] of lanes44){
+        g.lineWidth=width===1.55?width:w*width/26
+        g.stroke(taxiways)
+      }
+    }
+    if(standLines.length){
+      g.save()
+      g.beginPath()
+      for(const p of standLines)trace44(p)
+      g.strokeStyle='#ff00ee'
+      g.lineWidth=1.35
+      g.stroke()
+      g.restore()
     }
   })
   contacts.colorSpace = ''
   contacts.anisotropy = 2
-  const parcelAt = streets(c, surface, texture, contacts)
+  const parcelAt = streets(c, surface, texture, contacts, runways)
   if (c.route?.sample && c.route.length > 41000) {
     const district = surface.onBeforeCompile
     surface.onBeforeCompile = (shader) => {
@@ -1610,12 +1711,12 @@ export function landscape(
       }
     }
   }
-  for (const [, x, z, X, Z] of m.others) {
+  for (const [, x, z, X, Z, rwWidth] of m.others) {
     const d = Math.hypot(X - x, Z - z),
       u = (X - x) / d,
       v = (Z - z) / d
     for (let j = 0; j < d; j += 110)
-      for (const side of [-22, 22]) {
+      for (const side of [-1, 1].map(sign=>sign*((rwWidth||44)/2+1))) {
         const a = x + u * j + v * side,
           b = z + v * j - u * side
         lamps.push([a, b, m.altitude(a, b) + 0.55, 0xffe2a0])
@@ -1627,7 +1728,10 @@ export function landscape(
   const edgeLimit = boxes.length + (c.overflight ? 0 : 1560)
   const structures = obstacles()
   let towerSite
-  for (const [area, h, pts] of m.osm.buildings) {
+  // Only the inspector needs this index. Key by ring to distinguish multiple
+  // exterior shells of a single OSM relation.
+  const inspector=c.camera44&&m.survey44?(m.survey44.drawn=new WeakMap()):null
+  for (const [area, h, pts, meta] of m.osm.buildings) {
     const corners = []
     let x = 0,
       z = 0
@@ -1642,11 +1746,12 @@ export function landscape(
     if (!safe(x, z, 75) || corners.length < 3) continue
     const floor = m.altitude(x, z),
       height = terminalHeight(area,h)
+    inspector?.set(pts,height)
     const radius = Math.max(...corners.map((v) => Math.hypot(v.x - x, v.y - z)))
-    structures.add(x, z, 2 * radius, 2 * radius, floor + height, 0, pts, floor - 4)
+    structures.add(x, z, 2 * radius, 2 * radius, floor + height, 0, pts, floor - 4,meta?.holes)
     const style = Math.abs(Math.sin(x * 0.215 + z * 0.396))
     const serviceBay =
-      !c.overflight &&
+      !meta && !c.overflight &&
       area >= 970 &&
       area <= 10400 &&
       Math.abs(x) >= 125 &&
@@ -1656,7 +1761,7 @@ export function landscape(
       ramp.add(pts, floor, height, x, z)
     if (serviceBay) servicePads.push(pts)
     const vault =
-      !serviceBay &&
+      !meta?.holes?.length && !serviceBay &&
       !c.overflight &&
       Math.abs(x) < 1310 &&
       Math.abs(x) > 155 &&
@@ -1671,6 +1776,12 @@ export function landscape(
     }
     if (!serviceBay) {
       const shape = new T.Shape(corners)
+      for(const ring of meta?.holes||[]){
+        const hole=new T.Shape()
+        hole.moveTo(ring[0],ring[1])
+        for(let i=2;i<ring.length;i+=2)hole.lineTo(ring[i],ring[i+1])
+        shape.holes.push(hole)
+      }
       const body = new T.ExtrudeGeometry(shape, {
         bevelEnabled: false,
         depth: eave + 4,
@@ -1683,7 +1794,7 @@ export function landscape(
       // Reserve full-height roller shutters for lower service buildings.
       const finish=eave>12&&style<.52?.54+.84*style:style
       for (let j = 0; j < uv.count; j++) uv.setXY(j, floor + eave, finish)
-      if (!vault) ramp.terminalRoof(body, pts, style, floor + height)
+      if (!vault&&!meta?.holes?.length) ramp.terminalRoof(body, pts, style, floor + height)
       shells.push(body)
     }
     if (
@@ -1719,6 +1830,7 @@ export function landscape(
     }
   }
 
+  if(m.survey44)bridges44(m,scene,structures,skyMap,night)
   const rampModel = ramp.mesh()
   if (rampModel) scene.add(rampModel)
   if (shells.length) {
@@ -1740,7 +1852,9 @@ export function landscape(
       [-42, 0, 42].every((dz) => m.ground(x + dx, z + dz) !== 7),
     ) &&
     Math.abs(m.altitude(x, z)) < 15
-  if (!drySite(tx, tz)) {
+  const surveyedTower=m.survey44?.tower
+  if(surveyedTower){tx=surveyedTower.x;tz=surveyedTower.z}
+  if (!m.twin44 && !drySite(tx, tz)) {
     search: for (const k of [0.53, 0.42, 0.67, 0.3, 0.75]) {
       for (const dx of [230, -230, 175, -175, 320, -320, 430, -430]) {
         if (!drySite(dx, a.len * k)) continue
@@ -1750,9 +1864,10 @@ export function landscape(
       }
     }
   }
-  if (drySite(tx, tz)) {
+  if (surveyedTower || (!m.twin44 && drySite(tx, tz))) {
     const b = m.altitude(tx, tz),
-      h = a.len > 3000 ? 47 : 26
+      h = surveyedTower ? Math.max(15,surveyedTower.h-20) : a.len > 3000 ? 47 : 26
+    if(surveyedTower)inspector?.set(surveyedTower.p,null)
     scene.add(controlTower(tx, b, -tz, h, night, a.id))
     towerBounds.push(
       [tx, tz, b, 11, h, 11, 0xbec2bd],
@@ -1767,12 +1882,13 @@ export function landscape(
   // Reserve rotated buildings and actual road segments immediately. Compare
   // oriented footprints on both sets of axes so diagonal neighbours can share
   // a block without interpenetrating. The coarse index keeps lookups local.
-  const mappedFields=fieldGuard37(m.osm.fields37)
   const blocked = new Map()
+  const reserved45=mappedLots45(c)
   let mapped38
-  function occupied(x, z, w, d, angle, write = false) {
+  function occupied(x, z, w, d, angle, write = false, tree = false) {
+    if(!write&&!tree&&w>=5&&d>=5&&reserved45?.(x,z,w,d,angle))return true
     if(!write&&mapped38&&w>=5&&d>=5&&mapped38.covered(x,z))return true
-    if(!write && w>=7 && d>=7 && mappedFields?.(x,z,w,d))return true
+    if(!write && !tree && w>=7 && d>=7 && mappedFields?.(x,z,w,d))return true
     const cs = Math.cos(angle),
       sn = Math.sin(angle)
     const u = w * 0.5 + 0.75,
@@ -1877,13 +1993,14 @@ export function landscape(
         )
     }
   }
-  if(!c.overflight&&m.detail38){
+  if((!c.overflight||m.twin44)&&m.detail38){
     mapped38=city38(m,safe,structures,occupied)
     if(mapped38){
       const model=new T.Mesh(mapped38.mesh,mappedMaterial41(c,skyMap))
       model.name='Mapped city '+a.id
       scene.add(model)
       scene.userData.mapped38=mapped38.records.length
+      if(inspector)for(const [,high,p] of mapped38.records)inspector.set(p,high)
     }
   }
   for (const [width,p] of m.osm.roads) reserveRoad(width,p)
@@ -2018,7 +2135,9 @@ export function landscape(
       if (lit && !gulf && rise > 65 && Math.abs(bx) > 740)
         lamps.push([bx, bz, ground + rise + 0.3, 0xff3223])
     } else if ((k === 0 || k === 9 || (k === 2 && rnd() < 0.13)) && cap > 10) {
-      if (occupied(x, z, 6, 6, 0)) continue
+      // The vector district layer does not provide individual trees.
+      // Preserve vegetation and its seed outside the surveyed airport.
+      if (m.survey44?.inScope(x,z) || occupied(x,z,6,6,0,false,true)) continue
       trees.push([
         x,
         z,
@@ -2395,6 +2514,15 @@ export function landscape(
     }
   }
   const buildings = districtBuildings(c, towers)
+  // A split site can have narrow wings or podium pieces near a district
+  // boundary. The list here is synthetic only. Real terminals, real city
+  // geometry, and all of their collision records were registered separately.
+  if(reserved45){
+    let kept=0
+    for(const item of buildings)
+      if(!reserved45(item[0],item[1],item[3],item[5],item[7]))buildings[kept++]=item
+    buildings.length=kept
+  }
   if(gulf && !c.overflight){
     // Give scattered distant roofs a neighbourhood on the far side of
     // the creek. Use the same mapped land, setback and obstruction tests
@@ -2500,7 +2628,7 @@ export function landscape(
   for(const [width,p] of serviceLinks) reserveRoad(width,p)
   populate28(c,buildings,{safe,occupied,dryFoundation,colors})
   parcelAt.bakeDistrict(buildings)
-  plantTrees(c, trees, safe, occupied, parcelAt)
+  plantTrees(c, trees, safe, occupied, parcelAt, mappedFields)
   if (shoreMask) keepInland26(trees,shoreMask)
   const contact = contacts.image.getContext('2d')
   contact.save()
@@ -2568,7 +2696,7 @@ export function landscape(
     // Mapped hangars also occlude the apron. Project each perimeter edge,
     // filling all faces together to keep overlapping corners from darkening.
     for (const [area, levels, p, survey] of (mapped38?[...m.osm.buildings,...mapped38.records]:m.osm.buildings)) {
-      const h = survey ? levels : clamp(levels > 5 ? levels : Math.sqrt(area) * 0.089, 6, 48)
+      const h = survey===true ? levels : clamp(levels > 5 ? levels : Math.sqrt(area) * 0.089, 6, 48)
       const a = east * h,
         b = forward * h
       g.beginPath()
@@ -2645,12 +2773,14 @@ export function landscape(
               a.elev * 0.3048
         if (h < -a.elev * 0.3048 + 2 && z > 7680) continue
         if (hamlet) {
+          const height=13+local()*(village?6:alpine?10:22)
+          if(reserved45?.(x,z,du*.73,dv*.76,turn))continue
           towers.push([
             x,
             z,
             h - 6,
             du * 0.73,
-            13 + local() * (village ? 6 : alpine ? 10 : 22),
+            height,
             dv * 0.76,
             0x927c69,
             turn,

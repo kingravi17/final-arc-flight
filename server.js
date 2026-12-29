@@ -10,6 +10,8 @@ createServer(async (req, res) => {
       'Content-Type',
       {
         js: 'text/javascript',
+        mjs: 'text/javascript',
+        bin: 'application/octet-stream',
         html: 'text/html',
         css: 'text/css',
         png: 'image/png',
