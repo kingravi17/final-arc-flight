@@ -69,6 +69,8 @@ export function metroSurface45(c,frame){
         float weight45=mosaicWeight45*(1.-smoothstep(.43,.50,edge45));
         if(weight45>0.){
           vec3 rgb45=texture2D(mosaic45,st45+.5).rgb*tone45;
+          float luminance47=dot(rgb45,vec3(.21,.72,.07));
+          rgb45*=1.-.43*smoothstep(.23,.66,luminance47);
           float close45=min(grainWeight45,1.)*(1.-smoothstep(280.,1500.,1./gl_FragCoord.w));
           if(close45>0.&&textureSize(soil45,0).x>500){
             vec2 p45=mat2(.9211,.3894,-.3894,.9211)*terrain45/75.;
@@ -80,7 +82,10 @@ export function metroSurface45(c,frame){
               float greenery46=smoothstep(-.025,.028,rgb45.g-rgb45.r)*smoothstep(.005,.04,rgb45.g-rgb45.b);
               rgb45=mix(rgb45,detail45*vec3(.82,.88,.68),greenery46*close45*.54);
             }
-            rgb45*=1.+clamp((dot(detail45,vec3(.25,.6,.15))-.2)*.94,-.17,.24)*close45;
+            // Keep soil and open lots textured where low-resolution
+            // imagery alone would give a single block of colour.
+            float soilRelief47=dot(detail45,vec3(.25,.6,.15))-.2;
+            rgb45*=1.+clamp(soilRelief47*1.51,-.245,.3)*close45;
           }
           diffuseColor.rgb=mix(diffuseColor.rgb,rgb45,weight45);
         }`)

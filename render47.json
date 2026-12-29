@@ -1,0 +1,47 @@
+{
+  "version": "47.1",
+  "blender": "4.5.6 LTS",
+  "engine": "CYCLES",
+  "source": {
+    "version": "47.1",
+    "device": "cpu",
+    "gpu": false,
+    "source_size": 2048,
+    "device_name": "CPU",
+    "files": {
+      "fields47.webp": "65a7248afbab202bd7603798dbddc2f6687258bd03386ffda8676ca9f4b02568",
+      "relief47.webp": "d6e28f81abbc79d3f561ef3acc2d7a27280f9359888b620d0ba4382b1d33fab1"
+    },
+    "elapsed": 37.19,
+    "source_sha256": "cc32a4b68d3063a71daef8471fa7a73377f41458ec2078792b794f86def4246d",
+    "kernel_version": 1,
+    "execution": "Kaggle CPU",
+    "payload_sha256": "fc0a47b880712335cd0b13989ca96a024d487c121bb0bfa8e2817e595d912c32"
+  },
+  "geometry_sha256": "24104cd163a4dcfd1a0bcd9fdcd0b6a8009d40b0e6f6bc01268f30c66463bc58",
+  "threads": 3,
+  "denoiser": "OPENIMAGEDENOISE",
+  "quality": "BALANCED",
+  "cycles_seconds": 39.59,
+  "samples": 5,
+  "objects": {
+    "Apartment bays, condenser fans, awnings and balconies": 13784,
+    "Pitched roof, cisterns, ducts, skylights and plant": 5386,
+    "Cold patch asphalt without lines": 8753,
+    "Layered leaf sprays with open sky gaps": 88163
+  },
+  "images": {
+    "close47-1.webp": {
+      "sha256": "5ba07bc40298130e1fb08730d845727f1ef029d2189f3eec1069e93ad6f8e5a3",
+      "bytes": 220390,
+      "size": 1024,
+      "quality": 84
+    },
+    "close47.webp": {
+      "sha256": "8b8aea1264cc8eb207c8ea440a213c41fd6936ad337b5a1fd81434dd38ad226e",
+      "bytes": 997924,
+      "size": 2048,
+      "quality": 89
+    }
+  }
+}

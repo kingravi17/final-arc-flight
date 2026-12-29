@@ -81,6 +81,13 @@ uniform sampler2D air;
 uniform vec3 horizon, aircraft;
 uniform vec2 hazePixel;
 uniform float shutter,focus,lens,bloom;
+uniform float groundDetail47;
+// Reconstruct the signed separation from depth. Opposite samples cancel
+// planar slopes. Reject distant jumps where the sky meets the skyline.
+float separation47(float here,float other,float radius){
+ float d=(here-other)/max(1.-other,.000035)*radius;
+ return clamp(d,-2.85,2.85)*(1.-smoothstep(4.6,17.,abs(d)));
+}
 uniform mat4 oldClip;
 float edge(float n){return clamp(n,0.,1.);}
 vec3 exterior(vec2 uv){return texture2D(beauty,clamp(uv,vec2(.001),vec2(.999))).rgb;}
@@ -132,6 +139,10 @@ void main(){
    vec3 t=exterior(coord+vec2(0.,pixel.y)),b=exterior(coord-vec2(0.,pixel.y));
    vec2 slope=vec2(arcLuma(t-b),arcLuma(l-r));
    float span=max(abs(slope.x),abs(slope.y));
+   if(!onJet&&range<720.&&groundDetail47>.0){
+     vec3 high47=center-.25*(l+r+t+b);
+     col+=clamp(high47,-.041,.041)*(.36*groundDetail47);
+   }
    if(span>.045){
      vec2 along=slope*(pixel*.71/span);
      vec3 edgePair=(exterior(coord-along)+exterior(coord+along))*.5;
@@ -141,6 +152,20 @@ void main(){
      float lamps=dark*smoothstep(220.,850.,range)*(.64+.25*smoothstep(.22,.56,span));
      col=mix(col,mix(edgePair,mean,.18*sub),smoothstep(.045,.32,span)*(.36+.4*sub)*(1.-lamps));
    }
+ }
+ // A four-sample contact pass shares the lens depth target. Omit it
+ // when the frame budget is tight and keep it away from jet silhouettes.
+ if(groundDetail47>.0&&!onJet&&range>28.&&range<660.&&dark<.5){
+   vec2 stride47=pixel*clamp(940./range,1.6,8.4);
+   vec2 along47=vec2(stride47.x,0.);
+   vec2 across47=vec2(0.,stride47.y);
+   float side47=separation47(z,texture2D(zbuffer,coord+along47).r,range)+
+                separation47(z,texture2D(zbuffer,coord-along47).r,range);
+   float rise47=separation47(z,texture2D(zbuffer,coord+across47).r,range)+
+                separation47(z,texture2D(zbuffer,coord-across47).r,range);
+   float cavity47=smoothstep(.19,3.18,max(0.,side47)+max(0.,rise47));
+   float scale47=1.-smoothstep(365.,660.,range);
+   col*=1.-cavity47*scale47*groundDetail47*.285;
  }
  vec2 s=hazePixel*(1.65-.42*dark);
  vec4 small=texture2D(air,coord);
@@ -238,6 +263,7 @@ export function makeLens(renderer) {
     pixel: v(new T.Vector2()),
     hazePixel: v(new T.Vector2()),
     shutter: v(0),
+    groundDetail47: v(0),
     focus: v(100),
     lens: v(1),
   }
@@ -355,12 +381,14 @@ export function makeLens(renderer) {
         cam === lastCamera && view === lastView && dt > 0 && dt < 0.13
       // Avoid the 12 extra reprojection taps during fast banks on a phone.
       const stable = view === 1 || media?.matches || handheld
+      u.groundDetail47.value=!hero&&c.geo?.twin44&&c.sector!==1&&quality>=.86?(handheld?.83:1):0
+      const survey47=c.city45&&preset!=='cinema'
       u.shutter.value =
-        !stable && smooth && !hero && !f.impact && quality > 0.7
+        !stable && !survey47 && smooth && !hero && !f.impact && quality > 0.7
           ? Math.min(0.75, 0.00833 / dt)
           : 0
       u.lens.value =
-        stable || quality < 0.7 || c.sector === 1
+        stable || survey47 || quality < 0.7 || c.sector === 1
           ? 0
           : (view === 2
               ? 1.48

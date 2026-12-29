@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {detail47,sample47} from './material47.js'
 import {neighbourhood46} from './streets46.js'
 import {cells46} from './blocks46.js'
 import {frame45,tile45,boundsTile45} from './tiles45.js'
@@ -75,18 +76,47 @@ function cityGroups46(data,material){
  }
  return parent
 }
-function painted45(result){
+function painted45(result,night){
  const texture=new T.CanvasTexture(result.bitmap)
  texture.flipY=false
  texture.colorSpace=T.SRGBColorSpace
  texture.anisotropy=2
  texture.needsUpdate=true
  const mat=new T.MeshBasicMaterial({map:texture,transparent:true,depthWrite:false,
-   polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2,side:T.DoubleSide})
+   // The painted ground already sits 9 cm above the terrain. A slope
+   // bias of one pixel could lift it above the 24 cm road deck at a
+   // shallow angle, particularly in landscape on a small phone.
+   polygonOffset:true,polygonOffsetFactor:0,polygonOffsetUnits:-1,side:T.DoubleSide})
  mat.forceSinglePass=true
+ const detail=night?null:detail47()
+ if(detail)mat.defines={...mat.defines,FA_NEAR47:1}
  mat.onBeforeCompile=s=>{
-   s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>',
-    'if(any(lessThan(vMapUv,vec2(0.))) || any(greaterThan(vMapUv,vec2(1.)))) discard;\n#include <map_fragment>\ndiffuseColor.a*=1.-smoothstep(1550.,3360.,1./gl_FragCoord.w);')
+   if(detail)s.uniforms.plates47={value:detail}
+   const decl='varying vec2 plot47;\n'
+   s.vertexShader=decl+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nplot47=position.xz;')
+   s.fragmentShader=decl+sample47+s.fragmentShader.replace('#include <map_fragment>',`
+    if(any(lessThan(vMapUv,vec2(0.))) || any(greaterThan(vMapUv,vec2(1.)))) discard;
+    #include <map_fragment>
+    float range47=1./gl_FragCoord.w;
+    diffuseColor.a*=1.-smoothstep(1550.,3360.,range47);
+    #ifdef FA_NEAR47
+      if(available47()){
+        float brightness47=dot(diffuseColor.rgb,vec3(.21,.72,.07));
+        diffuseColor.rgb*=1.-.45*smoothstep(.23,.68,brightness47)*smoothstep(.58,.95,diffuseColor.a);
+        // Texture aggregate in metres. Keep the original photographed
+        // features, shoreline and shadows, even at shallow viewing angles.
+        vec2 p47=mat2(.072,.032,-.032,.072)*plot47;
+        float spread47=max(length(dFdx(p47)),length(dFdy(p47)));
+        if(range47<595.&&diffuseColor.a>.04){
+          vec3 stone47=fetch47(p47,vec2(0.),spread47);
+          float green47=diffuseColor.g-diffuseColor.r;
+          float scale47=(1.-smoothstep(180.,595.,range47))*(1.-smoothstep(.021,.09,green47));
+          float grit47=clamp((dot(stone47,vec3(.24,.59,.17))-.095)*4.2,-.23,.19);
+          diffuseColor.rgb*=1.+grit47*scale47;
+        }
+      }
+    #endif
+   `)
  }
  const roads=new T.Mesh(model45(result.street),mat)
  roads.name='Mapped streets '+result.key
@@ -158,7 +188,7 @@ export function streaming45(c,scene,preset){
    if(dead||document.hidden||f.done&&!force)return
    const turn=Math.round((f.heading||0)/22)
    if(!force&&last&&Math.hypot(last.x-f.x,last.z-f.z)<270&&last.turn===turn)return
-   last={x:f.x,z:f.z,turn}
+   last={x:f.x,z:f.z,turn,bearing:(f.heading||0)*Math.PI/180}
    metro.update(f)
    m.stream45=collision
    m.stats45=stats
@@ -185,7 +215,7 @@ export function streaming45(c,scene,preset){
        city.receiveShadow=true
        scene.add(city)
      }
-     const ground=result.street&&result.bitmap?painted45(result):null
+     const ground=result.street&&result.bitmap?painted45(result,c.time==='Night'):null
      if(ground)scene.add(ground)
      const count=result.obstacles.length
      const detail=result.blocks?cells46(result.blocks):null
@@ -230,7 +260,8 @@ export function streaming45(c,scene,preset){
    const origin=metro.view?.origin
    const map46=origin&&Math.hypot((l+r)/2-origin[0],(b+t)/2-origin[1])<6800?metro.view:null
    if(map46&&near&&phone&&preset!=='eco')options.size=1024
-   worker.postMessage({...job,online,id:m.id,frame,grid,clip,strip,runways,phone,map46,lite46:!!navigator.connection?.saveData,
+   const bearing=last.bearing
+   worker.postMessage({...job,city47:!!c.city45,dirX:Math.sin(bearing),dirZ:Math.cos(bearing),online,id:m.id,frame,grid,clip,strip,runways,phone,map46,lite46:!!navigator.connection?.saveData,
      fx:last.x,fz:last.z,existing:retained,options},[grid.y.buffer])
  }
  function resume(){if(!document.hidden&&last)pump()}

@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import {cityHeight} from './collision41.js'
 import {plot41} from './facades41.js'
+import {frontage47,massing47} from './massing47.js'
 
 // Reserve the upper bound for the whole batch once. Writable typed buffers
 // avoid both growing JS number arrays and a second full copy on GPU upload.
@@ -20,25 +21,28 @@ function stream(Type,capacity){
    }
  }
 }
-function reserve(buildings){
- let sides=0,rows=0,holes=0
+function reserve(buildings,allowance){
+ let sides=0,rows=0,holes=0,tagged=0
  for(const row of buildings){
    if(row[4]||row[0]<12||row[2].length<6)continue
    rows++
+   if(row[6]?.use)tagged++
    sides+=row[2].length>>1
    for(const hole of row[6]?.holes||[]){sides+=hole.length>>1;holes++}
  }
  // Each side has four wall vertices and one roof point. A simple roof
  // needs n-2 triangles, plus two for each hole. Hips replace flat quads
  // (+8 vertices, +2 triangles). Equipment adds two vertices per triangle.
- const hips=Math.min(400,rows),detail=Math.min(4000,10*rows+2*sides)
- const size=5*sides+8*hips+2*detail
+ // Split ridges use separate normals for both sides, at most three
+ // extra vertices for each triangle debited from the detail allowance.
+ const hips=Math.min(400,rows),detail=Math.min(allowance,10*rows+(tagged?8:2)*sides)
+ const size=5*sides+8*hips+(tagged?3:2)*detail
  const elements=9*sides+6*(holes-rows)+6*hips+3*detail
  return {
    vertices:stream(Float32Array,size*3),normals:stream(Float32Array,size*3),
    uv:stream(Float32Array,size*2),metrics:stream(Int16Array,size*3),
    indices:stream(size<65535?Uint16Array:Uint32Array,elements),
-   ranges:stream(Float32Array,rows*8)
+   ranges:stream(Float32Array,rows*8),tagged
  }
 }
 
@@ -60,14 +64,22 @@ function simpleRoof(ring,sign){
 // costs six bytes per vertex and is independent of site elevation.
 export function city38(m,safe,structures,occupied){
  if(!m.detail38)return null
- const records=[],{vertices,normals,uv,indices,metrics,ranges}=reserve(m.detail38.buildings)
+ const allowance=Math.max(0,Math.min(10800,Math.floor(m.detailBudget45??4000)))
+ const records=[],{vertices,normals,uv,indices,metrics,ranges,tagged}=reserve(m.detail38.buildings,allowance)
  const fixed=n=>Math.max(-32767,Math.min(32767,Math.round(16*n)))
  const metric=(a,b,d)=>metrics.push(fixed(a),fixed(b),fixed(d))
- const allowance=m.detailBudget45??4000
+ const streams={vertices,normals,uv,indices,metric},forms={}
+ // Reallocate the existing per-tile equipment allowance. No extra draw,
+ // attribute, texture, or index budget for architectural silhouettes.
+ let massBudget=tagged?Math.floor(allowance*.83):0
+ const share=Math.min(.98,1.85*massBudget/(14*Math.max(1,tagged)))
  let budget=allowance,hips=0
  const cover=new Set()
  const key=(x,z)=>Math.floor(x/250)+1000*Math.floor(z/250)
- for(const [area,h,points,kind,already,,meta] of m.detail38.buildings){
+ const order=frontage47(m.detail38.buildings,m.focus47)
+ let rank=0
+ for(const [area,h,points,kind,already,,meta] of order?.rows||m.detail38.buildings){
+   rank++
    if(already||area<12||points.length<6)continue
    const ring=[]
    let x=0,z=0,loX=Infinity,hiX=-Infinity,loZ=Infinity,hiZ=-Infinity
@@ -108,14 +120,22 @@ export function city38(m,safe,structures,occupied){
      roofIndex=faces.index.array
    }
    const startIndex=indices.length
-   const plot=plot41(m.id||'SFO',x,z,area,high,ring,budget,metro)
+   const plot=plot41(m.id||'SFO',x,z,area,high,ring,budget-massBudget,metro)
    const {cs,sn}=plot
-   const plant=holes.length?0:plot.plant
    const type=({industrial:2,warehouse:2,hangar:2,commercial:1,office:1,hotel:1,greenhouse:1,school:3})[meta?.use]
    const style=type===undefined?plot.style:type+plot.style%1
+   const chance=!order ? share : rank<=order.focus ? .98 : rank<=order.near ? Math.max(share,.66) : share
+   const form=meta?.use&&!base&&!holes.length&&allowance?
+     massing47(streams,ring,sign,x,z,y,low,area,high,style,plot,m.id,massBudget,chance):null
+   if(form){
+     forms[form.kind]=(forms[form.kind]||0)+1
+     massBudget-=form.cost
+     budget-=form.cost
+   }
+   const plant=holes.length||form?0:plot.plant
    // Up to 400 compact houses get four sloping planes. Only fan out when
    // the centre clears every side. The apex retains the original height.
-   const pitched=!holes.length&&style>=4&&n===4&&roofIndex.length===6&&hips<400&&(metro||Math.abs(x)<1500)&&
+   const pitched=!form&&!holes.length&&style>=4&&n===4&&roofIndex.length===6&&hips<400&&(metro||Math.abs(x)<1500)&&
      ring.every((a,i)=>{
        const b=ring[(i+1)%n],dx=b.x-a.x,dz=b.y-a.y
        return ((z-a.y)*dx-(x-a.x)*dz)*Math.sign(sign)>1.6*Math.hypot(dx,dz)
@@ -123,7 +143,7 @@ export function city38(m,safe,structures,occupied){
    const rise=pitched?Math.min(high*.22,1.65,Math.sqrt(area)*.11):0
    const eave=roof-rise,wall=high-rise,deck=plant?roof-.62:roof
    if(pitched)hips++
-   else{
+   else if(!form){
      const root=vertices.length/3
      const count=pos?pos.count:n
      for(let i=0;i<count;i++){
@@ -136,7 +156,7 @@ export function city38(m,safe,structures,occupied){
      for(const k of roofIndex)indices.push(root+k)
    }
    faces?.dispose()
-   for(let i=0;i<n;i++){
+   for(let i=0;!form&&i<n;i++){
      const a=ring[i],b=ring[(i+1)%n],dx=b.x-a.x,dz=b.y-a.y
      const width=Math.hypot(dx,dz),r=(sign>0?1:-1)/width,j=vertices.length/3
      vertices.push(a.x,low,-a.y,b.x,low,-b.y,b.x,eave,-b.y,a.x,eave,-a.y)
@@ -210,7 +230,8 @@ export function city38(m,safe,structures,occupied){
    ranges.push(loX,hiX,-hiZ,-loZ,low,roof,startIndex,indices.length-startIndex)
    // Detail instances may add plant only to an empty, horizontal deck.
    // Retain the exact elevation sampled above, even on a sloping site.
-   records.push([area,high,points,true,meta,!!(plant||pitched),roof])
+   // Attached balconies and facade fins must end below an inset storey.
+   records.push([area,high,points,true,meta,!!(plant||pitched||form),roof,form?.wall??high])
    cover.add(key(x,z))
  }
  if(!records.length)return null
@@ -220,6 +241,7 @@ export function city38(m,safe,structures,occupied){
  mesh.setAttribute('uv',new T.BufferAttribute(uv.finish(),2))
  mesh.setAttribute('metric41',new T.BufferAttribute(metrics.finish(),3))
  mesh.userData.hippedRoofs=hips
+ mesh.userData.massing47=forms
  mesh.userData.detailTriangles=allowance-budget+2*hips
  mesh.userData.ranges42=ranges.finish()
  mesh.setIndex(new T.BufferAttribute(indices.finish(),1))

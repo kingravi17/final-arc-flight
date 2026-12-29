@@ -1,4 +1,4 @@
-# Final Arc V33.10.0 · Airport and city scenery
+# Final Arc V33.11.0 · Airport and city scenery
 
 ## Play on Windows
 
@@ -27,11 +27,15 @@ The map worker subdivides geometry into draw ranges. The renderer checks visibil
 
 The daylight pass uses local shadow maps on nearby structures and projected silhouettes farther away. At night the game switches on vehicle lights, roadside lights and groups of windows. Automatic detail levels, including the distance at which individual roof fixtures disappear, depend on frame time and device. The six- or ten-district working set is independent of the browser disk cache. Passing beyond included tiles with online coverage off falls back to the wider landscape.
 
-The [height audit](HEIGHT46.md) separates explicit, municipal and modeled matches. Overlaps prefer the detailed airport survey. Road widths, bridge clearance, signs, building finishes and roof detail are estimated. The [Blender atlas](BAKE46.md) uses procedurally generated materials and original geometry. The detail maps use 2048² on desktop and 1024² on phones. They are separate from display resolution.
+The [height audit](HEIGHT46.md) separates explicit, municipal and modeled matches. Overlaps prefer the detailed airport survey. Road widths, bridge clearance, signs, building finishes and roof detail are estimated. The [first Blender atlas](BAKE46.md) and [close surfaces](BAKE47.md) use procedurally generated materials and original geometry. The detail maps use 2048² on desktop and 1024² on phones. They are separate from display resolution.
 
 All 36 centres have a 96 m relief grid and cropped vegetation height estimates. Ten have 2 m per pixel aerial layers across a central 4.096 km square, with partial coverage in Gibraltar and Saint Martin. Hyderabad uses the 10 m mosaic. Colours and dates can differ between the city and airport maps. [Imagery, elevation, canopy and building sources](public/credits.html).
 
-On Windows, run `npm.cmd run build` and `node low46.mjs --verify`. For an Edge smoke test, supply a folder outside the repository for screenshots and the path to an installed Playwright Core directory. With `node server.js` running, use `node city45-smoke.mjs ..\flight-check ..\node_modules\playwright-core http://127.0.0.1:8080 HYD-phone-long SIN-wide-night HYD-land-wide`. The test blocks third-party requests and score submission.
+On Windows, run `npm.cmd run build` and `node low46.mjs --verify`. For an Edge smoke test, supply a folder outside the repository for screenshots and the path to an installed Playwright Core directory. With `node server.js` running, use `node city45-smoke.mjs ..\flight-check ..\node_modules\playwright-core http://127.0.0.1:8080 HYD-phone-sample HYD-wide-wet-dusk SIN-wide-night SFO-wide HYD-land-wide`. The test blocks third-party requests and score submission. The phone sample counts completed scene renders to the canvas over 20 seconds as districts stream. Use `HYD-phone-long` separately for screenshots during the pass. Rendering performance in desktop Edge with a touch viewport can differ from a physical phone, especially after it warms up.
+
+Suitable mapped buildings can have stepped floors, podiums, roof monitors and pitched or asymmetric rooflines. These shapes are inferred from footprint geometry and tags. Complex sites retain a simpler outline. The collision model conservatively keeps the full footprint and original maximum height, so a wing can touch the envelope above a recessed terrace. The game prioritises buildings ahead across a whole district, while reserving some detail for side views.
+
+The near tree model groups several leaf clusters around each trunk. The street shader uses the same projected shade as the pavement, sampled along each road section. In daylight, a building or canopy can shade both the verge and the street. This lightweight projection approximates the outline and does not resolve individual leaves. Raised bridges use separate lighting. A slower phone or a connection with data saving enabled may show simpler surfaces.
 
 ### Imagery
 

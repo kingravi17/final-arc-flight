@@ -15,13 +15,14 @@ try{
     deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'})
   await page.route('**/*',route=>route.request().method()==='GET'&&route.request().url().startsWith(origin+'/')?route.continue():route.abort())
   await page.addInitScript(()=>localStorage.setItem('arc-audio','off'))
-  const errors=[],tiles=new Set(),textures=new Set(),bakes=new Set()
+  const errors=[],tiles=new Set(),textures=new Set(),bakes=new Set(),close=new Set()
   page.setDefaultTimeout(130000)
   page.on('pageerror',e=>{console.log('error',e.message);errors.push(e.message)})
   page.on('console',m=>{if(/shader error|GL_INVALID|INVALID_|context_lost/i.test(m.text())){console.log(m.text().slice(-550));errors.push(m.text().slice(0,70))}})
   page.on('response',r=>{
     const name=new URL(r.url()).pathname
     if(/v45-\d+-\d+\.bin/.test(name)&&r.ok())tiles.add(name)
+    if(/close47(-1)?\.webp/.test(name)&&r.ok())close.add(name)
     if(/photo46(-1)?\.webp/.test(name)&&r.ok())bakes.add(name)
     if(/(ground|facades)45(-1)?\.webp/.test(name)&&r.ok())textures.add(name)
   })
@@ -29,6 +30,8 @@ try{
   await page.goto(origin+'/#'+(landing?'practice-':'city-')+id)
   assert.equal(await page.locator('#airport option:checked').innerText().then(s=>s.slice(0,3)),id)
   if(code.includes('night'))await page.selectOption('#light','Night')
+  if(code.includes('dusk'))await page.selectOption('#light','Dusk')
+  if(code.includes('wet'))await page.selectOption('#wet','Wet')
   const start=page.locator('form .primary')
   console.log(code,await start.innerText())
   if(mobile)await start.tap()
@@ -37,6 +40,40 @@ try{
     await page.waitForFunction(()=>document.querySelector('#viewport')?.worldWidth&&document.getElementById('loading').hidden)
     if(!landing)await page.waitForFunction(()=>/CITY FLIGHT|OSM|PULL UP/.test(document.querySelector('#airPhase')?.textContent+' '+document.querySelector('#airPrompt')?.textContent),null,{timeout:11000})
     await page.waitForTimeout(2600)
+    if(code.includes('sample')){
+      const first=tiles.size
+      // Count actual finished main scene draws too. A browser may deliver
+      // animation callbacks even if the game skipped its render that frame.
+      const {intervals,draws}=await page.evaluate(async()=>{
+        const {Scene}=await import('/three.js')
+        const previous=Scene.prototype.onAfterRender
+        const canvas=document.querySelector('#viewport')
+        let draws=0,started=false
+        Scene.prototype.onAfterRender=function(renderer,...args){
+          if(started&&renderer.domElement===canvas&&!renderer.getRenderTarget())draws++
+          return previous.call(this,renderer,...args)
+        }
+        try{
+          return await new Promise(resolve=>{
+            const f=[]
+            function sample(t){
+              started=true
+              f.push(t)
+              if(t-f[0]>=20000)resolve({draws,intervals:f.slice(1).map((x,i)=>x-f[i])})
+              else requestAnimationFrame(sample)
+            }
+            requestAnimationFrame(sample)
+          })
+        }finally{Scene.prototype.onAfterRender=previous}
+      })
+      const fps=1000*intervals.length/intervals.reduce((v,n)=>v+n,0)
+      intervals.sort((a,b)=>a-b)
+      console.log('20 s',JSON.stringify({draws,renderFps:+(fps*draws/intervals.length).toFixed(1),fps:+fps.toFixed(1),p95:+intervals[Math.floor(intervals.length*.95)].toFixed(2),
+        p99:+intervals[Math.floor(intervals.length*.99)].toFixed(2),over50ms:intervals.filter(n=>n>50).length,
+        slowest:+intervals.at(-1).toFixed(2),tiles:[first,tiles.size]}))
+      assert.ok(draws>=intervals.length*.95,'game did not render consistently')
+      if(!landing)assert.ok(tiles.size>first,'expected city streaming during frame sample')
+    }
     if(code.includes('long')){
       const first=tiles.size
       await page.screenshot({path:join(out,code+'-start.jpg'),quality:92})
@@ -60,6 +97,8 @@ try{
   if(!landing){assert.ok(tiles.size>0);assert.match(report,/[1-9][\d,]* buildings/i)}
   assert.equal(textures.size,code.includes('night')?1:2)
   assert.equal(bakes.size,1)
+  assert.equal(close.size,1)
+  assert.equal(await page.locator('#viewport').getAttribute('data-path'),'lens')
   assert.deepEqual(errors,[])
   await page.close()
  }

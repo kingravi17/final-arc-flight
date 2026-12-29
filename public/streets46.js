@@ -1,3 +1,5 @@
+import {streetMaterial47} from './streetLook47.js'
+import {detailMesh47} from './detailMesh47.js'
 import {routes46,vehicle46} from './traffic46.js'
 import * as T from './three.js'
 import {blockData46,cells46} from './blocks46.js'
@@ -5,7 +7,7 @@ import {blockData46,cells46} from './blocks46.js'
 // Reusable geometry with baked ambient and surface colour. The prototypes
 // are single draws even when many balconies, roofs and trees are in view.
 function prototype46(type){
-  const v=[],tint=[],idx=[]
+  const v=[],tint=[],idx=[],crown=[]
   function point(x,y,z,rgb,k=1){v.push(x,y,z);tint.push(rgb[0]*k,rgb[1]*k,rgb[2]*k)}
   function panel(a,b,c,d,color,k){
     const s=v.length/3
@@ -25,13 +27,18 @@ function prototype46(type){
   }
   function oval(x,y,z,w,h,d,leaf,n=7){
     const base=v.length/3
+    // Each branch cluster has its own leaf coordinates. Their different
+    // axes avoid projecting the same circular texture over the whole tree.
+    while(crown.length<base*3)crown.push(0,0,0)
     for(let i=0;i<3;i++)for(let j=0;j<n;j++){
-      const angle=j*Math.PI*2/n+.29*i
+      const angle=j*Math.PI*2/n+.31*i+base*.473
       const f=i===2?.44:i===0?.69:1
-      const r=f*(.94+.132*Math.cos(j*89+i*19))
+      const r=f*(.956+.227*Math.cos(j*89+i*19))
       point(x+w*r*Math.cos(angle),y+h*([.12,.48,.88][i]+.064*Math.sin(j*99+i)),z+d*r*Math.sin(angle),leaf,(.39+i*.37)*(.88+.21*Math.sin(j*117.93)))
     }
     const top=v.length/3
+    for(let k=base;k<top;k++)crown.push((v[k*3]-x)/w,(v[k*3+1]-y)/h,(v[k*3+2]-z)/d)
+    crown.push(0,1,0,0,0,0)
     point(x,y+h,z,leaf,1.32)
     point(x,y,z,leaf,.22)
     for(let j=0;j<n;j++){
@@ -45,24 +52,45 @@ function prototype46(type){
   }
   if(type==='oak'||type==='duct'){
     const tall=type==='duct'
-    slab(0,-.06,0,.082,.65,.082,[.125,.08,.052])
-    oval(0,.24,0,.47,.76,.49,[.099,.19,.049],tall?5:7)
+    slab(0,-.06,0,.058,.62,.058,[.098,.063,.038])
+    oval(0,tall?.27:.36,0,tall?.46:.36,tall?.73:.64,tall?.44:.34,[.111,.195,.053],tall?4:6)
     if(!tall){
-      oval(.25,.25,.03,.29,.56,.34,[.138,.218,.071],5)
-      oval(-.19,.34,-.16,.33,.57,.28,[.065,.16,.041],5)
+      oval(.255,.29,.09,.28,.45,.32,[.139,.221,.069],5)
+      oval(-.203,.26,-.164,.347,.47,.326,[.065,.159,.044],5)
+      oval(-.13,.278,.246,.291,.566,.316,[.123,.202,.048],4)
+      oval(.21,.406,-.181,.245,.396,.26,[.112,.176,.048],4)
+      // Tilt small sprays out from the solid branches. Leaves are alpha-cut
+      // in one shared draw. A missing leaf bake leaves only the solid crown.
+      for(let i=0;i<8;i++){
+        const theta=i*2.4,dx=Math.sin(theta),dz=Math.cos(theta)
+        const y=.38+.37*(.5+.5*Math.sin(i*8.13)),reach=.57-(y-.37)*.383
+        const tip=(s,t)=>[dx*(reach-.317*t)+dz*s,y+t*.187,dz*(reach-.317*t)-dx*s]
+        panel(tip(-.184,0),tip(.184,0),tip(.184,1),tip(-.184,1),[.14,.21,.069],1)
+        crown.push(0,-1,0,1,-1,0,1,-1,1,0,-1,1)
+      }
     }
   }else if(type==='avenue'||type==='bridge'){
     const over=type==='bridge'
-    slab(0,over?-1.8:-.45,0,1,over?2.04:.69,1,[.132,.132,.127])
+    // Paint lane dividers in material space. Adjacent stretches share the
+    // underlying metre grid, and small roads omit the centre stripes.
+    slab(0,over?-1.8:-.45,0,1,over?2.04:.69,1,[.132,.132,.127],!over)
     for(const s of [-1,1]){
-      slab(0,.23,.47*s,1,.16,.065,[.42,.404,.356])
-      slab(0,.26,.385*s,1,0,.017,ivory,true)
+      const apron=[.365,.345,.312]
+      slab(0,.23,.47*s,1,.16,.065,apron,true)
+      const z=.438*s,a=.5*s
+      panel([-a,.228,z],[-a,.39,z],[a,.39,z],[a,.228,z],apron,.61)
+      if(!over){
+        // Stone retaining walls on steep cuts. Terrain hides the buried
+        // portion. Close the ends as well so a bank never floats in space.
+        const stone=[.18,.163,.138]
+        panel([a,-7,a],[a,.39,a],[-a,.39,a],[-a,-7,a],stone,.75)
+        panel([a,-7,-a],[a,.238,-a],[a,.238,a],[a,-7,a],stone,.68)
+      }
       if(over){
         slab(0,.39,.49*s,1,.73,.02,steel)
         slab(s*.27,-6,0,.035,4.33,.27,[.235,.25,.243])
       }
     }
-    for(let i=0;i<4;i++)slab((i-1.5)*.25,.27,0,.136,0,.02,[.86,.77,.49],true)
   }else if(type==='lamps'){
     slab(0,.21,0,.146,6.65,.146,steel)
     slab(0,6.75,.82,.16,.15,1.74,steel)
@@ -99,59 +127,14 @@ function prototype46(type){
   }else if(type==='piers'){
     slab(0,0,-.45,.64,1,.93,[.69,.68,.61])
     slab(.36,0,-.62,.19,1,.49,steel)
-  }
+  }else detailMesh47(type,slab,panel)
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.Float32BufferAttribute(v,3))
   g.setAttribute('color',new T.Float32BufferAttribute(tint,3))
+  if(crown.length)g.setAttribute('crown47',new T.Float32BufferAttribute(crown,3))
   g.setIndex(idx)
   g.computeVertexNormals()
   return g
-}
-// Near detail only. Masks are assigned in model space, so the texture
-// remains attached when the camera moves or the district changes.
-function surface46(type,lit){
-  const mat=new T.MeshLambertMaterial({vertexColors:true})
-  const tree=type==='oak'||type==='duct',lane=type==='avenue'||type==='bridge'
-  const car=type==='cars'
-  mat.customProgramCacheKey=()=>type+Number(lit)
-  mat.onBeforeCompile=shader=>{
-    const prefix='varying vec3 uvStreet;\nvarying vec4 lamp46;\n'
-    shader.vertexShader=prefix+shader.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
-      uvStreet=position;
-      lamp46=vec4(0.,0.,0.,1.);
-      ${car?`
-        vColor.b=color.b*floor(instanceColor.b)/255.;
-        lamp46.a=fract(instanceColor.b)*2.;
-      `:''}
-      if(color.r>1.01){
-        vColor.rgb=color.g<.25?vec3(.8,.026,.01):vec3(.89,.81,.68);
-        ${lit?'lamp46.rgb=color.g<.25?vec3(3.2,.025,.01):vec3(3.5,2.51,1.35);':''}
-      }`)
-    shader.fragmentShader=prefix+shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-      ${car?`if(lamp46.a<.999 && fract(dot(gl_FragCoord.xy,vec2(.75488,.56984)))>lamp46.a)discard;`:''}
-      ${tree?`
-        if(uvStreet.y>.235){
-          vec3 cell46=fract(floor(uvStreet*17.)*vec3(.1031,.103,.0973));
-          cell46+=dot(cell46,cell46.yzx+33.33);
-          float crown46=fract((cell46.x+cell46.y)*cell46.z);
-          float close46=1.-smoothstep(140.,485.,1./gl_FragCoord.w);
-          float leaf46=sin(uvStreet.x*31.+uvStreet.y*23.)*cos(uvStreet.y*22.-uvStreet.z*21.);
-          diffuseColor.rgb*=1.+(.27*leaf46+.74*(crown46-.5))*close46;
-          if(crown46<.12*close46&&uvStreet.y>.46)discard;
-        }`:''}
-      ${lane?`
-        float tracks46=abs(abs(uvStreet.z)-.207);
-        float pavement46=smoothstep(.01,.032,abs(tracks46-.086));
-        float mottling46=sin(uvStreet.x*48.+3.6*uvStreet.z)*sin(uvStreet.z*21.-uvStreet.x*14.);
-        float edge46=smoothstep(.296,.401,abs(uvStreet.z));
-        diffuseColor.rgb*=(.78+.22*pavement46+.063*mottling46)*(1.-.23*edge46);
-        float repair46=1.-smoothstep(0.,.006,abs(fract(uvStreet.x*3.45+.4+.017*sin(uvStreet.z*19.))-.5));
-        diffuseColor.rgb*=1.-.13*repair46;
-        ${lit?`float glow46=max(0.,1.-dot(uvStreet.xz*vec2(4.,1.),uvStreet.xz*vec2(4.,1.)));
-         diffuseColor.rgb+=vec3(.34,.212,.093)*glow46*glow46;`:''}`:''}`)
-    .replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=lamp46.rgb;')
-  }
-  return mat
 }
 export function inView46(x,z,eye,radius,behind=170){
   const dx=x-eye.x,dz=z-eye.z
@@ -177,26 +160,30 @@ export function neighbourhood46(c,scene,phone,active){
   const m=c.geo,night=c.time==='Night'
   const limits={oak:phone?320:1080,duct:phone?860:2200,avenue:phone?520:1200,bridge:84,
     cars:phone?54:130,roofs:phone?340:760,panels:phone?180:420,gallery:phone?370:930,piers:phone?450:1050}
-  limits.lamps=phone?135:330
+  limits.lamps=phone?114:330
+  limits.tanks=phone?96:230
+  limits.trellis=phone?44:120
+  limits.awning=phone?88:260
+  limits.fins=phone?77:160
   const material=new T.MeshLambertMaterial({vertexColors:true})
   const instances={}
   const matrix=new T.Matrix4(),color=new T.Color()
   for(const [name,max] of Object.entries(limits)){
     const object=instances[name]=new T.InstancedMesh(prototype46(name),
-      ['oak','duct','cars','avenue','bridge','lamps'].includes(name)?surface46(name,c.time!=='Day'):material,max)
+      ['oak','duct','cars','avenue','bridge','lamps'].includes(name)?streetMaterial47(name,c):material,max)
     object.name='Street · '+name
     object.frustumCulled=false;object.count=0;object.visible=false
     object.receiveShadow=true
-    object.userData.caster46=!night&&['oak','piers','roofs','gallery','cars','bridge','lamps'].includes(name)
+    object.userData.caster46=!night&&['oak','piers','roofs','gallery','cars','bridge','lamps','fins','tanks','trellis','awning'].includes(name)
     object.castShadow=false
     object.setColorAt(0,color)
     scene.add(object)
   }
-  function put(key,x,z,y,cs,sn,w,h,d,r=1,g=r,b=r,slope=0){
+  function put(key,x,z,y,cs,sn,w,h,d,r=1,g=r,b=r,slope=0,across=0){
     const mesh=instances[key]
     if(mesh.count>=limits[key])return
     const k=mesh.count++
-    matrix.set(cs*w,0,sn*d,x, slope*w,h,0,y, -sn*w,0,cs*d,-z, 0,0,0,1)
+    matrix.set(cs*w,0,sn*d,x, slope*w,h,across*d,y, -sn*w,0,cs*d,-z, 0,0,0,1)
     mesh.setMatrixAt(k,matrix)
     mesh.setColorAt(k,color.setRGB(r,g,b))
     return true
@@ -263,26 +250,29 @@ export function neighbourhood46(c,scene,phone,active){
       const lanesLimit=room('avenue'),treesLimit=room('duct'),largeTrees=room('oak')
       const carsLimit=room('cars'),lampsLimit=room('lamps')
       const roofLimit=room('roofs'),galleryLimit=room('gallery'),pierLimit=room('piers')
+      const extra47=room('tanks'),shops47=room('awning'),fins47=room('fins'),pergola47=room('trellis')
       for(const {cell,a,dist} of candidates){
         if(dist<radius){
           const trees=a.trees
           for(const i of cell.trees){
             if(trees[i+8]&&dist>radius*.51)break
             const s=trees[i+7],close=dist<radius*.48&&instances.oak.count<largeTrees
+            const broad=trees[i+8]?.97:1.04+.12*s
             put(close?'oak':'duct',trees[i],trees[i+1],trees[i+2],trees[i+3],trees[i+4],
-              trees[i+5],trees[i+6],trees[i+5],.36+.64*s,.55+.48*s,.67+.28*s)
+              trees[i+5]*broad,trees[i+6],trees[i+5]*(1.13-.11*s),.39+.73*s,.59+.41*s,.61+.29*s)
             if(instances.duct.count>=treesLimit)break
           }
           const roads=a.roads
           for(const i of cell.roads){
             if(instances.avenue.count>=lanesLimit&&!roads[i+8]||dist>radius*.72&&roads[i+6]<8)continue
             const bridge=roads[i+8]>0
+            const light=a.roadLight,k=i/3,across=a.crossSlope?.[i/9]||0
             if(!put(bridge?'bridge':'avenue',roads[i],roads[i+1],roads[i+2],roads[i+3],roads[i+4],
-              roads[i+5]+.58,1,roads[i+6],.94,.97,1,roads[i+7]))continue
-            if(roads[i+5]>9&&roads[i+6]>5&&segments.length<carsLimit*6&&dist<900)segments.push([roads,i])
+              roads[i+5]+.58,1,roads[i+6],light?.[k]||0,light?.[k+1]||0,light?.[k+2]||0,roads[i+7],across))continue
+            if(roads[i+5]>9&&roads[i+6]>5&&segments.length<carsLimit*6&&dist<900)segments.push([roads,i,across])
             if(instances.lamps.count<lampsLimit&&roads[i+5]>26&&roads[i+6]>=7&&dist<radius*.78){
               const edge=roads[i+6]*.458,cs=roads[i+3],sn=roads[i+4]
-              put('lamps',roads[i]-sn*edge,roads[i+1]+cs*edge,roads[i+2],cs,sn,1,1,1)
+              put('lamps',roads[i]-sn*edge,roads[i+1]+cs*edge,roads[i+2]-across*edge,cs,sn,1,1,1)
             }
             if(instances.avenue.count>=lanesLimit)break
           }
@@ -294,19 +284,34 @@ export function neighbourhood46(c,scene,phone,active){
           if(!plots[i+8]){
             if(instances.roofs.count>=roofLimit)continue
             if(dist>radius*.7&&high<17)continue
-            put(seed>.63?'panels':'roofs',X,Z,top-.06,cs,sn,width*1.26,Math.min(2.4,high*.14),width, .73+seed*.23)
-          }else if(high>13&&width>8&&dist<radius*.72){
+            const generator=seed<.27&&high<32&&instances.tanks.count<extra47?'tanks':
+              seed>.88&&instances.trellis.count<pergola47?'trellis':seed>.61?'panels':'roofs'
+            const scale=(generator==='tanks'?Math.min(4.8,width):width)*(.8+.24*((seed*59)%1))
+            put(generator,X,Z,top-.06,cs,sn,scale*1.24,Math.min(2.3,high*.174),scale,.74+seed*.24)
+          }else if(high>5&&width>6.5&&dist<radius*.7){
+            if(seed>.53&&high<22&&dist<radius*.48&&instances.awning.count<shops47){
+              const size=Math.min(9.8,width*(.41+.29*seed)),v=(seed-.75)*width*.74
+              const color=seed>.91?[.14,.42,.71]:seed>.77?[.58,.15,.086]:seed>.62?[.063,.41,.28]:[.74,.45,.138]
+              put('awning',X+cs*v,Z+sn*v,top-high+.13,cs,sn,size,3.55,1.96,...color)
+            }
+            if(high<8)continue
             const count=Math.min(7,Math.floor(width/4.5))
-            if(high>42||seed>.61){
+            if(high>21&&seed<.58&&instances.fins.count<fins47){
+              const spacing=width/Math.max(1,Math.floor(width/(5.5+seed*5.)))
+              for(let u=spacing*.5;u<width&&instances.fins.count<fins47;u+=spacing){
+                const d=u-width*.5
+                put('fins',X+cs*d,Z+sn*d,top-high+.25,cs,sn,spacing*.83,high-.29,1.07,.83+seed*.16)
+              }
+            }else if(high>42||seed>.67){
               for(let j=0;j<count&&instances.piers.count<pierLimit;j++){
                 const run=(j+.5-count*.5)*width/count
                 put('piers',X+cs*run,Z+sn*run,top-high,cs,sn,.54+seed*.48,high,.62,.82+.18*seed)
               }
             }else{
-              const floors=Math.min(10,Math.floor(high/3.4))
+              const floors=Math.min(10,Math.floor(high/3.18))
               for(let k=1;k<floors&&instances.gallery.count<galleryLimit;k++){
-                const run=(seed-.5)*.35*width
-                put('gallery',X+cs*run,Z+sn*run,top-high+k*high/floors,cs,sn,Math.min(9.,width*.58),1.28,1.67)
+                const run=(seed-.5)*.47*width+(seed>.32&&k%2?.085*width:0)
+                put('gallery',X+cs*run,Z+sn*run,top-high+k*high/floors,cs,sn,Math.min(9.,width*(.33+.31*seed)),1.28,1.13+.77*seed)
               }
             }
           }

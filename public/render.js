@@ -787,7 +787,12 @@ export function draw(
       const a = orbit - chaseBearing(f, c)
       camera.position.set(
         x + Math.sin(a) * distance,
-        y + 5 + distance * (0.214 + lift + 0.29 * climb),
+        // The low city pass looks down over the wings to expose the
+        // geometry beneath the aircraft. Ease to the normal approach
+        // framing when lowering the gear or reaching the final corridor.
+        y + 5 + distance * (0.214 + lift + 0.29 * climb +
+          (c.cityPass46 && !f.ground ? (aspect<1?.245:.18)*(1-(f.gear||0))*
+            clamp((Math.hypot(x,z)-4600)/1800) : 0)),
         z + Math.cos(a) * distance,
       )
       if (c.sector!==1 && c.geo && (Math.abs(x)>600 || Math.abs(z)>5300)) {

@@ -28,8 +28,8 @@ test('nearby road decks, crowns, balconies and lamps enter the view, turn away, 
  const draw=()=>{camera.updateMatrixWorld();town.refresh(f,camera,1,active.size)}
  draw()
  for(const k of ['avenue','bridge','oak','lamps'])assert.ok(v[k].visible&&v[k].count>0,k)
- assert.ok(v.gallery.count+v.piers.count>0)
- assert.ok(v.roofs.count+v.panels.count>0)
+ assert.ok(v.gallery.count+v.piers.count+v.fins.count>0)
+ assert.ok(v.roofs.count+v.panels.count+v.tanks.count+v.trellis.count>0)
  assert.equal(v.oak.castShadow,true)
  assert.equal(v.avenue.receiveShadow,true)
  const mtx=new T.Matrix4()

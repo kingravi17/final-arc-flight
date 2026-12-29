@@ -1,5 +1,6 @@
 // Footprints and roof heights come from the survey. The extract contains no
 // use classification. Infer a finish, never an address or a measured feature.
+import {detail47,sample47,roof47,wall47} from './material47.js'
 import {materialMap42} from './material42.js'
 import {sheet45,incoming45} from './surface15.js'
 import * as T from './three.js'
@@ -35,7 +36,12 @@ export function plot41(id,x,z,area,high,ring,budget,urban=false){
   const kit=cityKit(id),seed=.001+.998*parcelKey(x,z,kit.seed)/4294967296
   const local=['alpine','brick','highland','limestone'].includes(kit.region)
   // Rendered types: stucco, office glass, light industrial, brick, tile house.
-  const type=high>22||high>11&&seed>.68?1:
+  const prism=(seed*19.811)%1
+  // Preserve the local high-rise mix. A height cut alone turns an entire
+  // business district into copies of a single blue curtain-wall office.
+  const masonry=kit.region==='brick'||kit.region==='limestone'||id==='SFO'
+  const glass=high>22?prism<(high>115?.92:masonry?.50:.67):high>11&&seed>.68
+  const type=glass?1:high>22?(masonry&&prism>.89?3:0):
     area>680&&high<18&&seed>.16?2:
     area<220&&high<8&&seed<(local?.76:.20)?4:
     seed>(local?.39:.74)?3:0
@@ -422,6 +428,8 @@ export function mappedMaterial41(c,sky){
   if(sky)material.defines={SKY41:1}
   const atlas=materialMap42('facade')
   if(atlas)material.defines={...material.defines,FA_MATERIAL42:1}
+  const close=detail47()
+  if(close)material.defines={...material.defines,FA_NEAR47:1}
   const front46=modelTexture46()
   if(front46)material.defines={...material.defines,FA_PHOTO46:1}
   const fronts45=plates45(c)
@@ -429,6 +437,7 @@ export function mappedMaterial41(c,sky){
   material.onBeforeCompile=s=>{
     if(sky)s.uniforms.sky41={value:sky}
     if(atlas)s.uniforms.materials42={value:atlas}
+    if(close)s.uniforms.plates47={value:close}
     if(front46)s.uniforms.detail46={value:front46}
     if(fronts45)s.uniforms.fronts45={value:fronts45}
     s.uniforms.walls41={value:kit.walls.map(rgb=>new T.Color(rgb))}
@@ -453,6 +462,7 @@ export function mappedMaterial41(c,sky){
         return textureLod(detail46,(clamp(fract(uv),vec2(pad),vec2(1.-pad))+quadrant)*.5,lod).rgb;
       }
       #endif
+      ${sample47}
       uniform vec3 walls41[6];
       uniform vec3 roofs41[4];
       uniform vec3 sun41;
@@ -541,13 +551,18 @@ export function mappedMaterial41(c,sky){
           }
         #endif
         #ifdef FA_PHOTO46
-          if(type!=4.&&blur<2.75&&textureSize(detail46,0).x>500){
+          bool plant46=type==1.||type==2.||fract(seed*7.443)<.21;
+          #ifdef FA_NEAR47
+            if(type!=2.&&available47()&&fract(seed*79.34)>.36)plant46=false;
+          #endif
+          if(plant46&&type!=4.&&blur<2.75&&textureSize(detail46,0).x>500){
             vec2 roofUV46=(p+vec2(fract(seed*91.),fract(seed*47.))*10.)/(19.+10.*seed);
             vec3 tile46=baked46(roofUV46,vec2(1.,0.),blur*.061);
             float mask46=(1.-smoothstep(.61,2.75,blur))*(type==2.?.32:.66);
             cap=mix(cap,tile46*(cap*1.55+vec3(.49)),mask46);
           }
         #endif
+        ${roof47}
         finish=cap*glow;
       }else{
         vec2 district=p/vec2(type==1.?2.1:3.6,3.25);
@@ -659,6 +674,7 @@ export function mappedMaterial41(c,sky){
             distant+=tint46*lip46*night41*.53/(1.+.36*blur);
           }
         }
+        ${wall47}
         finish=distant;
       }
       diffuseColor.rgb=finish;

@@ -8,7 +8,8 @@ export function routes46(roads,limit){
   const starts=new Map(),ends=new Map()
   for(const road of roads){
     const [a,i]=road
-    road.push(endpoint(a,i,-1),endpoint(a,i,1))
+    const slope=road[2]||0
+    road[2]=endpoint(a,i,-1);road[3]=endpoint(a,i,1);road[4]=slope
     starts.set(road[2],road)
     ends.set(road[3],road)
   }
@@ -48,13 +49,13 @@ export function vehicle46(route,time,paint,put){
   const t=(time*(7+seed%10)+seed)%(length+27)
   if(t>length)return
   let p=dir===1?t:length-t
-  for(const [a,i] of path){
+  for(const [a,i,,,slope] of path){
     if(p>a[i+5]){p-=a[i+5];continue}
     const cs=a[i+3],sn=a[i+4],side=a[i+6]*.195*dir,grade=a[i+7],along=p-a[i+5]*.5
     const rgb=paint[seed%paint.length]
     const fade=Math.min(1,t*.13,(length-t)*.13)
     put('cars',a[i]+cs*along+sn*side,a[i+1]+sn*along-cs*side,
-      a[i+2]+.285+along*grade,cs*dir,sn*dir,4.1+seed%4*.24,1.64,1.89,rgb[0],rgb[1],Math.round(rgb[2]*255)+fade*.5,grade*dir)
+      a[i+2]+.285+along*grade+side*(slope||0),cs*dir,sn*dir,4.1+seed%4*.24,1.64,1.89,rgb[0],rgb[1],Math.round(rgb[2]*255)+fade*.5,grade*dir,(slope||0)*dir)
     return
   }
 }

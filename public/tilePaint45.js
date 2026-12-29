@@ -1,6 +1,7 @@
 // A streamed tile is painted in runway metres, including the registration
 // offset. An ImageBitmap arrives upright, with UV (0,0) at the NW corner.
 import {layPhoto46} from './mapLayer46.js'
+import {groundShadow47} from './shadow47.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const mix=(a,b,v)=>a+(b-a)*v
 function hash(x,z,seed){
@@ -82,6 +83,76 @@ function baseLayer(g,n,b,buildings,dry,light,seed){
   ctx.putImageData(image,0,0)
   g.drawImage(micro,0,0,n,n)
 }
+// World-anchored albedo grain. The stamp repeats after 435 m and stays
+// fixed under the aircraft even when the worker upgrades a near tile.
+let groundGrain
+function substrate47(g,n,b,dry,light,seed,photo){
+  const side=256
+  if(!groundGrain||groundGrain.seed!==seed||groundGrain.dry!==dry||groundGrain.tone!==light[0]){
+    const pixels=new Uint8ClampedArray(side*side*4)
+    const pale=[193+18*dry,181+5*dry,152-13*dry],dark=[56+18*dry,69,50]
+    for(let y=0,i=0;y<side;y++)for(let x=0;x<side;x++,i+=4){
+      const v=hash(x,y,seed+12)
+      const m=hash(Math.floor((x+y*.31)/5),Math.floor((y-x*.31)/3),seed+37)
+      const s=hash(Math.floor((x-y*.48)/13),Math.floor((y+x*.48)/8),seed+65)
+      const grain=.56*v+.28*m+.16*s,color=grain>.57?pale:dark
+      for(let k=0;k<3;k++)pixels[i+k]=light[k]*color[k]
+      pixels[i+3]=12+Math.abs(grain-.5)*96
+    }
+    groundGrain={pixels,packed:new Uint32Array(pixels.buffer),seed,dry,tone:light[0]}
+  }
+  // At this point a photo tile is entirely transparent. One packed write
+  // per texel avoids an extra full-size raster and a repeated path fill.
+  const img=photo?g.createImageData(n,n):g.getImageData(0,0,n,n)
+  const {pixels,packed}=groundGrain,rgba=img.data,words=new Uint32Array(rgba.buffer)
+  const scale=4096/1.7,stepX=Math.round(b.a*scale/n),stepZ=Math.round(b.b*scale/n)
+  for(let j=0,i=0;j<n;j++){
+    let x=Math.round((b.x+(j+.5)*b.h/n)*scale+stepX*.5)
+    let z=Math.round((b.z+(j+.5)*b.k/n)*scale+stepZ*.5)
+    for(let k=0;k<n;k++,i++,x+=stepX,z+=stepZ){
+      const q=(x>>12&255)+(z>>12&255)*256
+      if(photo){words[i]=packed[q];continue}
+      const p=i*4,r=q*4,a=pixels[r+3]/180
+      rgba[p]+=(pixels[r]-rgba[p])*a
+      rgba[p+1]+=(pixels[r+1]-rgba[p+1])*a
+      rgba[p+2]+=(pixels[r+2]-rgba[p+2])*a
+    }
+  }
+  g.putImageData(img,0,0)
+}
+
+// Small bands of paving follow the real facade rather than an axis-aligned
+// lot. Only the outward edge receives a band, leaving mapped courts open.
+function paving47(g,buildings,light,seed,photo){
+  const colors=[[129,131,126],[183,171,148],[98,99,93],[116,123,90]]
+  g.globalAlpha=photo?.37:.55
+  for(let group=0;group<4;group++){
+    let count=0
+    g.fillStyle=tint(colors[group],light)
+    g.beginPath()
+    for(const [area,,p,,,,meta] of buildings){
+      if(area<55||meta?.base>1.5)continue
+      const value=hash(Math.round(p[0]),Math.round(p[1]),seed)
+      if((value*4|0)!==group)continue
+      let k=0,j=0,span=0,sign=0
+      for(let i=0,u=p.length-2;i<p.length;u=i,i+=2){
+        const x=p[i]-p[u],z=p[i+1]-p[u+1],r=x*x+z*z
+        sign+=p[u]*p[i+1]-p[i]*p[u+1]
+        if(r>span){k=u;j=i;span=r}
+      }
+      if(span<36)continue
+      const scale=(sign>0?1:-1)*(3.8+3.6*(value*4-group))/Math.sqrt(span)
+      const dx=(p[j+1]-p[k+1])*scale,dz=(p[k]-p[j])*scale
+      g.moveTo(p[k],p[k+1]);g.lineTo(p[j],p[j+1])
+      g.lineTo(p[j]+dx,p[j+1]+dz);g.lineTo(p[k]+dx,p[k+1]+dz)
+      g.closePath()
+      if(++count%64===0){g.fill();g.beginPath()}
+    }
+    g.fill()
+  }
+  g.globalAlpha=1
+}
+
 function fields(g,n,b,land,dry,light,seed,outer,photo){
   const groups=new Map()
   for(const row of land){
@@ -96,7 +167,8 @@ function fields(g,n,b,land,dry,light,seed,outer,photo){
     const rgb=pigment(name,dry),water=name==='water'
     // Satellite imagery already contains the water. A heavy blue fill and
     // outlines on tile-clipped polygons create straight lines across rivers.
-    g.globalAlpha=water?(photo?.12:1):.78
+    const built=name==='residential'||name==='commercial'||name==='industrial'
+    g.globalAlpha=water?(photo?.12:1):photo?(built?.12:.39):built?.6:.72
     g.beginPath()
     for(const [,ring,,holes] of list){
       path(g,ring)
@@ -118,7 +190,7 @@ function fields(g,n,b,land,dry,light,seed,outer,photo){
       // Small paired highlights and shadows break up wide forest polygons.
       for(let j=0;j<2;j++){
         g.fillStyle=tint(rgb,light,j?1.32:.54)
-        g.globalAlpha=.53
+        g.globalAlpha=photo?.25:.53
         g.beginPath()
         for(let i=0;i<2300;i++){
           const x=n*hash(i,17,seed),y=n*hash(i,9,seed)
@@ -130,7 +202,7 @@ function fields(g,n,b,land,dry,light,seed,outer,photo){
     }else{
       g.lineWidth=1
       g.strokeStyle=tint(rgb,light,water?1.25:.76)
-      g.globalAlpha=water ? (photo?.13:.29) : .38
+      g.globalAlpha=water ? (photo?.13:.29) : photo?.19:.38
       g.beginPath()
       if(water){
         for(let i=0;i<1600;i++){
@@ -147,7 +219,7 @@ function fields(g,n,b,land,dry,light,seed,outer,photo){
     g.restore()
   }
 }
-function roads(g,rows,mpp,night,dusk,light){
+function roads(g,rows,mpp,night,dusk,light,ortho){
   const groups=new Map()
   for(const [w,p] of rows){
     if(!Number.isFinite(w)||w<1||p.length<4)continue
@@ -155,15 +227,22 @@ function roads(g,rows,mpp,night,dusk,light){
     if(!groups.has(key))groups.set(key,[])
     groups.get(key).push(p)
   }
-  g.lineJoin='round';g.lineCap='round'
+  g.lineJoin='bevel';g.lineCap='butt'
   for(const w of [...groups.keys()].sort((a,b)=>a-b)){
     g.beginPath()
     for(const p of groups.get(w))path(g,p,0,0,false)
+    // Mapped narrow tracks retain earthy margins, with kerb and shoulder
+    // strips on wider roads. The centreline positions are unchanged.
+    if(!ortho&&w>=4&&mpp<3.7){
+      g.lineWidth=w+Math.max(w>=8?5.9:4.5,mpp*1.55)
+      g.strokeStyle=tint(w>=6?[172,165,150]:[158,143,111],light)
+      g.globalAlpha=w>=8?.78:.61;g.stroke()
+    }
     g.lineWidth=w+Math.max(1.1,mpp*.72)
     g.strokeStyle=tint(w>=9?[74,75,70]:[87,86,78],light)
     g.globalAlpha=.84;g.stroke()
-    g.lineWidth=w;g.globalAlpha=1
-    g.strokeStyle=tint(w<=5?[128,123,115]:w<=9?[108,106,103]:[88,89,88],light)
+    g.lineWidth=w;g.globalAlpha=ortho?.62:.94
+    g.strokeStyle=tint(w===3?[148,131,105]:w<=5?[128,123,115]:w<=9?[104,103,101]:[82,83,85],light)
     g.stroke()
     if(w>=8){
       g.strokeStyle=night?'#ffc783':dusk?'#ffd79c':'#e2dfd0'
@@ -174,56 +253,9 @@ function roads(g,rows,mpp,night,dusk,light){
       g.setLineDash([]);g.globalAlpha=1
     }
   }
-}
-
-function shadows(g,buildings,mpp,night,dusk,sx,sz){
-  if(!buildings.length)return
-  // Keep coverage batches short. Rasterising a single nonzero path with
-  // many thousands of overlapping hulls can monopolise the map worker.
-  g.fillStyle='#172436'
-  g.beginPath()
-  if(!night&&Math.abs(sx)+Math.abs(sz)>.001){
-    let count=0
-    g.globalAlpha=dusk ? .39 : .34
-    for(const [area,h,p,,,,meta] of buildings){
-      if(count++%16===0){g.fill();g.beginPath()}
-      const height=h||Math.min(20,Math.max(3.8,Math.sqrt(area)*.29))
-      const dx=sx*height,dz=sz*height
-      if(Math.abs(dx)+Math.abs(dz)<mpp*.5)continue
-      const low=meta?.base||0
-      // Exterior rings have a negative signed area in the local x/z frame.
-      // Extrude only the silhouette facing the projected shadow. A single
-      // nonzero fill prevents nested roofs from darkening the same pixel twice.
-      function extrude(poly){
-        path(g,poly,dx,dz)
-        for(let i=0,j=poly.length-2;i<poly.length;j=i,i+=2){
-          const x=poly[j],z=poly[j+1],u=poly[i],v=poly[i+1]
-          if((u-x)*dz-(v-z)*dx<=0)continue
-          g.moveTo(x+low*sx,z+low*sz)
-          g.lineTo(x+dx,z+dz);g.lineTo(u+dx,v+dz)
-          g.lineTo(u+low*sx,v+low*sz);g.closePath()
-        }
-      }
-      extrude(p)
-      for(const hole of meta?.holes||[])extrude(hole)
-    }
-    g.fill()
-  }
-  g.beginPath()
-  let count=0
-  g.lineJoin='bevel'
-  g.strokeStyle='#1b2023'
-  g.lineWidth=Math.max(2.1,mpp*1.2)
-  function contact(){g.globalAlpha=.29;g.stroke();g.globalAlpha=.47;g.fill()}
-  for(const [,,p,,,,meta] of buildings){
-    if(count++%16===0){contact();g.beginPath()}
-    if(meta?.base>1.5)continue
-    path(g,p)
-    for(const q of meta?.holes||[])path(g,q)
-  }
-  contact()
   g.globalAlpha=1
 }
+
 
 export function paint45(data,corners,options={}){
   if(typeof OffscreenCanvas==='undefined'||!OffscreenCanvas.prototype.transferToImageBitmap)return null
@@ -237,21 +269,25 @@ export function paint45(data,corners,options={}){
   const seed=options.seed|0,dry=clamp(+options.dry||0,0,1)
   const light=night?[.24,.30,.40]:dusk?[.93,.78,.68]:[1,1,1]
   if(outer&&!options.photo)baseLayer(g,n,b,buildings,dry,light,seed)
+  const ortho=!night&&!!options.ortho46&&!!options.map46
+  // 10 m satellite mosaics need close detail. Preserve native 2 m aerial
+  // photographs and never paint over the higher-resolution airfield layer.
+  if(outer&&!night&&n>=640)substrate47(g,n,b,dry,light,seed,options.photo)
   if(!night)layPhoto46(g,n,options,corners)
   g.setTransform(...b.matrix)
-  fields(g,n,b,land,dry,light,seed,outer&&!options.photo,options.photo)
+  if(outer&&!ortho&&!night&&n>=768)paving47(g,buildings,light,seed,options.photo)
+  fields(g,n,b,land,dry,light,seed,outer&&!ortho,options.photo||ortho)
   const trees=data.crowns46
   if(trees?.length){
-    // Ground contact, crown shadows and vegetation persist after 3D trees leave
-    // the high detail zone. Draw in small batches before painting the roads.
-    for(let k=night?1:0;k<3;k++){
-      g.fillStyle=k===0?'#0f1a1e':tint(k===1?[43,65,33]:[97,116,61],light)
-      g.globalAlpha=k===0?.38:k===1?.85:.55
+    // Keep vegetation footprints as the detailed crowns leave view.
+    // Their projected shadows are shared with the street light samples.
+    for(let k=1;k<3;k++){
+      g.fillStyle=tint(k===1?[43,65,33]:[97,116,61],light)
+      g.globalAlpha=k===1?.73:.44
       g.beginPath()
       for(let i=0;i<trees.length;i+=9){
-        const h=trees[i+6],r=trees[i+5]*(k===2?.32:.57)
-        const dx=k===0?options.shadowX*h:k===2?-r*.35:0
-        const dz=k===0?options.shadowZ*h:k===2?r*.37:0
+        const r=trees[i+5]*(k===2?.32:.57)
+        const dx=k===2?-r*.35:0,dz=k===2?r*.37:0
         if(!Number.isFinite(dx+dz))continue
         const x=trees[i]+dx,z=trees[i+1]+dz
         g.moveTo(x+r,z);g.arc(x,z,r,0,Math.PI*2)
@@ -261,8 +297,8 @@ export function paint45(data,corners,options={}){
     }
     g.globalAlpha=1
   }
-  roads(g,lanes,b.mpp,night,dusk,light)
-  shadows(g,buildings,b.mpp,night,dusk,clamp(+options.shadowX||0,-6,6),clamp(+options.shadowZ||0,-6,6))
+  roads(g,lanes,b.mpp,night,dusk,light,ortho)
+  groundShadow47(g,buildings,trees,options,corners)
   if(data.exclusion45?.length||data.strip45?.length){
     g.globalCompositeOperation='destination-out'
     g.fillStyle='#000'

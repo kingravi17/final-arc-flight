@@ -8,6 +8,7 @@ export function cell46(x,z){return Math.floor(x/224)*100000+Math.floor(z/224)}
 export function cells46(layers){
   const result=new Map()
   for(const key of Object.keys(layers)){
+    if(key==='roadLight'||key==='crossSlope')continue
     const a=layers[key]
     for(let i=0;i<a.length;i+=9){
       const id=cell46(a[i],a[i+1])
@@ -94,9 +95,9 @@ function clearCrowns46(trees,buildings,roads){
 // Each row holds a pivot, surface height, two unit axes and dimensions.
 // No scene objects or camera state are retained in a district.
 export function blockData46(buildings,roads,height,exclude,trees=[],local){
-  const plots=[],ways=[]
+  const plots=[],ways=[],cross=[]
   const frame=local?.survey44?frame45(local):null
-  for(const [area,h,p,,meta,roofOccupied,roof] of buildings){
+  for(const [area,h,p,,meta,roofOccupied,roof,wallH=h] of buildings){
     if(area<48||h<3||meta?.base>0)continue
     let x=0,z=0,d=0,cos=1,sin=0,k=0
     for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
@@ -114,7 +115,7 @@ export function blockData46(buildings,roads,height,exclude,trees=[],local){
     if(contains44(p,u-sin*.4,v+cos*.4)){cos=-cos;sin=-sin}
     const y=roof??height(x,z)+h
     if(!Number.isFinite(y))continue
-    plots.push(u,v,y,cos,sin,d,h,s,1)
+    plots.push(u,v,y-h+wallH,cos,sin,d,wallH,s,1)
     if(roofOccupied||area<115||meta?.holes?.length||!contains44(p,x,z))continue
     // Keep roof furniture in the footprint, including concave floorplans.
     let radius=8
@@ -145,12 +146,59 @@ export function blockData46(buildings,roads,height,exclude,trees=[],local){
         const b=height(x+dx*(j+1)/count,z+dz*(j+1)/count)
         const grade=(b-a)*count/len
         if(!Number.isFinite(a+b)||Math.abs(grade)>.26)continue
-        const raise=bridge===true?1.85:0
-        ways.push(u,v,(a+b)*.5+raise,dx/len,dz/len,len/count,w,grade,raise)
+        roadBed47(ways,cross,height,u,v,dx/len,dz/len,len/count,w,a,b,bridge===true,!!local)
       }
     }
   }
-  return {trees:clearCrowns46(trees,buildings,roads),roads:Float32Array.from(ways),plots:Float32Array.from(plots)}
+  return {trees:clearCrowns46(trees,buildings,roads),roads:Float32Array.from(ways),crossSlope:Float32Array.from(cross),plots:Float32Array.from(plots)}
+}
+
+function roadBed47(ways,cross,height,u,v,cs,sn,span,w,a,b,bridge,local,depth=0){
+  const grade=(b-a)/span,raise=bridge?1.85:0
+  const halfX=sn*w/2,halfZ=-cs*w/2
+  const left=height(u-halfX,v-halfZ),right=height(u+halfX,v+halfZ)
+  // Sample both edges in the local cross-street axis. This keeps
+  // the kerb on the hillside as the plane passes over the road.
+  const slope=Number.isFinite(left+right)?Math.max(-.21,Math.min(.21,(right-left)/w)):0
+  let center=(a+b)*.5,pitch=grade
+  if(raise||local){
+    // Fixed airport meshes use the main-thread terrain callback.
+    if(Number.isFinite(left+right))center+=Math.min(.75,Math.max(0,(left+right)*.5-center))
+  }else{
+    // The centre line may cross a ridge between two terrain faces.
+    // Fit both sides to the same mesh as the ground, then let the
+    // street and traffic share that plane. Limit embankment height.
+    const halfRise=slope*w*.5
+    let before=0,after=0,crest=0
+    for(let k=0;k<=4;k++){
+      const t=k*.25-.5,X=u+t*cs*span,Z=v+t*sn*span
+      const l=k===2?left:height(X-halfX,Z-halfZ)
+      const r=k===2?right:height(X+halfX,Z+halfZ)
+      const mid=k===0?a:k===4?b:height(X,Z)
+      const offset=Math.max(l+halfRise,r-halfRise,mid)-(center+(b-a)*t)
+      if(!(offset>.035)||!Number.isFinite(offset))continue
+      if(k===0)before=offset
+      else if(k===4)after=offset
+      else crest=Math.max(crest,offset)
+    }
+    // Split unusually steep crests instead of lifting an entire
+    // 50 m segment above both junctions. The recursion is bounded.
+    if(crest>1&&span>14&&depth<2){
+      const mid=height(u,v)
+      if(Number.isFinite(mid)){
+        const du=cs*span*.25,dv=sn*span*.25
+        roadBed47(ways,cross,height,u-du,v-dv,cs,sn,span*.5,w,a,mid,false,false,depth+1)
+        roadBed47(ways,cross,height,u+du,v+dv,cs,sn,span*.5,w,mid,b,false,false,depth+1)
+        return
+      }
+    }
+    const limit=depth ? .42 : .26
+    pitch=Math.max(-limit,Math.min(limit,grade+(after-before)/span))
+    const tilt=(pitch-grade)*span
+    center+=Math.min(4.5,Math.max(before+tilt*.5,after-tilt*.5,crest+Math.abs(tilt)*.25))
+  }
+  ways.push(u,v,center+raise,cs,sn,span,w,pitch,raise)
+  cross.push(slope)
 }
 
 export function treeSites46(job,field,height,exclude){
@@ -161,7 +209,7 @@ export function treeSites46(job,field,height,exclude){
   // The satellite-derived crown map is sampled on a stable staggered grid.
   // Neighbouring tiles use the same grid and only keep their own points.
   const [a,b,c,d,,,e,f]=corners
-  const spacing=job.phone?15:11
+  const spacing=job.near?(job.phone?10:8):(job.phone?16:12)
   const cols=Math.ceil(Math.hypot(c-a,d-b)/spacing)
   const rows=Math.ceil(Math.hypot(e-a,f-b)/spacing)
   for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
@@ -171,7 +219,7 @@ export function treeSites46(job,field,height,exclude){
     const iy=Math.floor((.5-((X-x)*north[0]+(Z-z)*north[1])*2.5)*H)
     if(ix<0||iy<0||ix>=W||iy>=H)continue
     const h=Math.min(37,pixels[(ix+iy*W)*4]/6)
-    if(h<3.3||exclude?.(X,Z))continue
+    if(h<(job.near?2.55:3.3)||exclude?.(X,Z))continue
     const angle=rand*6.283185,y=height(X,Z)
     if(!Number.isFinite(y))continue
     out.push(X,Z,y,Math.cos(angle),Math.sin(angle),h*(.47+.44*rand),h,rand,0)

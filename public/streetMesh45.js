@@ -1,3 +1,5 @@
+import {lightRoads47} from './streetLook47.js'
+import {shadowSampler47} from './shadow47.js'
 import {quarters46} from './quarters46.js'
 import {blockData46,treeSites46} from './blocks46.js'
 import {applyHeights46} from './heights46.js'
@@ -41,7 +43,7 @@ function streets(grid,corners){
  }
  return {vertices,uv,indices}
 }
-function keep(data,request){
+export function selectBuildings45(data,request){
  const {clip,phone,near,existing,strip}=request
  const filtered=[]
  // Include exact source rings once. The local airport crop takes precedence.
@@ -51,9 +53,29 @@ function keep(data,request){
    if(clip&&contains44(clip,X,Z)||contains44(strip,X,Z))continue
    if(existing?.some(o=>X>=o[0]&&X<o[2]&&Z>=o[1]&&Z<o[3]))continue
    if(Math.abs(X)<200&&Z>-5800&&Z<0&&h>Math.max(0,-Z*.032-7))continue
-   // Prefer distinctive buildings and the nearest blocks under memory pressure.
-   const distance=Math.hypot(X-request.fx,Z-request.fz)
-   const priority=(Math.sqrt(area)+Math.max(0,h)*1.9)/(1+distance/680)
+   // Keep modest plots along the flight path. Ranking entirely by height
+   // erased streets of small homes and favoured large rectangular blocks.
+   const offsetX=X-request.fx,offsetZ=Z-request.fz
+   const distance=Math.hypot(offsetX,offsetZ)
+   const span=Math.sqrt(area)
+   let priority=(span+Math.max(0,h)*1.9)/(1+distance/680)
+   if(near&&request.city47){
+     // The far end of a 2.4 km district can lie beyond the original
+     // 1.55 km focus interval. Keep a corridor through the whole tile.
+     // Once committed, never swap an obstacle out under the player.
+     const dx=request.dirX??0,dz=request.dirZ??1
+     const ahead=Math.max(0,offsetX*dx+offsetZ*dz)
+     const lateral=Math.hypot(offsetX-ahead*dx,offsetZ-ahead*dz)
+     const focus=Math.min(lateral+ahead*.018,distance)
+     const rhythm=(Math.imul(Math.floor(X*11),7319)^Math.imul(Math.floor(Z*13),51881))&255
+     const diversity=p.length>8?1.13:.96
+     const weight=19+Math.min(32,span)*.56+Math.min(22,h)*.66+Math.max(0,h-22)*1.52
+     priority=weight*diversity*(.91+rhythm/1500)/(1+focus/400)
+     // Reserve some coverage on both sides for orbits and banking, including
+     // recognizable tall structures beyond the current trajectory.
+     if((rhythm&7)===0||h>=37)
+       priority=Math.max(priority,weight*diversity*(.78+rhythm/2600)/(1+distance/6500))
+   }
    filtered.push([priority,row])
  }
  const limit=phone?(near?1550:520):(near?3700:1500)
@@ -73,9 +95,10 @@ export function bake45(input,buffer){
  const {tx,ty,frame,grid,corners,clip,strip,runways,options}=input
  const data=decode45(buffer,frame,tx,ty)
  const updates=applyHeights46(data,input.heights46,input.key)
- const rows=keep(data,input)
+ const rows=selectBuildings45(data,input)
  const obstacles=[]
- const site={id:input.id,detailBudget45:input.near?(input.phone?2300:4000):650,detail38:{buildings:rows},altitude:(x,z)=>floor45(grid,x,z)}
+ const site={id:input.id,focus47:input.city47&&input.near?[input.fx,input.fz,input.dirX,input.dirZ]:null,
+   detailBudget45:input.near?(input.phone?5400:10800):650,detail38:{buildings:rows},altitude:(x,z)=>floor45(grid,x,z)}
  const city=city38(site,runwayClearance(runways),{add(...args){obstacles.push(args)}},()=>{})
  const shape=city?.mesh
  const geometry=shape?{
@@ -94,6 +117,10 @@ export function bake45(input,buffer){
  const crowns=treeSites46(input,input.canopy46,height,exclude)
  const blocks=blockData46(city?.records||[],data.roads,height,exclude,crowns)
  data.crowns46=blocks.trees
+ if(input.near){
+   const sampler=options.night?null:shadowSampler47(data.buildings,blocks.trees,options,corners)
+   blocks.roadLight=lightRoads47(blocks.roads,sampler)
+ }
  let bitmap=null
  // Some embedded browsers expose OffscreenCanvas but cannot transfer a
  // 2D bitmap. Retain every visible building and its collision in that case.

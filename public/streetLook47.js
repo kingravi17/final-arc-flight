@@ -1,0 +1,174 @@
+import * as T from './three.js'
+import {detail47,sample47} from './material47.js'
+import {airportLight37} from './daylight37.js'
+
+// Shadow samples are taken at both ends and the centre of the deck.
+// One high bit on either endpoint encodes an actual junction, allowing the
+// fragment shader to stop lane stripes and kerbs where roads intersect.
+export function lightRoads47(ways,shade){
+  const nodes=new Map(),key=(x,z)=>Math.round(x*1.25)*1048576+Math.round(z*1.25)
+  const n=ways.length/9,values=new Uint8Array(n*3)
+  const joints=new Float64Array(n*2)
+  for(let r=0;r<n;r++){
+    const i=r*9,dx=ways[i+3]*ways[i+5]*.5,dz=ways[i+4]*ways[i+5]*.5
+    for(let j=0;j<2;j++){
+      const sign=j*2-1,k=key(ways[i]+sign*dx,ways[i+1]+sign*dz)
+      joints[2*r+j]=k
+      nodes.set(k,(nodes.get(k)||0)+1)
+    }
+  }
+  for(let r=0;r<n;r++){
+    const i=r*9
+    for(let j=0;j<3;j++){
+      const along=(j-1)*ways[i+5]*.435
+      const x=ways[i]+ways[i+3]*along,z=ways[i+1]+ways[i+4]*along
+      const exposure=shade&&!ways[i+8]?Math.max(0,Math.min(1,shade(x,z))):0
+      const junction=j!==1&&nodes.get(joints[2*r+j/2])>=3&&ways[i+5]>=14&&!ways[i+8]
+      values[r*3+j]=(junction?128:0)+Math.round(127*exposure)
+    }
+  }
+  return values
+}
+
+// Preserve both the natural gradient and the colour of the crown under the
+// directional key, even when the phone drops to the simplified tree mesh.
+const canopy47=`
+  if(cluster47.y<-.5){
+    #ifdef FA_NEAR47
+      if(!available47())discard;
+      vec2 spray47=.01+.98*cluster47.xz;
+      float mip47=max(length(dFdx(spray47)),length(dFdy(spray47)));
+      vec3 leaves47=fetch47(spray47,vec2(1.,0.),mip47*.70);
+      if(leaves47.g<.039 || length(spray47-.5)>.465)discard;
+      diffuseColor.rgb=diffuseColor.rgb*.28+leaves47*vec3(.83,.87,.76);
+    #else
+      discard;
+    #endif
+  }else if(cluster47.y>.0){
+    float nearLeaf=1.-smoothstep(255.,595.,1./gl_FragCoord.w);
+    float leaf=sin(uvStreet.x*26.+uvStreet.y*27.)*cos(uvStreet.z*21.-uvStreet.y*11.);
+    diffuseColor.rgb*=1.+.21*nearLeaf*leaf;
+    #ifdef FA_NEAR47
+      if(available47()&&nearLeaf>.01){
+        vec2 st47=vec2(cluster47.x*.5,.35*cluster47.z-.72*(cluster47.y-.5));
+        vec2 uv47=clamp(st47*.87+.5,.01,.99);
+        vec3 tex47=fetch47(uv47,vec2(1.,0.),1.35*max(length(dFdx(uv47)),length(dFdy(uv47))));
+        float green47=max(tex47.g,max(tex47.r,tex47.b));
+        float edge47=smoothstep(.17,.43,length(st47));
+        if(green47<.007*nearLeaf*edge47 && edge47>.1 && nearLeaf>.23)discard;
+        float scatter47=clamp(green47*6.2,.23,1.92);
+        vec3 leaves47=diffuseColor.rgb*scatter47+tex47*.31;
+        diffuseColor.rgb=mix(diffuseColor.rgb,leaves47,nearLeaf*.91);
+      }
+    #endif
+  }
+`
+const asphalt47=`
+  float width47=roadSize47.y;
+  float across47=abs(uvStreet.z)*width47;
+  float run47=(uvStreet.x+.5)*roadSize47.x;
+  float end47=roadSize47.x-run47;
+  float pix47=clamp(max(fwidth(across47),fwidth(run47)),.048,2.7);
+  float front47=roadGap47.x>.5?run47:256.;
+  float back47=roadGap47.y>.5?end47:256.;
+  float junction47=min(front47,back47);
+  float clear47=smoothstep(width47*.49,width47*.49+1.0,junction47);
+  float shadow47=mix(roadShade47.y,(uvStreet.x<0.?roadShade47.x:roadShade47.z),abs(uvStreet.x)*2.);
+  float lampPool47=0.;
+  float track47=abs(abs(across47-width47*.212)-.77);
+  float wheel47=1.-smoothstep(.058,.27+pix47,track47);
+  vec3 duskReflect47=vec3(0.);
+  float sunTerm47=max(0.,dot(normalize(cameraPosition-roadWorld47),reflect(-key47,vec3(0.,1.,0.))));
+  if(uvStreet.y<.204){
+    float course47=abs(fract(uvStreet.y*1.7)-.5);
+    diffuseColor.rgb*=.59+.41*smoothstep(.012,.074+pix47*.38,course47);
+  }else if(uvStreet.y>.295||abs(uvStreet.z)>.438){
+    if(clear47<.45&&uvStreet.y>.22)discard;
+    float joint47=abs(fract(.59*run47)-.5);
+    diffuseColor.rgb*=.72+.23*smoothstep(.01,.025+pix47*.24,joint47);
+    if(junction47>width47*.5&&junction47<width47*.5+2.2)
+      diffuseColor.rgb*=vec3(1.2,.8,.33);
+  }else if(uvStreet.y>.218){
+    vec3 asphalt47=vec3(.088,.092,.096);
+    #ifdef FA_NEAR47
+      if(available47()){
+        // Airport-relative metres keep the aggregate in place across adjoining
+        // sections. Vary the patch scale with the width class of the road.
+        vec2 texCoord47=roadWorld47.xz/(12.+width47*.38);
+        vec3 stone47=fetch47(texCoord47,vec2(0.),pix47*.07);
+        asphalt47=mix(asphalt47,clamp(stone47,vec3(.012),vec3(.26)),.81);
+      }
+    #endif
+    float grit47=sin(roadWorld47.x*.43+roadWorld47.z*.17)*sin(roadWorld47.z*.39);
+    float grime47=smoothstep(.305,.437,abs(uvStreet.z));
+    asphalt47*=1.-.21*wheel47-.23*grime47+.026*grit47;
+    // Painted markings use metres. Minor streets have no centre stripe.
+    float stripe47=width47>10.?.112:.084;
+    float middle47=width47>6.8?1.-smoothstep(stripe47,stripe47+pix47*.51,across47):0.;
+    float dash47=1.-smoothstep(2.96,3.1+pix47,mod(run47+.9,8.));
+    float shoulder47=width47>7.?1.-smoothstep(.064,.064+pix47*.5,abs(across47-width47*.385)):0.;
+    float cross47=0.;
+    if(width47>=6.&&junction47<width47*.5+2.55&&junction47>width47*.5+.25){
+      float gap47=abs(fract(across47/.89)-.5);
+      cross47=(1.-smoothstep(.21,.22+pix47*.33,gap47))*float(across47<width47*.39);
+    }
+    float resolution47=1.-smoothstep(.49,2.47,pix47);
+    float paint47=clear47*resolution47*max(max(shoulder47,middle47*dash47),cross47);
+    vec3 markings47=mix(vec3(.58,.58,.52),vec3(.79,.598,.25),middle47*(1.-cross47));
+    asphalt47=mix(asphalt47,markings47,paint47*(.78+.13*grit47));
+    float patch47=wet47*clamp(.77+.34*grit47,0.,1.);
+    diffuseColor.rgb=asphalt47*(1.-.34*patch47);
+    float shine47=(.065+.6*patch47)*pow(sunTerm47,26.)*(1.-shadow47);
+    duskReflect47=vec3(1.,.88,.69)*shine47;
+    float lampX47=uvStreet.x*roadSize47.x;
+    float lampZ47=(uvStreet.z+.29)*width47;
+    lampPool47=exp(-.029*(lampX47*lampX47+lampZ47*lampZ47))*float(width47>=7.&&roadSize47.x>26.);
+  }
+  diffuseColor.rgb*=1.-.57*shadow47;
+`
+export function streetMaterial47(type,c){
+  const mat=new T.MeshLambertMaterial({vertexColors:true})
+  const tree=type==='oak'||type==='duct',lane=type==='avenue'||type==='bridge'
+  const car=type==='cars',lit=c.time!=='Day'
+  const tex=(tree||lane)&&detail47()
+  if(tex)mat.defines={...mat.defines,FA_NEAR47:1}
+  // Both levels of tree and roadway geometry share one shader per family.
+  mat.customProgramCacheKey=()=>['s47',tree?'leaf':lane?'pave':type,lit,!!tex].join('_')
+  mat.onBeforeCompile=s=>{
+    if(tex)s.uniforms.plates47={value:tex}
+    if(lane){
+      s.uniforms.key47={value:new T.Vector3(...airportLight37(c).direction)}
+      s.uniforms.wet47={value:c.wet?1:0}
+    }
+    const prefix='varying vec3 uvStreet; varying vec4 lamp46;\n'+(tree?'varying vec3 cluster47;\n':'')+(lane?
+      'varying vec3 roadShade47; varying vec2 roadGap47; varying vec3 roadWorld47; varying vec2 roadSize47;\n':'')
+    s.vertexShader=(tree?'attribute vec3 crown47;\n':'')+prefix+s.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
+      uvStreet=position;
+      ${tree?'cluster47=crown47;':''}
+      lamp46=vec4(0.,0.,0.,1.);
+      ${lane?`
+        vColor.rgb=color.rgb;
+        roadShade47=mod(instanceColor.rgb,128.)/127.;
+        roadGap47=step(vec2(128.),instanceColor.rb);
+        roadWorld47=(instanceMatrix*vec4(position,1.)).xyz;
+        roadSize47=vec2(length(instanceMatrix[0].xz),length(instanceMatrix[2].xz));
+      `:''}
+      ${car?`
+        vColor.b=color.b*floor(instanceColor.b)/255.;
+        lamp46.a=fract(instanceColor.b)*2.;
+      `:''}
+      if(color.r>1.01){
+        vColor.rgb=color.g<.25?vec3(.8,.026,.01):vec3(.89,.81,.68);
+        ${lit?'lamp46.rgb=color.g<.25?vec3(3.2,.025,.01):vec3(3.5,2.51,1.35);':''}
+      }`)
+    s.fragmentShader=prefix+(tex?sample47:'')+(lane?'uniform float wet47;uniform vec3 key47;\n':'')+
+      s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+        ${car?'if(lamp46.a<.999 && fract(dot(gl_FragCoord.xy,vec2(.75488,.56984)))>lamp46.a)discard;':''}
+        ${tree?canopy47:lane?asphalt47:''}`)
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+        totalEmissiveRadiance+=lamp46.rgb;
+        ${lane?'totalEmissiveRadiance+=duskReflect47;':''}
+        ${lit&&lane?'totalEmissiveRadiance+=lampPool47*vec3(.18,.088,.024);':''}`)
+  }
+  return mat
+}
