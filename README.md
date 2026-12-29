@@ -10,11 +10,13 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
-## V33.9.0 · Fly over the city
+## V33.10.0 · Low city passes and street lighting
 
 [Fly Hyderabad](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-HYD) · [Start on final](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=practice-HYD)
 
-Choose **3D city flight** and select any of the 36 airports. Bank over the city in unranked practice or follow the course to final. Land missions load mapped districts in the flight engine as you fly. The airport survey and city atlas remain available for inspection. [Coverage, texture sources and local tests](SURVEY44.md) describe the model and its limits.
+Choose **3D city flight** and select any of the 36 airports. The default **Low pass** starts closer to the rooftops. **Panorama** starts higher. Try Singapore at night or San Francisco in daylight, and pause to see the active street and building counts. [Lighting and mapping notes](SURVEY44.md) · [Height audit](HEIGHT46.md) · [Kaggle and Blender materials](BAKE46.md).
+
+Bank over the city in unranked practice or follow the course to final. Land missions load mapped districts in the flight engine as you fly. The airport survey and city atlas remain available for inspection. [Coverage, texture sources and local tests](SURVEY44.md) describe the model and its limits.
 
 ## V33.8.1 · Aircraft and surface detail
 

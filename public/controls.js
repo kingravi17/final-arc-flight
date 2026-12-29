@@ -274,6 +274,12 @@ export function fly(c, exit, finish, journal, held = {}) {
       meta.textContent=d.tiles?'Streamed · '+d.count.toLocaleString()+' buildings · '+d.tiles+(d.tiles===1?' tile':' tiles'):
         d.failed?'3D map · base survey only':'3D map · airport survey'
       report.append(meta)
+      if(d.trees||d.roads3D){
+        const layer=document.createElement('span')
+        layer.style.display='block'
+        layer.textContent='Nearby · '+d.trees+' trees · '+d.roads3D+' road sections · '+d.cars+' cars'
+        report.append(layer)
+      }
     }
     if (stats) {
       const separate = webgl && screen.dataset.path === 'lens' &&

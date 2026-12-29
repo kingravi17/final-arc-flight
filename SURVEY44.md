@@ -1,4 +1,4 @@
-# Final Arc V33.9.0 · Airport and city scenery
+# Final Arc V33.10.0 · Airport and city scenery
 
 ## Play on Windows
 
@@ -15,9 +15,25 @@ From the project folder or the extracted local edition, use Node.js 24 and run `
 
 ## What loads during a flight
 
-The airport and city share a coordinate frame. The fixed airport survey takes priority on overlaps. The game loads from 950 compressed OpenFreeMap vector tiles (85.7 MB across all 36 sites) on demand. They cover selected city districts, approach areas and the route back to final. A worker decodes buildings, streets and waterways. The phone tier keeps up to six tiles resident and the desktop tier up to ten. Nearer districts get more geometry. Building footprints enter and leave collision checks with the corresponding visible meshes. Available heights and clearances are applied, with estimates for missing heights. Decorative roof fittings, building finishes, peripheral relief and uncharted areas are simulated.
+The airport and city share a coordinate frame. The fixed airport survey takes priority on overlaps. The game loads from 1,024 compressed OpenFreeMap vector tiles (92.5 MB across all 36 sites) on demand. They cover selected city districts, approach areas and the route back to final. A worker decodes buildings, streets and waterways. The phone tier keeps up to six tiles resident and the desktop tier up to ten. Nearer districts get more geometry. Building footprints enter and leave collision checks with the corresponding visible meshes. Available heights and clearances are applied, with estimates for missing heights. Decorative roof fittings, building finishes, peripheral relief and uncharted areas are simulated.
 
 The default uses the game host. Offline play reuses cached districts, with the most recent 32 vector tiles retained when browser storage allows. Optional **Extend coverage online** requests extra tiles from OpenFreeMap and shares the requested area and your network address. Missing data falls back to the existing scenery. The independent atlas can request its own online tiles.
+
+### Street-level detail in city flights
+
+Low pass is the default in city practice. Select Panorama to start higher. The nominal low pass uses the terrain and known roof clearances along the first 1.9 km. Towers can require several hundred metres of starting clearance. Steering off this path, descending, or continuing beyond it can lead to a collision. The simulation uses approximate data and is unsuitable for real navigation.
+
+The map worker subdivides geometry into draw ranges. The renderer checks visibility from the game camera and reuses pools of road surfaces, bridge decks, parapets, lamps, vehicles, trees, roof equipment and projecting wall details. Road sections follow local gradients. Traffic animates along connected stretches, and crosses the edge of its simulated route with a fade. The simulation drops a district's collision index at the same time as its meshes. Decorative edges, balcony railings, moving cars and streetlights have no individual crash envelopes.
+
+The daylight pass uses local shadow maps on nearby structures and projected silhouettes farther away. At night the game switches on vehicle lights, roadside lights and groups of windows. Automatic detail levels, including the distance at which individual roof fixtures disappear, depend on frame time and device. The six- or ten-district working set is independent of the browser disk cache. Passing beyond included tiles with online coverage off falls back to the wider landscape.
+
+The [height audit](HEIGHT46.md) separates explicit, municipal and modeled matches. Overlaps prefer the detailed airport survey. Road widths, bridge clearance, signs, building finishes and roof detail are estimated. The [Blender atlas](BAKE46.md) uses procedurally generated materials and original geometry. The detail maps use 2048² on desktop and 1024² on phones. They are separate from display resolution.
+
+All 36 centres have a 96 m relief grid and cropped vegetation height estimates. Ten have 2 m per pixel aerial layers across a central 4.096 km square, with partial coverage in Gibraltar and Saint Martin. Hyderabad uses the 10 m mosaic. Colours and dates can differ between the city and airport maps. [Imagery, elevation, canopy and building sources](public/credits.html).
+
+On Windows, run `npm.cmd run build` and `node low46.mjs --verify`. For an Edge smoke test, supply a folder outside the repository for screenshots and the path to an installed Playwright Core directory. With `node server.js` running, use `node city45-smoke.mjs ..\flight-check ..\node_modules\playwright-core http://127.0.0.1:8080 HYD-phone-long SIN-wide-night HYD-land-wide`. The test blocks third-party requests and score submission.
+
+### Imagery
 
 The rolling terrain outside airport coverage blends north-up Copernicus Sentinel-2 imagery into the distance. Each 15.36 km square has 1,536 pixels on a side at 10 metres per pixel. The original airport imagery remains in place within its survey. Contains modified Copernicus Sentinel data 2023, 2024, 2025, 2026. [Scene sources and dates](public/imagery45.js) · [OpenFreeMap tile manifest](public/coverage45.js) · [OpenMapTiles](https://openmaptiles.org/) · [© OpenStreetMap contributors, ODbL](https://www.openstreetmap.org/copyright).
 

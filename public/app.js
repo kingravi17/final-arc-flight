@@ -136,7 +136,7 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.9.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.10.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   const graphics = $('#renderMode')
   if (graphics && !graphics.querySelector('[value="uhd"]') &&
       (!matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory>=8 && Math.min(screen.width,screen.height)>=720)) && (navigator.deviceMemory || 8)>4 &&
@@ -513,7 +513,7 @@ function practice(departure = false, field44) {
   const explore = departure === 'city'
   departure = departure === true
   const opts = (items) => items.map((x) => `<option>${x}</option>`).join('')
-  page(`<h2>Free flight</h2><p>Practice · unranked</p><form><label>Flight mode<select id="operation"><option>Landing</option><option>Takeoff</option><option>Full flight</option><option>City flight · 3D</option></select></label><p id="brief"></p><label>Aircraft<select id="craft">${fleetOptions()}</select></label><div id="aircraft32"></div><label>Airport<select id="airport">${ports.map((a, i) => `<option value="${i}">${a.id} · ${a.city} · RWY ${a.rwy}</option>`).join('')}</select></label>
+  page(`<h2>Free flight</h2><p>Practice · unranked</p><form><label>Flight mode<select id="operation"><option>Landing</option><option>Takeoff</option><option>Full flight</option><option>City flight · 3D</option></select></label><label id="passHeight46" hidden>Starting view<select id="cityPass46"><option>Low pass · close to rooftops</option><option>Panorama · above the skyline</option></select></label><p id="brief"></p><label>Aircraft<select id="craft">${fleetOptions()}</select></label><div id="aircraft32"></div><label>Airport<select id="airport">${ports.map((a, i) => `<option value="${i}">${a.id} · ${a.city} · RWY ${a.rwy}</option>`).join('')}</select></label>
  <section id="planner" hidden><label>Destination<select id="dest"></select></label>
  <div id="planProfile"></div><div id="itinerary"></div><label>Weather source<select id="source"><option>Live · Open-Meteo</option><option>Manual weather</option></select></label><p id="sourceInfo">Current surface and upper winds along the route via Open-Meteo. Refreshes every 15 minutes. Manual conditions apply if offline. City markers use GeoNames. Elevation uses Mapzen Terrain Tiles and colors use Natural Earth.</p><label>Autopilot<select id="pilot"><option>On · takeoff through braking</option><option>Off · fly by hand</option></select></label></section>
  <label>Crosswind in kt (negative pushes left)<input id="wind" type="number" min="-25" max="25" value="0" required></label>
@@ -603,6 +603,7 @@ function practice(departure = false, field44) {
     const trip = mode.selectedIndex === 2, city = mode.selectedIndex===3,
       take = mode.selectedIndex === 1 || trip
     $('#planner').hidden = !trip
+    $('#passHeight46').hidden=!city
     if (trip && !$('#planProfile').firstChild) update()
     $('#manual').closest('label').hidden = trip||city
     mode.options[2].textContent = sim()
@@ -649,7 +650,7 @@ function practice(departure = false, field44) {
     }
     if(city){
       $('h2').textContent='3D city flight'
-      $('#brief').textContent='Start above the city in level flight. Bank to explore, or follow the bearing home to land. This flight is unranked.'
+      $('#brief').textContent='Fly through the city or follow the bearing back to final. Watch for towers as you turn. This flight is unranked.'
       $('#advancedHint').textContent='Centre the stick to level the wings. Leave the thrust at its starting setting for cruise. For landing, slow down, extend the flaps and lower the gear. City buildings use OpenStreetMap outlines with estimated heights.'
     }
     $('#manual').options[2].disabled = take
@@ -675,6 +676,7 @@ function practice(departure = false, field44) {
       aircraft: $('#craft').selectedIndex,
       takeoff: mode.selectedIndex === 1 || mode.selectedIndex === 2,
       city45: mode.selectedIndex === 3,
+      cityPass46: mode.selectedIndex===3&&!$('#cityPass46').selectedIndex,
       route: mode.selectedIndex === 2 ? plan(a, ports[to.value]) : null,
       live: mode.selectedIndex === 2 && !$('#source').selectedIndex,
       autopilot: $('#pilot').selectedIndex === 0,
@@ -1222,7 +1224,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.9.0-r2'))
+        .then(() => caches.open('final-arc-v33.10.0'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

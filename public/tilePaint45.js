@@ -1,5 +1,6 @@
 // A streamed tile is painted in runway metres, including the registration
 // offset. An ImageBitmap arrives upright, with UV (0,0) at the NW corner.
+import {layPhoto46} from './mapLayer46.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const mix=(a,b,v)=>a+(b-a)*v
 function hash(x,z,seed){
@@ -236,8 +237,30 @@ export function paint45(data,corners,options={}){
   const seed=options.seed|0,dry=clamp(+options.dry||0,0,1)
   const light=night?[.24,.30,.40]:dusk?[.93,.78,.68]:[1,1,1]
   if(outer&&!options.photo)baseLayer(g,n,b,buildings,dry,light,seed)
+  if(!night)layPhoto46(g,n,options,corners)
   g.setTransform(...b.matrix)
   fields(g,n,b,land,dry,light,seed,outer&&!options.photo,options.photo)
+  const trees=data.crowns46
+  if(trees?.length){
+    // Ground contact, crown shadows and vegetation persist after 3D trees leave
+    // the high detail zone. Draw in small batches before painting the roads.
+    for(let k=night?1:0;k<3;k++){
+      g.fillStyle=k===0?'#0f1a1e':tint(k===1?[43,65,33]:[97,116,61],light)
+      g.globalAlpha=k===0?.38:k===1?.85:.55
+      g.beginPath()
+      for(let i=0;i<trees.length;i+=9){
+        const h=trees[i+6],r=trees[i+5]*(k===2?.32:.57)
+        const dx=k===0?options.shadowX*h:k===2?-r*.35:0
+        const dz=k===0?options.shadowZ*h:k===2?r*.37:0
+        if(!Number.isFinite(dx+dz))continue
+        const x=trees[i]+dx,z=trees[i+1]+dz
+        g.moveTo(x+r,z);g.arc(x,z,r,0,Math.PI*2)
+        if(!(i%576)){g.fill();g.beginPath()}
+      }
+      g.fill()
+    }
+    g.globalAlpha=1
+  }
   roads(g,lanes,b.mpp,night,dusk,light)
   shadows(g,buildings,b.mpp,night,dusk,clamp(+options.shadowX||0,-6,6),clamp(+options.shadowZ||0,-6,6))
   if(data.exclusion45?.length||data.strip45?.length){

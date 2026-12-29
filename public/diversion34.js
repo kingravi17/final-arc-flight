@@ -1,6 +1,6 @@
-// Scenery past the edge of the airport survey is illustrative. The mesh
-// and flight model use the same fixed world lattice, including on a return
-// pass. The central 15.36 km survey and en-route DEM remain authoritative.
+import {centres45,metro45} from './metro45.js'
+// Airport and city surveys meet on the same world lattice as the rolling
+// diversion mesh. Outside both patches the relief remains illustrative.
 const edge = 7680, pitch = 192, half = 58, stride = 2*half+1
 const extent = (x,z) => Math.max(Math.abs(x), Math.abs(z))
 const blend = value => {
@@ -8,7 +8,45 @@ const blend = value => {
   return k*k*(3-2*k)
 }
 
-export function extendSurvey(a, altitude, ground) {
+// Install before merge44 rotates/translates the runway frame. The city
+// latitude and airport latitude have slightly different longitude scales.
+export function relief46(m,grid) {
+  const centre=centres45[m.id]
+  if(!centre || !grid || grid.length!==161*161)return null
+  const origin=metro45(m), c=Math.cos(m.ang), s=Math.sin(m.ang)
+  const scale=111320/111319.4908
+  const eastScale=scale*Math.cos(centre[0]*Math.PI/180)/Math.cos(m.lat*Math.PI/180)
+  return (x,z,base,sea)=>{
+    const dx=x-origin.x,dz=z-origin.z
+    if(Math.abs(dx)>11000 || Math.abs(dz)>11000)return base
+    const east=(dx*c+dz*s)*eastScale,north=(dz*c-dx*s)*scale
+    const r=extent(east,north)
+    if(r>=edge)return base
+    const u=80+east/96,v=80-north/96
+    const i=Math.min(159,Math.floor(u)),j=Math.min(159,Math.floor(v))
+    const a=u-i,b=v-j,p=i+j*161
+    const msl=(grid[p]*(1-a)+grid[p+1]*a)*(1-b)+(grid[p+161]*(1-a)+grid[p+162]*a)*b
+    const h=msl+sea
+    return r<=6500?h:h+(base-h)*blend((r-6500)/(edge-6500))
+  }
+}
+
+// Interpolate in the final registered runway frame, using exactly the
+// diagonal and spacing used by fringeGrid and streamed building foundations.
+export function lattice46(vertex) {
+  return (x,z)=>{
+    if(extent(x,z)<=edge)return vertex(x,z)
+    const i=Math.floor(x/pitch)*pitch,j=Math.floor(z/pitch)*pitch
+    const u=(x-i)/pitch,v=(z-j)/pitch
+    if(!u&&!v)return vertex(i,j)
+    const b=vertex(i+pitch,j),c=vertex(i,j+pitch)
+    return u+v<=1
+      ? (1-u-v)*vertex(i,j)+u*b+v*c
+      : (u+v-1)*vertex(i+pitch,j+pitch)+(1-v)*b+(1-u)*c
+  }
+}
+
+export function extendSurvey(a, altitude, ground, city=null) {
   const mountain = a.type === 'mountains', desert = a.type === 'desert'
   const shore = a.type === 'coast' || a.type === 'island'
   const sea = -a.elev*.3048
@@ -25,27 +63,18 @@ export function extendSurvey(a, altitude, ground) {
     const elevation = mountain ? scale*ridge :
       shore ? sea + scale*(ridge - (a.type === 'island' ? .81 : .42)) :
       scale*ridge
-    const target = Math.max(shore ? sea : sea+.5,elevation)
+    const base = Math.max(shore ? sea : sea+.5,elevation)
+    const target = city ? city(x,z,base,sea) : base
     if (d >= edge+2304) return target
     const from = altitude(x*edge/d,z*edge/d)
     return from+(target-from)*blend((d-edge)/2304)
   }
-  function height(x,z) {
-    if (extent(x,z)<=edge) return altitude(x,z)
-    const i = Math.floor(x/pitch)*pitch, j = Math.floor(z/pitch)*pitch
-    const u = (x-i)/pitch, v = (z-j)/pitch
-    if (!u && !v) return vertex(i,j)
-    // Match the exact diagonal used by each rendered triangle.
-    const b = vertex(i+pitch,j), c = vertex(i,j+pitch)
-    return u+v <= 1
-      ? (1-u-v)*vertex(i,j) + u*b + v*c
-      : (u+v-1)*vertex(i+pitch,j+pitch) + (1-v)*b + (1-u)*c
-  }
+  const height=lattice46(vertex)
   function type(x,z) {
     if (extent(x,z)<=edge) return ground(x,z)
     return shore && height(x,z) <= sea+.1 ? 7 : desert ? 5 : mountain ? 0 : 2
   }
-  return {altitude:height,ground:type,extended34:true}
+  return {altitude:height,ground:type,extended34:true,...(city?{vertex46:vertex}:{})}
 }
 
 // A fixed number of vertices forms a rolling window. Moving one cell
@@ -145,6 +174,7 @@ export function followTerrain(T,scene,c) {
           flatShading:true,vertexColors:true,side:T.DoubleSide,
         }))
         mesh.name='Diversion ground'
+        mesh.receiveShadow=true
         scene.userData?.metro45?.apply(mesh.material)
         mesh.frustumCulled=false
         scene.add(mesh)

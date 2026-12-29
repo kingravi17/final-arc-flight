@@ -4,6 +4,7 @@
 export function gearWarning(c, f) {
   if (f.ground || f.rolling || f.done || f.gear == null || f.gear >= 1 - 1e-8 ||
       c.sortie?.gearUp || f.bolter || f.wire) return false
+  if (c.city45 && f.vs >= -1 && (Math.abs(f.x)>450 || f.z < -5200 || f.z>c.a.len+250)) return false
   const arriving = c.sector === 1 ? f.phase === 'DESCENT' : !c.takeoff
   if (!arriving && !(f.vs < -1 && !f.rolling)) return false
   const height = c.carrier ? f.h - (f.deck ?? 0) : f.clearance ?? f.h
@@ -26,9 +27,9 @@ export function warning(c, f) {
   // A 2-second sampling interval can miss an entire building. Project the
   // current ground track continuously, including drift and vertical speed.
   const sweep = c.geo?.roof?.sweep
-  if (sweep && Math.hypot(f.vx || 0, f.vz || 0) > 5) {
+  if ((sweep || c.geo?.stream45?.sweep) && Math.hypot(f.vx || 0, f.vz || 0) > 5) {
     const ahead = { x: f.x + 6*(f.vx || 0), z: f.z + 6*(f.vz || 0), h: f.h + 6*(f.vs || 0) }
-    if (sweep(f, ahead, null)) return 'OBSTACLE · PULL UP'
+    if (sweep?.(f, ahead, null) || c.geo?.stream45?.sweep?.(f, ahead, null)) return 'OBSTACLE · PULL UP'
   }
   if (c.sector === 1) {
     const height = f.clearance ?? f.h
@@ -44,17 +45,17 @@ export function warning(c, f) {
       x = f.x + (f.vx || 0) * t
     const runway = z >= -30 && z <= c.a.len && Math.abs(x) < 32
     if (runway && !c.takeoff) continue
-    const ground = Math.max(0, c.geo?.altitude(x, z) || 0)
+    const ground = c.geo?.altitude(x, z) || 0
     if (f.h + f.vs * t < (c.geo?.roof?.(x, z) ?? -Infinity) + 5)
       return 'OBSTACLE · PULL UP'
     const margin = f.h + f.vs * t - ground
     if (margin < 2 && (!c.takeoff || f.vs < 0 || ground > 8))
       return 'TERRAIN · PULL UP'
   }
-  if (f.h < 46 && f.vs < -9) return 'PULL UP'
+  if ((f.clearance ?? f.h) < 46 && f.vs < -9) return 'PULL UP'
   if (gearWarning(c, f)) return 'GEAR NOT DOWN'
-  if (f.h < 105 && f.vs < -6.3) return 'SINK RATE'
-  if (f.h < 50 && Math.abs(f.roll) > 14) return 'BANK ANGLE'
+  if ((f.clearance ?? f.h) < 105 && f.vs < -6.3) return 'SINK RATE'
+  if ((f.clearance ?? f.h) < 50 && Math.abs(f.roll) > 14) return 'BANK ANGLE'
   return ''
 }
 // Two deceleration phases: an initial transfer to the landing gear / terrain

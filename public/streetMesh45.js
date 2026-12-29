@@ -1,3 +1,6 @@
+import {quarters46} from './quarters46.js'
+import {blockData46,treeSites46} from './blocks46.js'
+import {applyHeights46} from './heights46.js'
 import {decode45} from './tiles45.js'
 import {contains44,bounds44} from './twin44.js'
 import {runwayClearance} from './collision41.js'
@@ -69,6 +72,7 @@ function keep(data,request){
 export function bake45(input,buffer){
  const {tx,ty,frame,grid,corners,clip,strip,runways,options}=input
  const data=decode45(buffer,frame,tx,ty)
+ const updates=applyHeights46(data,input.heights46,input.key)
  const rows=keep(data,input)
  const obstacles=[]
  const site={id:input.id,detailBudget45:input.near?(input.phone?2300:4000):650,detail38:{buildings:rows},altitude:(x,z)=>floor45(grid,x,z)}
@@ -79,16 +83,22 @@ export function bake45(input,buffer){
    uv:shape.attributes.uv.array,normals:shape.attributes.normal.array,
    metrics:shape.attributes.metric41.array
  }:null
+ if(geometry)quarters46(geometry,shape.userData.ranges42,corners)
  const drawn=new Map(city?.records.map(r=>[r[2],r[1]]))
  data.buildings=rows.filter(row=>drawn.has(row[2]))
  for(const row of data.buildings)row[1]=drawn.get(row[2])
  data.exclusion45=clip
  data.strip45=strip
+ const exclude=(x,z)=>clip&&contains44(clip,x,z)||contains44(strip,x,z)
+ const height=site.altitude
+ const crowns=treeSites46(input,input.canopy46,height,exclude)
+ const blocks=blockData46(city?.records||[],data.roads,height,exclude,crowns)
+ data.crowns46=blocks.trees
  let bitmap=null
  // Some embedded browsers expose OffscreenCanvas but cannot transfer a
  // 2D bitmap. Retain every visible building and its collision in that case.
  try{bitmap=paint45(data,corners,options)}catch{}
  const street=bitmap?streets(grid,corners):null
  const water=data.land.filter(row=>row[0]==='water').map(row=>[row[1],row[3]])
- return {geometry,street,bitmap,obstacles,water,roads:data.roads.length}
+ return {geometry,street,bitmap,obstacles,water,blocks,updates,roads:data.roads.length}
 }

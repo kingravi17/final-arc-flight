@@ -824,6 +824,7 @@ export function draw(
     ramp?.reflect(camera, hero && view === 3)
     camera.updateProjectionMatrix()
     camera.updateMatrixWorld()
+    if(!hero)level.districts?.view46?.(f,camera,quality)
     scene.userData.refine?.(f, camera)
     scene.userData.intercept?.(f, camera, h)
     terrain.sky.position.copy(camera.position)

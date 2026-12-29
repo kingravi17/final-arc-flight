@@ -1,9 +1,18 @@
 import {fetchTwin44,merge44} from './twin44.js'
 import {addSurvey38} from './survey38.js'
-import { extendSurvey } from './diversion34.js'
+import { extendSurvey,relief46,lattice46 } from './diversion34.js'
+import { cityTerrain46 } from './cityTerrain46.js'
 import { clamp } from './flight.js'
 import {pack39} from './packs39.js'
 const cache = new Map(),versions=new Map()
+async function elevationGrid46(id) {
+  if(typeof document==='undefined')return null
+  const controller=new AbortController()
+  const timeout=setTimeout(()=>controller.abort(),5000)
+  try{return await cityTerrain46(id,controller.signal)}
+  catch{return null}
+  finally{clearTimeout(timeout)}
+}
 export async function loadSite(a) {
   const revision=pack39(a.id)?.id
   if (cache.has(a.id)&&versions.get(a.id)===revision) {
@@ -14,12 +23,23 @@ export async function loadSite(a) {
   }
   versions.set(a.id,revision)
   const layer=fetchTwin44(a.id)
+  const grid=elevationGrid46(a.id)
   const request = import(`./site-${a.id}.js`)
     .then(({ default: data }) => addSurvey38(decode(data, a)))
     .then(async m=>{
-      const data=await layer
+      const [data,values]=await Promise.all([layer,grid])
+      const city=relief46(m,values)
+      const {vertex46,...surface}=extendSurvey(a,m.altitude,m.ground,city)
+      Object.assign(m,surface)
+      // Pass raw node heights through the survey registration once. Snap
+      // to the rendered triangular lattice afterwards, in game coordinates.
+      if(vertex46)m.altitude=vertex46
       if(data){
         try{merge44(m,data)}catch(e){console.warn('Airport detail unavailable',e)}
+      }
+      if(vertex46){
+        m.altitude=lattice46(m.altitude)
+        m.cityTerrain46=true
       }
       if(cache.get(a.id)===request&&((revision&&!m.pack39)||(typeof document!=='undefined'&&!m.twin44)))cache.delete(a.id)
       return m
@@ -93,5 +113,5 @@ function decode(data, a) {
     const cap = Math.max(0, -z * 0.033 - 9) + Math.max(0, d - 215) * 0.95
     return Math.min(h, cap)
   }
-  return { ...data, cover, dem, ...extendSurvey(a, altitude, ground) }
+  return { ...data, cover, dem, altitude, ground }
 }

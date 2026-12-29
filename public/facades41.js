@@ -397,17 +397,39 @@ vec3 front41(vec3 coat,vec2 p,float width,float height,float type,float seed,
 }
 `
 
+// The four swatches are Cycles projections. Sample whole rows and
+// columns, with texture LOD derived before wrapping at the sheet edge.
+let film46
+export function modelTexture46(){
+  const image=sheet45('photo46'),job=incoming45('photo46')
+  if(!image&&!job)return
+  if(!film46){
+    const map=new T.CanvasTexture(image||document.createElement('canvas'))
+    map.colorSpace=T.SRGBColorSpace
+    if(!image)map.image.width=map.image.height=1
+    map.anisotropy=2
+    film46=map
+    if(!image)job.then(img=>{
+      if(!img){if(film46===map)film46=null;return}
+      map.dispose();map.image=img;map.needsUpdate=true
+    })
+  }
+  return film46
+}
 export function mappedMaterial41(c,sky){
   const kit=cityKit(c.a.id),night=c.time==='Night'
   const material=night?new T.MeshBasicMaterial():new T.MeshLambertMaterial()
   if(sky)material.defines={SKY41:1}
   const atlas=materialMap42('facade')
   if(atlas)material.defines={...material.defines,FA_MATERIAL42:1}
+  const front46=modelTexture46()
+  if(front46)material.defines={...material.defines,FA_PHOTO46:1}
   const fronts45=plates45(c)
   if(fronts45)material.defines={...material.defines,FA_PLATES45:1}
   material.onBeforeCompile=s=>{
     if(sky)s.uniforms.sky41={value:sky}
     if(atlas)s.uniforms.materials42={value:atlas}
+    if(front46)s.uniforms.detail46={value:front46}
     if(fronts45)s.uniforms.fronts45={value:fronts45}
     s.uniforms.walls41={value:kit.walls.map(rgb=>new T.Color(rgb))}
     s.uniforms.roofs41={value:kit.roofs.map(rgb=>new T.Color(rgb))}
@@ -422,6 +444,15 @@ export function mappedMaterial41(c,sky){
       eye41=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;
     `)
     s.fragmentShader=shared+`
+      #ifdef FA_PHOTO46
+      uniform sampler2D detail46;
+      vec3 baked46(vec2 uv,vec2 quadrant,float span){
+        float n=float(textureSize(detail46,0).x)*.5;
+        float lod=clamp(log2(max(1.,n*span)),0.,max(0.,log2(n)-3.));
+        float pad=.6*exp2(ceil(lod))/n;
+        return textureLod(detail46,(clamp(fract(uv),vec2(pad),vec2(1.-pad))+quadrant)*.5,lod).rgb;
+      }
+      #endif
       uniform vec3 walls41[6];
       uniform vec3 roofs41[4];
       uniform vec3 sun41;
@@ -509,6 +540,14 @@ export function mappedMaterial41(c,sky){
             cap=mix(cap,vec3(.062,.122,.151),.64*skylight45);
           }
         #endif
+        #ifdef FA_PHOTO46
+          if(type!=4.&&blur<2.75&&textureSize(detail46,0).x>500){
+            vec2 roofUV46=(p+vec2(fract(seed*91.),fract(seed*47.))*10.)/(19.+10.*seed);
+            vec3 tile46=baked46(roofUV46,vec2(1.,0.),blur*.061);
+            float mask46=(1.-smoothstep(.61,2.75,blur))*(type==2.?.32:.66);
+            cap=mix(cap,tile46*(cap*1.55+vec3(.49)),mask46);
+          }
+        #endif
         finish=cap*glow;
       }else{
         vec2 district=p/vec2(type==1.?2.1:3.6,3.25);
@@ -587,6 +626,38 @@ export function mappedMaterial41(c,sky){
           glass45=mix(glass45,glow*stone45,.86*frame45);
           glass45=mix(glass45,glow*stone45*.77,crown45*(.27+.64*bay45));
           distant=mix(distant,glass45,.95-.59*near41);
+        }
+        #ifdef FA_PHOTO46
+          if(type!=2.&&local41.z>2.8&&blur<2.4&&textureSize(detail46,0).x>500){
+            bool office46=type==1.&&(id41.x>46.||seed>.18);
+            vec2 size46=vec2(local41.z,id41.x);
+            vec2 spacing46=office46?vec2(3.6,4.):vec2(3.2,3.2);
+            vec2 bays46=max(vec2(1.),floor(size46/spacing46+.49));
+            vec2 uv46=p*bays46/max(size46,vec2(.1));
+            uv46=(uv46+vec2(floor(seed*6.),floor(fract(seed*87.)*4.)))/vec2(6.,4.);
+            vec3 pane46=baked46(uv46,office46?vec2(0.,1.):vec2(1.),blur*.089);
+            vec3 tint46=office46?vec3(.48)+finish*1.35:vec3(.45)+.96*finish;
+            float coverage46=(1.-smoothstep(.43,2.4,blur))*(.62-.2*near41);
+            distant=mix(distant,pane46*tint46*glow,coverage46*(1.-.88*night41));
+          }
+        #endif
+        // Resolve occupied suites as groups when single windows become
+        // subpixel. Keep their average emission as the floors merge in haze.
+        if(night41>.001 && type!=2. && id41.x>5. && local41.z>2.){
+          float lights46=fract(seed*39.117);
+          vec3 tint46=mix(vec3(1.,.57,.24),vec3(.51,.78,1.),smoothstep(.33,.8,lights46));
+          float blocks46=clamp(blur*.089,0.,1.);
+          vec2 suites46=p/vec2(type==1.?7.4:8.2,6.7);
+          float suitesOn46=faHash(floor(suites46)+floor(seed*289.));
+          float strip46=grid41(suites46.y-.47,.23,.116*blur)*grid41(suites46.x-.48,.295,.107*blur);
+          float occupied46=step(.57+.16*lights46,suitesOn46);
+          float emit46=mix(strip46*occupied46,.066,blocks46);
+          float reach46=smoothstep(.45,2.,blur)*(1.-smoothstep(3400.,5400.,length(eye41)));
+          distant+=tint46*emit46*reach46*night41*(.62+.51*lights46);
+          if(id41.x>53.&&lights46>.54){
+            float lip46=1.-smoothstep(.45,1.+blur,abs(id41.x-1.35-p.y));
+            distant+=tint46*lip46*night41*.53/(1.+.36*blur);
+          }
         }
         finish=distant;
       }

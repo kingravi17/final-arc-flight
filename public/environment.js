@@ -157,6 +157,8 @@ export function buildWorld(c, scene) {
         ? 0.00043
         : hazy
           ? 0.000257
+          : c.city45
+            ? 0.000193
           : sea
             ? 0.000096
             : 0.000108,
@@ -507,7 +509,15 @@ export function buildWorld(c, scene) {
     registerGeneric(a,towers,boxes)
   }
   batch(boxes, new T.BoxGeometry(), mat(0xffffff))
-  woodland(c, trees, batch)
+  // Retain only the planting pivots for the opaque 3-D cores. Fine branch
+  // silhouettes still use the original canopy maps in the distance.
+  woodland(c, trees, (list,geom,material)=>{
+    batch(list,geom,material)
+    if(c.geo?.twin44&&!c.overflight&&!c.camera44&&c.sector!==1){
+      const groups=scene.userData.crowns46??=[]
+      groups.push(list)
+    }
+  })
   skyline(c, towers, batch, skyMap)
   const asphalt = texture(512, 1024, (g, w, h) => {
     g.fillStyle = c.wet ? '#343b43' : '#545555'

@@ -1,4 +1,6 @@
 import * as T from './three.js'
+import {neighbourhood46} from './streets46.js'
+import {cells46} from './blocks46.js'
 import {frame45,tile45,boundsTile45} from './tiles45.js'
 import {bounds44,contains44} from './twin44.js'
 import {coverage45} from './coverage45.js'
@@ -32,7 +34,7 @@ export function wanted45(frame,f,clip,phone,online=false){
    const distance=Math.hypot(u,v),ahead=u*dx+v*dz
    const hereTile=x===here.x&&y===here.y
    if(distance>(phone?3900:5100))continue
-   const priority=(hereTile?-5000:0)+distance-.34*ahead
+   const priority=(hereTile?-5000:0)+distance-.55*ahead
    next.push({key:name,tx:x,ty:y,corners,priority,near:hereTile||distance<1900})
  }
  return next.sort((a,b)=>a.priority-b.priority||a.key.localeCompare(b.key)).slice(0,phone?6:10)
@@ -44,8 +46,34 @@ function model45(buffers){
  if(buffers.normals)g.setAttribute('normal',new T.BufferAttribute(buffers.normals,3))
  if(buffers.metrics)g.setAttribute('metric41',new T.BufferAttribute(buffers.metrics,3))
  g.setIndex(new T.BufferAttribute(buffers.indices,1))
- g.computeBoundingSphere()
+ if(!buffers.sections)g.computeBoundingSphere()
  return g
+}
+let bounds46
+function cityGroups46(data,material){
+ if(!bounds46){
+   const box=new T.BoxGeometry(1,1,1)
+   box.computeBoundingSphere()
+   bounds46=box.boundingSphere.clone()
+   box.dispose()
+ }
+ const parent=new T.Group(),base=model45(data),v=data.sections
+ for(let i=0;i<v.length;i+=6){
+   const g=i===0?base:new T.BufferGeometry()
+   if(i){
+     g.setIndex(base.index)
+     for(const [name,attr] of Object.entries(base.attributes))g.setAttribute(name,attr)
+   }
+   g.setDrawRange(v[i],v[i+1])
+   g.boundingSphere=bounds46.clone()
+   g.boundingSphere.center.set(v[i+2],v[i+3],v[i+4])
+   g.boundingSphere.radius=v[i+5]
+   const part=new T.Mesh(g,material)
+   part.receiveShadow=true
+   part.castShadow=true
+   parent.add(part)
+ }
+ return parent
 }
 function painted45(result){
  const texture=new T.CanvasTexture(result.bitmap)
@@ -66,7 +94,7 @@ function painted45(result){
  return roads
 }
 function clear45(scene,entry){
- if(entry?.city){scene.remove(entry.city);entry.city.geometry.dispose()}
+ if(entry?.city){scene.remove(entry.city);for(const part of entry.city.children)part.geometry.dispose()}
  if(entry?.ground){
    const m=entry.ground.material
    scene.remove(entry.ground)
@@ -84,7 +112,7 @@ export function rollingIndex45(active){
      for(const entry of active.values()){
        if(from.h>entry.ceiling+32&&to.h>entry.ceiling+32)continue
        const [l,b,r,t]=entry.bounds
-       if(from.x<l-100||from.x>r+100||from.z<b-100||from.z>t+100)continue
+       if(Math.max(from.x,to.x)<l-100||Math.min(from.x,to.x)>r+100||Math.max(from.z,to.z)<b-100||Math.min(from.z,to.z)>t+100)continue
        const hit=entry.index.sweep(from,to,profile)
        if(hit&&(!first||hit.t<first.t))first=hit
      }
@@ -116,12 +144,14 @@ export function streaming45(c,scene,preset){
  const shared=material||mappedMaterial41(c,scene.environment)
  const stats={count:0,roads:0,tiles:0,failed:0}
  const collision=rollingIndex45(active)
+ const town=neighbourhood46(c,scene,phone,active)
+ let revision=0,previous=0,elapsed=0,frames=0,headroom=1,recover=0
  let worker,dead=false,job,pending=[],last,ready,timeout
  const finish=()=>{ready?.();ready=null;clearTimeout(timeout)}
  function remove(key){
    const row=active.get(key)
    clear45(scene,row)
-   active.delete(key)
+   active.delete(key);revision++
    stats.count-=row.count;stats.roads-=row.roads;stats.tiles=active.size
  }
  function advance(f,force=false){
@@ -149,7 +179,7 @@ export function streaming45(c,scene,preset){
      const index=obstacles()
      let ceiling=-Infinity
      for(const params of result.obstacles){index.add(...params);ceiling=Math.max(ceiling,params[4])}
-     const city=result.geometry?new T.Mesh(model45(result.geometry),shared):null
+     const city=result.geometry?cityGroups46(result.geometry,shared):null
      if(city){
        city.name='OpenStreetMap '+result.key
        city.receiveShadow=true
@@ -158,7 +188,10 @@ export function streaming45(c,scene,preset){
      const ground=result.street&&result.bitmap?painted45(result):null
      if(ground)scene.add(ground)
      const count=result.obstacles.length
-     active.set(result.key,{index,city,ground,ceiling,count,roads:result.roads,water:result.water,
+     const detail=result.blocks?cells46(result.blocks):null
+     if(active.has(result.key))remove(result.key)
+     revision++
+     active.set(result.key,{index,city,ground,ceiling,count,detail,near:current.near,roads:result.roads,water:result.water,
         clip,strip,corners:current.corners,bounds:bounds44(current.corners),outer:current.outer})
      stats.count+=count
      stats.roads+=result.roads
@@ -174,7 +207,7 @@ export function streaming45(c,scene,preset){
  }
  function pump(){
    if(dead||job||document.hidden)return
-   job=pending.find(t=>!active.has(t.key)&&!(bad.get(t.key)>Date.now()))
+   job=pending.find(t=>(!active.has(t.key)||t.near&&!active.get(t.key).near)&&!(bad.get(t.key)>Date.now()))
    if(!job){finish();return}
    if(!worker){
      try{
@@ -194,18 +227,50 @@ export function streaming45(c,scene,preset){
     dry:c.a.type==='desert'?1:['HYD','AMD','SAN','JAI','LAX','SFO'].includes(c.a.id)?.75:.25,
     size:phone?(near?768:512):(near?1536:1024)}
    const retained=existing.filter(o=>o[0]<=r&&o[2]>=l&&o[1]<=t&&o[3]>=b)
-   worker.postMessage({...job,online,id:m.id,frame,grid,clip,strip,runways,phone,
+   const origin=metro.view?.origin
+   const map46=origin&&Math.hypot((l+r)/2-origin[0],(b+t)/2-origin[1])<6800?metro.view:null
+   if(map46&&near&&phone&&preset!=='eco')options.size=1024
+   worker.postMessage({...job,online,id:m.id,frame,grid,clip,strip,runways,phone,map46,lite46:!!navigator.connection?.saveData,
      fx:last.x,fz:last.z,existing:retained,options},[grid.y.buffer])
  }
  function resume(){if(!document.hidden&&last)pump()}
  document.addEventListener('visibilitychange',resume)
  return {
    advance,stats,
+   view46(f,camera,quality){
+     // Adapt optional geometry before dropping the resolution of the
+     // game. Use real frame time so fast-forward and replay stay stable.
+     if(phone&&preset==='auto'){
+       const now=performance.now(),dt=now-previous
+       previous=now
+       if(dt>0&&dt<100){
+         elapsed+=dt
+         if(++frames>=36){
+           const mean=elapsed/frames
+           if(mean>18.1)headroom=Math.max(.76,headroom-.12)
+           recover=mean<17.15?recover+1:0
+           if(recover>=6){headroom=Math.min(1,headroom+.12);recover=0}
+           frames=elapsed=0
+         }
+       }
+     }
+     const detail=Math.min(quality,headroom)
+     town.refresh(f,camera,detail,revision)
+     const close=(f.clearance??f.h)<410 && detail>.76 && c.time!=='Night'
+     for(const row of active.values())if(row.city)for(const part of row.city.children){
+       const {center,radius}=part.geometry.boundingSphere
+       part.castShadow=close&&Math.hypot(f.x-center.x,f.z+center.z)<radius+610
+     }
+     const v=town.instances
+     stats.trees=v.oak.count+v.duct.count
+     stats.roads3D=v.avenue.count+v.bridge.count
+     stats.cars=v.cars.count
+   },
    async start(f){
      if(c.city45)await metro.prepare(f)
      advance(f,true)
      if(!c.city45||stats.tiles>=4||!job)return
-     return new Promise(resolve=>{ready=resolve;timeout=setTimeout(finish,3600)})
+     return new Promise(resolve=>{ready=resolve;timeout=setTimeout(finish,6700)})
    },
    dispose(){
      dead=true;finish()

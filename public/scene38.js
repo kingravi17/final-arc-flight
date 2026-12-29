@@ -208,7 +208,9 @@ export function city38(m,safe,structures,occupied){
    // Local WebGL coordinates. Offset and count refer to index elements,
    // including walls, roofs and any equipment inside this same footprint.
    ranges.push(loX,hiX,-hiZ,-loZ,low,roof,startIndex,indices.length-startIndex)
-   records.push([area,high,points,true,meta])
+   // Detail instances may add plant only to an empty, horizontal deck.
+   // Retain the exact elevation sampled above, even on a sloping site.
+   records.push([area,high,points,true,meta,!!(plant||pitched),roof])
    cover.add(key(x,z))
  }
  if(!records.length)return null

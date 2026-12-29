@@ -11,11 +11,11 @@ export function frame45(m){
   const {lat,lon,ang}=m
   if(![lat,lon,ang].every(Number.isFinite)||Math.abs(lat)>85.051129||Math.abs(lon)>180)invalid()
   const r=m.survey44?.registration||m.registration
-  // grid = rotate(angle - registration) * EN - rotate(-registration) * origin
+  // grid = rotate(angle + registration) * EN - rotate(registration) * origin
   const theta=r?Math.atan2(r.sin,r.cos):0, cs=Math.cos(theta),sn=Math.sin(theta)
   const dx=r?r.x*cs-r.z*sn:0,dz=r?r.x*sn+r.z*cs:0
   if(!Number.isFinite(dx+dz))invalid()
-  return {lat,lon,ang,dx,dz,cos:Math.cos(ang-theta),sin:Math.sin(ang-theta),
+  return {lat,lon,ang,dx,dz,cos:Math.cos(ang+theta),sin:Math.sin(ang+theta),
     east:metres*Math.cos(lat*rad),frame45:true}
 }
 const frameOf=m=>m.frame45===true?m:frame45(m)
@@ -167,9 +167,9 @@ function edges(p,n,building){
   }
   return mask
 }
-function road(p,n,width,project,out){
+function road(p,n,width,project,out,bridge){
   let path=[]
-  const save=()=>{if(path.length>=4)out.push([width,project(path)]);path=[]}
+  const save=()=>{if(path.length>=4)out.push(bridge?[width,project(path),true]:[width,project(path)]);path=[]}
   for(let i=2;i<p.length;i+=2){
     const x=p[i-2],y=p[i-1],dx=p[i]-x,dy=p[i+1]-y
     if((!dx&&(x<0||x>=n))||(!dy&&(y<0||y>=n))){save();continue}
@@ -256,7 +256,7 @@ function readFeature(r,keys,values,layer,n,project,tag,out,budget){
   if(layer==='transportation'){
     const width=widths.get(attrs.class)
     if(type===2&&width&&attrs.brunnel!=='tunnel'&&attrs.brunnel!=='covered'){
-      geometry(shape,n,false,p=>road(p,n,attrs.ramp?Math.min(width,6):width,project,out.roads),budget)
+      geometry(shape,n,false,p=>road(p,n,attrs.ramp?Math.min(width,6):width,project,out.roads,attrs.brunnel==='bridge'),budget)
     }
     return
   }

@@ -1,0 +1,45 @@
+{
+  "version": "46.1",
+  "blender": "4.5.6 LTS",
+  "engine": "CYCLES",
+  "source": {
+    "version": "46.1",
+    "device": "cuda:0",
+    "gpu": true,
+    "source_size": 2048,
+    "device_name": "Tesla T4",
+    "files": {
+      "fields46.webp": "834e536e9322eeb0d277754f910f5d7343729b3b1874f7529a082b19a2ca0c26",
+      "relief46.webp": "7ea53bbfa06af68b022342fc0a7c4cb8bae8000ab32a37aabf633762b3742b9f"
+    },
+    "elapsed": 7.47,
+    "source_sha256": "2f286df7e3e823d6519b8314a1c675b235de50b42c395f2e2579a7557ada6e57",
+    "kernel_version": 1
+  },
+  "geometry_sha256": "ca5fee0cc20da7aabee42d8edd492e0d722355aaae1a171d6c9c3e211a40a45e",
+  "threads": 3,
+  "denoiser": "OPENIMAGEDENOISE",
+  "quality": "BALANCED",
+  "cycles_seconds": 134.47,
+  "samples": 5,
+  "objects": {
+    "Commercial stone piers and glazing": 4304,
+    "Terraced apartments with projecting balcony slabs": 6437,
+    "Eroded field and individual tree crowns": 45866,
+    "Mechanical roof, skylights and photovoltaics": 3299
+  },
+  "images": {
+    "photo46-1.webp": {
+      "sha256": "3daa913da9bc749fd445da3ed637bbac34743a891a535c4a30e0b49f669e00be",
+      "bytes": 212128,
+      "size": 1024,
+      "quality": 86
+    },
+    "photo46.webp": {
+      "sha256": "f953f0eee5a6e11da8a4fe3faf0a2568d7b4c85224e1a3da4332df18aab6098e",
+      "bytes": 1036418,
+      "size": 2048,
+      "quality": 91
+    }
+  }
+}

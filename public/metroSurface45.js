@@ -2,6 +2,7 @@ import * as T from './three.js'
 import {imagery45} from './imagery45.js'
 import {metro45} from './metro45.js'
 import {load45} from './surface15.js'
+import {modelTexture46} from './facades41.js'
 
 // Return the affine transform from runway metres to the north-up satellite
 // mosaic. Image textures use flipY so north increases along the V axis.
@@ -46,7 +47,9 @@ export function metroSurface45(c,frame){
       }
     })
     image.src='/'+photo.asset
-    load45('ground45').then(img=>bind('soil45','grainWeight45',img))
+    const film=modelTexture46()
+    if(film){uniforms.soil45.value=film;uniforms.grainWeight45.value=2}
+    else load45('ground45').then(img=>bind('soil45','grainWeight45',img))
   }
   function apply(mat){
     mat.customProgramCacheKey=()=> 'metro-ground-45'
@@ -66,19 +69,24 @@ export function metroSurface45(c,frame){
         float weight45=mosaicWeight45*(1.-smoothstep(.43,.50,edge45));
         if(weight45>0.){
           vec3 rgb45=texture2D(mosaic45,st45+.5).rgb*tone45;
-          float close45=grainWeight45*(1.-smoothstep(280.,1500.,1./gl_FragCoord.w));
-          if(close45>0.){
+          float close45=min(grainWeight45,1.)*(1.-smoothstep(280.,1500.,1./gl_FragCoord.w));
+          if(close45>0.&&textureSize(soil45,0).x>500){
             vec2 p45=mat2(.9211,.3894,-.3894,.9211)*terrain45/75.;
+            if(grainWeight45>1.)p45*=1.5625;
             vec2 cell45=.012+.476*fract(p45);
             float grass45=smoothstep(.005,.06,rgb45.g-rgb45.r);
-            vec3 detail45=textureGrad(soil45,cell45+vec2(.5*step(.45,grass45)),dFdx(p45)*.476,dFdy(p45)*.476).rgb;
+            vec3 detail45=textureGrad(soil45,cell45+vec2(grainWeight45>1.?0.:.5*step(.45,grass45)),dFdx(p45)*.476,dFdy(p45)*.476).rgb;
+            if(grainWeight45>1.){
+              float greenery46=smoothstep(-.025,.028,rgb45.g-rgb45.r)*smoothstep(.005,.04,rgb45.g-rgb45.b);
+              rgb45=mix(rgb45,detail45*vec3(.82,.88,.68),greenery46*close45*.54);
+            }
             rgb45*=1.+clamp((dot(detail45,vec3(.25,.6,.15))-.2)*.94,-.17,.24)*close45;
           }
           diffuseColor.rgb=mix(diffuseColor.rgb,rgb45,weight45);
         }`)
     }
   }
-  return {apply,update,
+  return {apply,update,view,
     prepare(f){update(f);return ready&&Promise.race([ready,new Promise(done=>setTimeout(done,1200))])},
     // Transparent map paint preserves the georegistered base while keeping
     // separate street markings, water, projected shadows and building contact.
@@ -90,6 +98,6 @@ export function metroSurface45(c,frame){
       }
       return true
     },
-    dispose(){dead=true;uniforms.mosaic45.value?.dispose();uniforms.soil45.value?.dispose()}
+    dispose(){dead=true;uniforms.mosaic45.value?.dispose();if(uniforms.grainWeight45.value===1)uniforms.soil45.value?.dispose()}
   }
 }

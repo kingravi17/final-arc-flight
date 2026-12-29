@@ -88,7 +88,7 @@ def projected_window(url, aff, rgb=False):
     return out
 
 
-def project_registered(code, airport, output, options):
+def project_registered(code, airport, output, options, limit=16):
     """Project actual Sentinel scenes. Retain a clear pixel before any cloudy one."""
     aff=coordinate(airport,SPAN,PIXELS)
     rows=PIXELS
@@ -97,7 +97,7 @@ def project_registered(code, airport, output, options):
     clear=np.zeros_like(owner,dtype=bool)
     records=[]
     errors=[]
-    for clouds,scene in options[:16]:
+    for clouds,scene in options[:limit]:
         url=true_color_url(scene)
         scl=url.replace('TCI.tif','SCL.tif')
         try:

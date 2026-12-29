@@ -19,7 +19,12 @@ export async function addSurvey38(m){
  const id=m.id
  const pack=typeof Image==='undefined'?null:pack39(id)
  const embedded=detailed38.includes(id)
- if(!pack&&!embedded)return m
+ if(!pack&&!embedded){
+   if(typeof Image!=='undefined'&&!globalThis.navigator?.connection?.saveData&&/^[A-Z]{3}$/.test(id)){
+     m.photo38=await texture38(id,'approach',new URL('./approach46-'+id+'.webp',import.meta.url).href)
+   }
+   return m
+ }
 
  const bundled=()=>import('./detail38-'+id+'.js').then(v=>v.default).catch(()=>null)
  let [extra,photo,inset]=await Promise.all([

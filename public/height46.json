@@ -1,0 +1,595 @@
+{
+  "license": "https://opendatacommons.org/licenses/odbl/1-0/",
+  "sources": [
+    "© OpenStreetMap contributors, via OpenFreeMap and Overpass API. https://www.openstreetmap.org/copyright",
+    "Google Research, Open Buildings 2.5D Temporal, 2023, modeled. https://sites.research.google/gr/open-buildings/temporal",
+    "NYC Office of Technology and Innovation, BUILDING, roof height in feet converted to metres. https://data.cityofnewyork.us/d/5zhs-2jue"
+  ],
+  "cities": [
+    {
+      "id": "BOM",
+      "footprints": 11788,
+      "osmExplicit": 18,
+      "municipal": 0,
+      "modeled": 7021,
+      "tileOnly": 375,
+      "defaultOr5m": 4374,
+      "changed": 6981,
+      "osmDate": "2026-12-28T20:36:08Z",
+      "osmRecords": 30,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](19.038008,72.834209,19.099992,72.899791);wr[\"height\"][\"building:part\"](19.038008,72.834209,19.099992,72.899791););out geom;",
+      "obManifest": "3b_EPSG_32643_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3be7c_2023_06_30/tile_OScHfh-5ubs.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3be7c_2023_06_30/tile_Le9ixN735Fg.tif"
+      ]
+    },
+    {
+      "id": "DEL",
+      "footprints": 8672,
+      "osmExplicit": 108,
+      "municipal": 0,
+      "modeled": 5192,
+      "tileOnly": 543,
+      "defaultOr5m": 2829,
+      "changed": 5173,
+      "osmDate": "2026-12-28T20:36:08Z",
+      "osmRecords": 144,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](28.600008,77.180691,28.661992,77.251309);wr[\"height\"][\"building:part\"](28.600008,77.180691,28.661992,77.251309););out geom;",
+      "obManifest": "39_EPSG_32643_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/390cc_2023_06_30/tile_zhhKy_23IMc.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/390cc_2023_06_30/tile_HuFv2zjJQx4.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/390d4_2023_06_30/tile_waMkZY0gy1U.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/390d4_2023_06_30/tile__s61Ka1ChoM.tif"
+      ]
+    },
+    {
+      "id": "BLR",
+      "footprints": 71557,
+      "osmExplicit": 167,
+      "municipal": 0,
+      "modeled": 39150,
+      "tileOnly": 2129,
+      "defaultOr5m": 30111,
+      "changed": 38719,
+      "osmDate": "2026-12-28T20:36:08Z",
+      "osmRecords": 216,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](12.941008,77.562196,13.002992,77.625804);wr[\"height\"][\"building:part\"](12.941008,77.562196,13.002992,77.625804););out geom;",
+      "obManifest": "3b_EPSG_32643_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3bae4_2023_06_30/tile_ydbp6MFK7Vw.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3bae4_2023_06_30/tile_hXqKtZuLh78.tif"
+      ]
+    },
+    {
+      "id": "HYD",
+      "footprints": 41993,
+      "osmExplicit": 19,
+      "municipal": 0,
+      "modeled": 28658,
+      "tileOnly": 68,
+      "defaultOr5m": 13248,
+      "changed": 28498,
+      "osmDate": "2026-12-28T20:36:08Z",
+      "osmRecords": 26,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](17.353008,78.423925,17.414992,78.488875);wr[\"height\"][\"building:part\"](17.353008,78.423925,17.414992,78.488875););out geom;",
+      "obManifest": "3b_EPSG_32644_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3bcbc_2023_06_30/tile_AiQBORYndr0.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3bcbc_2023_06_30/tile_8qaURWYP6Fk.tif"
+      ]
+    },
+    {
+      "id": "MAA",
+      "footprints": 41981,
+      "osmExplicit": 5,
+      "municipal": 0,
+      "modeled": 22478,
+      "tileOnly": 1273,
+      "defaultOr5m": 18225,
+      "changed": 22096,
+      "osmDate": "2026-12-29T04:31:56Z",
+      "osmRecords": 8,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](13.034008,80.228185,13.095992,80.291815);wr[\"height\"][\"building:part\"](13.034008,80.228185,13.095992,80.291815););out geom;",
+      "obManifest": "3b_EPSG_32644_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3a524_2023_06_30/tile_h6BXqAc59Qw.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3a524_2023_06_30/tile_x8aEdHJZP9M.tif"
+      ]
+    },
+    {
+      "id": "CCU",
+      "footprints": 38730,
+      "osmExplicit": 131,
+      "municipal": 0,
+      "modeled": 28469,
+      "tileOnly": 700,
+      "defaultOr5m": 9430,
+      "changed": 28222,
+      "osmDate": "2026-12-28T20:36:08Z",
+      "osmRecords": 132,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](22.532008,88.329439,22.593992,88.396561);wr[\"height\"][\"building:part\"](22.532008,88.329439,22.593992,88.396561););out geom;",
+      "obManifest": "3b_EPSG_32645_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3a024_2023_06_30/tile_Rzy3kb7_Y2U.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3a024_2023_06_30/tile_qO3pu8BiVlU.tif"
+      ]
+    },
+    {
+      "id": "GOI",
+      "footprints": 2041,
+      "osmExplicit": 3,
+      "municipal": 0,
+      "modeled": 1240,
+      "tileOnly": 99,
+      "defaultOr5m": 699,
+      "changed": 1229,
+      "osmDate": "2026-12-29T04:28:51Z",
+      "osmRecords": 3,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](15.459008,73.797840,15.520992,73.862160);wr[\"height\"][\"building:part\"](15.459008,73.797840,15.520992,73.862160););out geom;",
+      "obManifest": "3b_EPSG_32643_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3bbfc_2023_06_30/tile_UWsKO7b5Qbg.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3bbfc_2023_06_30/tile_wAhGIg3JbA4.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3bbfc_2023_06_30/tile_lQ9O4wqn4vg.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3bbfc_2023_06_30/tile_DyJ-P14BgMk.tif"
+      ]
+    },
+    {
+      "id": "COK",
+      "footprints": 26889,
+      "osmExplicit": 26,
+      "municipal": 0,
+      "modeled": 9560,
+      "tileOnly": 606,
+      "defaultOr5m": 16697,
+      "changed": 9345,
+      "osmDate": "2026-12-29T04:28:51Z",
+      "osmRecords": 40,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](9.933008,76.255534,9.994992,76.318466);wr[\"height\"][\"building:part\"](9.933008,76.255534,9.994992,76.318466););out geom;",
+      "obManifest": "3b_EPSG_32643_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3b084_2023_06_30/tile_JiS5jmEZqQY.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3b084_2023_06_30/tile_1s8z4Jzs3pA.tif"
+      ]
+    },
+    {
+      "id": "PNQ",
+      "footprints": 25961,
+      "osmExplicit": 83,
+      "municipal": 0,
+      "modeled": 16031,
+      "tileOnly": 212,
+      "defaultOr5m": 9635,
+      "changed": 15895,
+      "osmDate": "2026-12-29T04:28:51Z",
+      "osmRecords": 102,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](18.489008,73.823315,18.550992,73.888685);wr[\"height\"][\"building:part\"](18.489008,73.823315,18.550992,73.888685););out geom;",
+      "obManifest": "3b_EPSG_32643_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3bc2c_2023_06_30/tile_L2SatnJj5Ko.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3bc2c_2023_06_30/tile_sLUpHHDznnw.tif"
+      ]
+    },
+    {
+      "id": "JAI",
+      "footprints": 5994,
+      "osmExplicit": 6,
+      "municipal": 0,
+      "modeled": 3591,
+      "tileOnly": 43,
+      "defaultOr5m": 2354,
+      "changed": 3541,
+      "osmDate": "2026-12-29T04:26:44Z",
+      "osmRecords": 7,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](26.889008,75.753242,26.950992,75.822758);wr[\"height\"][\"building:part\"](26.889008,75.753242,26.950992,75.822758););out geom;",
+      "obManifest": "39_EPSG_32643_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/396dc_2023_06_30/tile_5fcGM8Cgd_w.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/396dc_2023_06_30/tile_wPhg5cxmn0A.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/396dc_2023_06_30/tile_99E7-2bhPKI.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/396dc_2023_06_30/tile_Xl67a6mqpjQ.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/396c4_2023_06_30/tile_8uXrqnPZkFg.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/396c4_2023_06_30/tile_gMGUJubKhAs.tif"
+      ]
+    },
+    {
+      "id": "AMD",
+      "footprints": 10945,
+      "osmExplicit": 3,
+      "municipal": 0,
+      "modeled": 6099,
+      "tileOnly": 2988,
+      "defaultOr5m": 1855,
+      "changed": 6044,
+      "osmDate": "2026-12-29T04:29:50Z",
+      "osmRecords": 5,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](22.995008,72.553325,23.056992,72.620675);wr[\"height\"][\"building:part\"](22.995008,72.553325,23.056992,72.620675););out geom;",
+      "obManifest": "39_EPSG_32643_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/395ec_2023_06_30/tile_Ycaec9i7AbY.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/395ec_2023_06_30/tile_hkq7zZNNvH8.tif"
+      ]
+    },
+    {
+      "id": "IXL",
+      "footprints": 3632,
+      "osmExplicit": 4,
+      "municipal": 0,
+      "modeled": 2588,
+      "tileOnly": 6,
+      "defaultOr5m": 1034,
+      "changed": 2551,
+      "osmDate": "2026-12-29T04:29:50Z",
+      "osmRecords": 11,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](34.134008,77.546544,34.195992,77.621456);wr[\"height\"][\"building:part\"](34.134008,77.546544,34.195992,77.621456););out geom;",
+      "obManifest": "39_EPSG_32643_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/38fdc_2023_06_30/tile_Jp_funNY0uw.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/38fdc_2023_06_30/tile_6tTpdm8_ZeY.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/38fdc_2023_06_30/tile_FlyfLEz8pFU.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/38fdc_2023_06_30/tile_g9TQtGaDxUM.tif"
+      ]
+    },
+    {
+      "id": "DXB",
+      "footprints": 19392,
+      "osmExplicit": 1573,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 423,
+      "defaultOr5m": 17396,
+      "changed": 65,
+      "osmDate": "2026-12-28T20:36:08Z",
+      "osmRecords": 1820,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](25.166008,55.239749,25.227992,55.308251);wr[\"height\"][\"building:part\"](25.166008,55.239749,25.227992,55.308251););out geom;"
+    },
+    {
+      "id": "SIN",
+      "footprints": 14633,
+      "osmExplicit": 2709,
+      "municipal": 0,
+      "modeled": 4289,
+      "tileOnly": 5850,
+      "defaultOr5m": 1785,
+      "changed": 4336,
+      "osmDate": "2026-12-28T20:36:08Z",
+      "osmRecords": 3097,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](1.255008,103.820000,1.316992,103.882000);wr[\"height\"][\"building:part\"](1.255008,103.820000,1.316992,103.882000););out geom;",
+      "obManifest": "31_EPSG_32648_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/31da4_2023_06_30/tile_EsgXf8E4tgw.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/31da4_2023_06_30/tile_apJi7uxJccw.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/31da4_2023_06_30/tile_FH6u5lzMh68.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/31da4_2023_06_30/tile_Fx4twcQEU-c.tif"
+      ]
+    },
+    {
+      "id": "LHR",
+      "footprints": 24805,
+      "osmExplicit": 2736,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 10156,
+      "defaultOr5m": 11913,
+      "changed": 926,
+      "osmDate": "2026-12-29T04:31:56Z",
+      "osmRecords": 5212,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](51.482008,-0.138799,51.543992,-0.039201);wr[\"height\"][\"building:part\"](51.482008,-0.138799,51.543992,-0.039201););out geom;"
+    },
+    {
+      "id": "JFK",
+      "footprints": 24997,
+      "osmExplicit": 10328,
+      "municipal": 6807,
+      "modeled": 0,
+      "tileOnly": 1553,
+      "defaultOr5m": 6309,
+      "changed": 12902,
+      "osmDate": "2026-12-28T20:36:08Z",
+      "osmRecords": 31024,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](40.683008,-74.046888,40.744992,-73.965112);wr[\"height\"][\"building:part\"](40.683008,-74.046888,40.744992,-73.965112););out geom;",
+      "nycPolygons": 20205
+    },
+    {
+      "id": "SFO",
+      "footprints": 15855,
+      "osmExplicit": 10881,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 1017,
+      "defaultOr5m": 3957,
+      "changed": 48,
+      "osmDate": "2026-12-28T20:36:08Z",
+      "osmRecords": 21830,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](37.759008,-122.440217,37.820992,-122.361783);wr[\"height\"][\"building:part\"](37.759008,-122.440217,37.820992,-122.361783););out geom;"
+    },
+    {
+      "id": "FNC",
+      "footprints": 22621,
+      "osmExplicit": 167,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 9475,
+      "defaultOr5m": 12979,
+      "changed": 19,
+      "osmDate": "2026-12-29T04:29:50Z",
+      "osmRecords": 196,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](32.618008,-16.945808,32.679992,-16.872192);wr[\"height\"][\"building:part\"](32.618008,-16.945808,32.679992,-16.872192););out geom;"
+    },
+    {
+      "id": "SXM",
+      "footprints": 12925,
+      "osmExplicit": 2,
+      "municipal": 0,
+      "modeled": 5951,
+      "tileOnly": 731,
+      "defaultOr5m": 6241,
+      "changed": 5801,
+      "osmDate": "2026-12-29T04:30:55Z",
+      "osmRecords": 2,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](17.996008,-63.078592,18.057992,-63.013408);wr[\"height\"][\"building:part\"](17.996008,-63.078592,18.057992,-63.013408););out geom;",
+      "obManifest": "8d_EPSG_32620_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/8c0e4_2023_06_30/tile_yDPqVOpeVSI.tif"
+      ]
+    },
+    {
+      "id": "INN",
+      "footprints": 12109,
+      "osmExplicit": 68,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 5130,
+      "defaultOr5m": 6911,
+      "changed": 6,
+      "osmDate": "2026-12-29T04:27:51Z",
+      "osmRecords": 181,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](47.232008,11.349332,47.293992,11.440668);wr[\"height\"][\"building:part\"](47.232008,11.349332,47.293992,11.440668););out geom;"
+    },
+    {
+      "id": "PBH",
+      "footprints": 3628,
+      "osmExplicit": 0,
+      "municipal": 0,
+      "modeled": 1316,
+      "tileOnly": 47,
+      "defaultOr5m": 2265,
+      "changed": 1302,
+      "osmDate": "2026-12-29T04:30:55Z",
+      "osmRecords": 0,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](27.399008,89.379082,27.460992,89.448918);wr[\"height\"][\"building:part\"](27.399008,89.379082,27.460992,89.448918););out geom;",
+      "obManifest": "39_EPSG_32645_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/39e14_2023_06_30/tile_nA5u9NT0DK8.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/39e1c_2023_06_30/tile_5LVvKq04Qfs.tif"
+      ]
+    },
+    {
+      "id": "SAN",
+      "footprints": 16196,
+      "osmExplicit": 158,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 765,
+      "defaultOr5m": 15273,
+      "changed": 39,
+      "osmDate": "2026-12-29T04:31:56Z",
+      "osmRecords": 178,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](32.685008,-117.201835,32.746992,-117.128165);wr[\"height\"][\"building:part\"](32.685008,-117.201835,32.746992,-117.128165););out geom;"
+    },
+    {
+      "id": "HKG",
+      "footprints": 11951,
+      "osmExplicit": 649,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 5953,
+      "defaultOr5m": 5349,
+      "changed": 112,
+      "osmDate": "2026-12-29T04:27:51Z",
+      "osmRecords": 927,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](22.251008,114.124507,22.312992,114.191493);wr[\"height\"][\"building:part\"](22.251008,114.124507,22.312992,114.191493););out geom;"
+    },
+    {
+      "id": "HND",
+      "footprints": 63781,
+      "osmExplicit": 1467,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 7132,
+      "defaultOr5m": 55182,
+      "changed": 944,
+      "osmDate": "2026-12-29T04:31:56Z",
+      "osmRecords": 11096,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](35.649008,139.728846,35.710992,139.805154);wr[\"height\"][\"building:part\"](35.649008,139.728846,35.710992,139.805154););out geom;"
+    },
+    {
+      "id": "SYD",
+      "footprints": 17683,
+      "osmExplicit": 347,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 8803,
+      "defaultOr5m": 8533,
+      "changed": 12,
+      "osmDate": "2026-12-29T04:31:56Z",
+      "osmRecords": 511,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](-33.896992,151.169676,-33.835008,151.244324);wr[\"height\"][\"building:part\"](-33.896992,151.169676,-33.835008,151.244324););out geom;"
+    },
+    {
+      "id": "MLE",
+      "footprints": 2418,
+      "osmExplicit": 2,
+      "municipal": 0,
+      "modeled": 1003,
+      "tileOnly": 163,
+      "defaultOr5m": 1250,
+      "changed": 994,
+      "osmDate": "2026-12-29T04:32:57Z",
+      "osmRecords": 3,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](4.145008,73.478926,4.206992,73.541074);wr[\"height\"][\"building:part\"](4.145008,73.478926,4.206992,73.541074););out geom;",
+      "obManifest": "3b_EPSG_32643_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3b404_2023_06_30/tile_aNTwLTpYOPQ.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3b3fc_2023_06_30/tile_nfRIHPr0YqI.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3b3f4_2023_06_30/tile_gL1D6K7HUDc.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3b3f4_2023_06_30/tile_MEfyiqhdafk.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/3b40c_2023_06_30/tile_Po39PUmfJUA.tif"
+      ]
+    },
+    {
+      "id": "BKK",
+      "footprints": 52330,
+      "osmExplicit": 914,
+      "municipal": 0,
+      "modeled": 19902,
+      "tileOnly": 13131,
+      "defaultOr5m": 18383,
+      "changed": 19712,
+      "osmDate": "2026-12-29T04:32:57Z",
+      "osmRecords": 1154,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](13.718008,100.508094,13.779992,100.571906);wr[\"height\"][\"building:part\"](13.718008,100.508094,13.779992,100.571906););out geom;",
+      "obManifest": "31_EPSG_32647_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/30e2c_2023_06_30/tile_wHHmRWWfT5c.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/30e2c_2023_06_30/tile_e8vOJWI2QUE.tif"
+      ]
+    },
+    {
+      "id": "KTM",
+      "footprints": 117400,
+      "osmExplicit": 247,
+      "municipal": 0,
+      "modeled": 36609,
+      "tileOnly": 6516,
+      "defaultOr5m": 74028,
+      "changed": 36074,
+      "osmDate": "2026-12-29T04:34:00Z",
+      "osmRecords": 869,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](27.671008,85.285996,27.732992,85.356004);wr[\"height\"][\"building:part\"](27.671008,85.285996,27.732992,85.356004););out geom;",
+      "obManifest": "39_EPSG_32645_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/39eb4_2023_06_30/tile_piC2gEoX45s.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/39eb4_2023_06_30/tile_EWqdcZWn5BA.tif"
+      ]
+    },
+    {
+      "id": "CDG",
+      "footprints": 29234,
+      "osmExplicit": 1054,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 18967,
+      "defaultOr5m": 9213,
+      "changed": 417,
+      "osmDate": "2026-12-29T04:34:00Z",
+      "osmRecords": 3195,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](48.827008,2.301695,48.888992,2.395905);wr[\"height\"][\"building:part\"](48.827008,2.301695,48.888992,2.395905););out geom;"
+    },
+    {
+      "id": "ZRH",
+      "footprints": 22379,
+      "osmExplicit": 196,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 6938,
+      "defaultOr5m": 15245,
+      "changed": 102,
+      "osmDate": "2026-12-29T04:34:00Z",
+      "osmRecords": 482,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](47.346008,8.494233,47.407992,8.585767);wr[\"height\"][\"building:part\"](47.346008,8.494233,47.407992,8.585767););out geom;"
+    },
+    {
+      "id": "LAX",
+      "footprints": 21838,
+      "osmExplicit": 18115,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 2607,
+      "defaultOr5m": 1116,
+      "changed": 16283,
+      "osmDate": "2026-12-29T04:35:01Z",
+      "osmRecords": 34969,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](34.021008,-118.281406,34.082992,-118.206594);wr[\"height\"][\"building:part\"](34.021008,-118.281406,34.082992,-118.206594););out geom;"
+    },
+    {
+      "id": "SEA",
+      "footprints": 11955,
+      "osmExplicit": 591,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 1769,
+      "defaultOr5m": 9595,
+      "changed": 333,
+      "osmDate": "2026-12-29T04:35:01Z",
+      "osmRecords": 830,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](47.575008,-122.377967,47.636992,-122.286033);wr[\"height\"][\"building:part\"](47.575008,-122.377967,47.636992,-122.286033););out geom;"
+    },
+    {
+      "id": "CPT",
+      "footprints": 15375,
+      "osmExplicit": 380,
+      "municipal": 0,
+      "modeled": 7110,
+      "tileOnly": 5449,
+      "defaultOr5m": 2436,
+      "changed": 7177,
+      "osmDate": "2026-12-29T04:36:02Z",
+      "osmRecords": 710,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](-33.956992,18.385650,-33.895008,18.460350);wr[\"height\"][\"building:part\"](-33.956992,18.385650,-33.895008,18.460350););out geom;",
+      "obManifest": "1d_EPSG_32734_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/1dcc4_2023_06_30/tile_07Q_SdqSu7A.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/1dcc4_2023_06_30/tile_YXZLSCPCEYo.tif"
+      ]
+    },
+    {
+      "id": "DOH",
+      "footprints": 3264,
+      "osmExplicit": 228,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 1455,
+      "defaultOr5m": 1581,
+      "changed": 10,
+      "osmDate": "2026-12-29T04:36:02Z",
+      "osmRecords": 249,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](25.290008,51.495714,25.351992,51.564286);wr[\"height\"][\"building:part\"](25.290008,51.495714,25.351992,51.564286););out geom;"
+    },
+    {
+      "id": "DPS",
+      "footprints": 120407,
+      "osmExplicit": 12,
+      "municipal": 0,
+      "modeled": 57281,
+      "tileOnly": 412,
+      "defaultOr5m": 62702,
+      "changed": 54771,
+      "osmDate": "2026-12-29T04:36:56Z",
+      "osmRecords": 14,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](-8.686992,115.185651,-8.625008,115.248349);wr[\"height\"][\"building:part\"](-8.686992,115.185651,-8.625008,115.248349););out geom;",
+      "obManifest": "2d_EPSG_32750_2023_06_30.json",
+      "obTiles": [
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/2dd24_2023_06_30/tile_7cjvH36cCf0.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/2dd24_2023_06_30/tile_5OHGPuheHv0.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/2dd24_2023_06_30/tile_m369B-NIKOM.tif",
+        "https://storage.googleapis.com/open-buildings-temporal-data/v1/geotiffs/2dd24_2023_06_30/tile_DVdtggduWVw.tif"
+      ]
+    },
+    {
+      "id": "GIB",
+      "footprints": 11847,
+      "osmExplicit": 50,
+      "municipal": 0,
+      "modeled": 0,
+      "tileOnly": 139,
+      "defaultOr5m": 11658,
+      "changed": 46,
+      "osmDate": "2026-12-29T04:36:56Z",
+      "osmRecords": 59,
+      "overpassQuery": "[out:json][timeout:60];(wr[\"height\"][\"building\"](36.110008,-5.391377,36.171992,-5.314623);wr[\"height\"][\"building:part\"](36.110008,-5.391377,36.171992,-5.314623););out geom;"
+    }
+  ]
+}

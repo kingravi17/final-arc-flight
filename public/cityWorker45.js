@@ -1,5 +1,7 @@
 // Decode, triangulate and paint away from the flight animation thread.
 // Local pre-packed tiles stay usable when online extension is disabled.
+import {loadHeights46} from './heights46.js'
+import {loadLayer46} from './mapLayer46.js'
 import {bake45} from './streetMesh45.js'
 import {coverage45,snapshot45} from './coverage45.js'
 async function bounded45(stream,limit=4194304){
@@ -39,10 +41,17 @@ self.onmessage=async({data:job})=>{
  const controller=new AbortController()
  const timer=setTimeout(()=>controller.abort(),6500)
  try{
-   const result=bake45(job,await tile(job,controller.signal))
+   const [bytes,heights,layers]=await Promise.all([
+     tile(job,controller.signal),job.map46?loadHeights46(job.id):null,loadLayer46(job)
+   ])
+   job.heights46=heights
+   job.canopy46=layers.canopy
+   job.options.ortho46=layers.ortho
+   job.options.map46=job.map46
+   const result=bake45(job,bytes)
    const transfer=[]
    if(result.bitmap)transfer.push(result.bitmap)
-   for(const group of [result.geometry,result.street])
+   for(const group of [result.geometry,result.street,result.blocks])
      if(group)for(const value of Object.values(group))transfer.push(value.buffer)
    self.postMessage({key:job.key,...result},transfer)
  }catch(e){

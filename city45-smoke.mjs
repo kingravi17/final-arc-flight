@@ -15,26 +15,37 @@ try{
     deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'})
   await page.route('**/*',route=>route.request().method()==='GET'&&route.request().url().startsWith(origin+'/')?route.continue():route.abort())
   await page.addInitScript(()=>localStorage.setItem('arc-audio','off'))
-  const errors=[],tiles=new Set(),textures=new Set()
+  const errors=[],tiles=new Set(),textures=new Set(),bakes=new Set()
   page.setDefaultTimeout(130000)
   page.on('pageerror',e=>{console.log('error',e.message);errors.push(e.message)})
   page.on('console',m=>{if(/shader error|GL_INVALID|INVALID_|context_lost/i.test(m.text())){console.log(m.text().slice(-550));errors.push(m.text().slice(0,70))}})
   page.on('response',r=>{
     const name=new URL(r.url()).pathname
     if(/v45-\d+-\d+\.bin/.test(name)&&r.ok())tiles.add(name)
+    if(/photo46(-1)?\.webp/.test(name)&&r.ok())bakes.add(name)
     if(/(ground|facades)45(-1)?\.webp/.test(name)&&r.ok())textures.add(name)
   })
   page.on('worker',worker=>console.log(code,'worker',worker.url().split('/').pop()))
   await page.goto(origin+'/#'+(landing?'practice-':'city-')+id)
   assert.equal(await page.locator('#airport option:checked').innerText().then(s=>s.slice(0,3)),id)
+  if(code.includes('night'))await page.selectOption('#light','Night')
   const start=page.locator('form .primary')
   console.log(code,await start.innerText())
   if(mobile)await start.tap()
   else await start.click()
   try{
     await page.waitForFunction(()=>document.querySelector('#viewport')?.worldWidth&&document.getElementById('loading').hidden)
-    if(!landing)await page.waitForFunction(()=>/3D MAP.*[4-9]|3D MAP.*10|[4-9],\d\d\d BLDG|OSM/.test(document.querySelector('#airPrompt')?.textContent),null,{timeout:65000})
-    await page.waitForTimeout(2400)
+    if(!landing)await page.waitForFunction(()=>/CITY FLIGHT|OSM|PULL UP/.test(document.querySelector('#airPhase')?.textContent+' '+document.querySelector('#airPrompt')?.textContent),null,{timeout:11000})
+    await page.waitForTimeout(2600)
+    if(code.includes('long')){
+      const first=tiles.size
+      await page.screenshot({path:join(out,code+'-start.jpg'),quality:92})
+      await page.waitForTimeout(12000)
+      console.log('mid-flight',await page.locator('#airPrompt').textContent(),'districts fetched',first,'→',tiles.size)
+      await page.screenshot({path:join(out,code+'-middle.jpg'),quality:92})
+      await page.waitForTimeout(10200)
+      assert.ok(tiles.size>first,'expected streaming while moving')
+    }
   }finally{
     console.log(code,'map downloads',tiles.size,'surfaces',[...textures].join(' '),
      await page.locator('#airPrompt').textContent({timeout:5000}).catch(()=>'no prompt'))
@@ -47,7 +58,8 @@ try{
   const report=await page.locator('#frameReport').innerText()
   console.log(code,'pause',report)
   if(!landing){assert.ok(tiles.size>0);assert.match(report,/[1-9][\d,]* buildings/i)}
-  assert.equal(textures.size,2)
+  assert.equal(textures.size,code.includes('night')?1:2)
+  assert.equal(bakes.size,1)
   assert.deepEqual(errors,[])
   await page.close()
  }

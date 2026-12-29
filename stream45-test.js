@@ -24,7 +24,21 @@ async function city(a){
   if(!geo.twin44)merge44(geo,JSON.parse(file('twin44-'+a.id+'.json')))
   return {...daily('2026-12-28'),a,geo,practice:true,city45:true,aircraft:0,time:'Day',vis:'Clear',wet:false,hard:false,cross:0,head:0,gust:0}
 }
+// Fixed distances just inside the first and second new tile on the
+// straight city pass. These are independent of the generated manifest.
+const extensionProbes={
+  BOM:[3555,4793],DEL:[4766,6977],BLR:[4215,6597],HYD:[4984,7320],
+  MAA:[4150,6706],CCU:[3709,5980],GOI:[6338,8743],COK:[3525,5935],
+  PNQ:[5071,7394],JAI:[3412,5607],AMD:[11734,13606],IXL:[3578,5723],
+  DXB:[5230,7663],SIN:[5739,5930],LHR:[2642,4166],JFK:[7558,11173],
+  SFO:[4112,4554],FNC:[5245,5606],SXM:[4232,6584],INN:[3720,5401],
+  PBH:[8645,8846],SAN:[5283,7424],HKG:[5492,7889],HND:[4319,6287],
+  SYD:[3330,4981],MLE:[4075,6515],BKK:[4894,7346],KTM:[3311,4008],
+  CDG:[2940,4550],ZRH:[3256,4055],LAX:[3723,5768],SEA:[16209,19517],
+  CPT:[2697,4372],DOH:[6076,7247],DPS:[5018,7437],GIB:[4564,6541],
+}
 test('All city starts are in flight above packaged map data, default starts stay on final',async()=>{
+  const additions=new Set()
   assert.equal(ports.length,36)
   for(const a of ports){
     const c=await city(a),f=start(c),frame=frame45(c.geo),p=imagery45[a.id]
@@ -45,7 +59,25 @@ test('All city starts are in flight above packaged map data, default starts stay
       const {x,y}=tile45(frame,f.x*j/100,(f.z+4550)*j/100-4550)
       assert.ok(coverage45.has(x+'-'+y),a.id+' near '+j+'%')
     }
+    // An unsteered pass follows +Z. Keep the complete original path to
+    // final as well as the two forward district crossings for each city.
+    const probes=extensionProbes[a.id]
+    function keyAt(d){
+      const t=tile45(frame,f.x,f.z+d)
+      return t.x+'-'+t.y
+    }
+    for(let d=0;d<probes[1];d+=10)
+      assert.ok(coverage45.has(keyAt(d)),a.id+' at +'+d+' m')
+    for(const d of probes){
+      const key=keyAt(d)
+      assert.ok(coverage45.has(key),a.id+' missing new district '+key)
+      additions.add(key)
+    }
   }
+  assert.equal(additions.size,72)
+  const previous=[...coverage45].filter(key=>!additions.has(key)).sort()
+  assert.equal(previous.length,952)
+  assert.equal(digest(previous.join(',')),'acb7cdbfcc67472835cf2da5ba296e4e40ad7a096e5ed72b604b83a5999f2b7f')
 })
 test('Hyderabad city start holds cruise without yoke input and flies over the mapped area',async()=>{
   const c=await city(ports.find(p=>p.id==='HYD'))
@@ -86,8 +118,14 @@ test('Streamed water respects the airport mask and islands',()=>{
   assert.equal(district.water(125,0),undefined)
 })
 test('Bundled districts and the mobile Kaggle materials are intact',()=>{
-  assert.equal(coverage45.size,950)
-  for(const key of coverage45)assert.ok(gunzipSync(file('v45-'+key+'.bin')).length>2)
+  assert.equal(coverage45.size,1024)
+  let bytes=0
+  for(const key of coverage45){
+    const packed=file('v45-'+key+'.bin')
+    bytes+=packed.length
+    assert.ok(gunzipSync(packed).length>2,key)
+  }
+  assert.ok(bytes-85668942<=24000000,'forward map transfer budget')
   assert.equal(digest(file('ground45-1.webp')),'75059c56c949e2a001e9c52e2db97a3a15dddd621f5dce9b654b6fb127dbf54c')
   assert.equal(digest(file('facades45-1.webp')),'1b449ec83a0ec8d59810ac0258dcb22e1fd3a4cc090e800fee33a22425fdf9c6')
 })

@@ -1,4 +1,4 @@
-const version = 'final-arc-v33.9.0-r2'
+const version = 'final-arc-v33.10.0'
 const shell = [
   '/',
   '/index.html',
@@ -105,6 +105,7 @@ const shell = [
   '/app.webmanifest',
   '/icon192.png',
   '/icon512.png',
+  '/cityTerrain46.js','/low46.js','/quarters46.js','/blocks46.js','/streets46.js','/traffic46.js','/heights46.js','/mapLayer46.js','/groves46.js','/aerial46.js',
   '/metro45.js','/metroSurface45.js','/metroOffsets45.js','/imagery45.js','/tiles45.js','/coverage45.js','/stream45.js','/streetMesh45.js',
   '/cityWorker45.js','/tilePaint45.js','/lattice45.js',
   '/survey44.html', '/survey44.css', '/survey44.js', '/geography.js', '/twin44.js', '/water44.js', '/runways44.js', '/bridges44.js',
@@ -182,6 +183,10 @@ self.addEventListener('fetch', (e) => {
     return
   }
   const site =
+    /^\/(groves|aerial|approach)46-[A-Z]{3}\.webp$/.test(u.pathname) ||
+    /^\/photo46(-1)?\.webp$/.test(u.pathname) ||
+    /^\/elevation46-[A-Z]{3}\.bin$/.test(u.pathname) ||
+    /^\/height46-[A-Z]{3}\.json$/.test(u.pathname) ||
     /^\/metro45-[A-Z]{3}\.webp$/.test(u.pathname) ||
     /^\/(ground|facades)45(-1)?\.webp$/.test(u.pathname) ||
     /^\/twin44-[A-Z]{3}\.json$/.test(u.pathname) ||
@@ -212,7 +217,8 @@ self.addEventListener('fetch', (e) => {
       const hit = await cache.match(u.pathname)
       if (hit) return hit
       const r = await fetch(e.request)
-      if (r.ok && site) await cache.put(u.pathname, r.clone())
+      // A browser with a full cache can still draw the current district.
+      if (r.ok && site) try { await cache.put(u.pathname, r.clone()) } catch {}
       return r
     })(),
   )

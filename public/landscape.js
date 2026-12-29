@@ -2000,6 +2000,7 @@ export function landscape(
       model.name='Mapped city '+a.id
       scene.add(model)
       scene.userData.mapped38=mapped38.records.length
+      scene.userData.plots46=mapped38.records
       if(inspector)for(const [,high,p] of mapped38.records)inspector.set(p,high)
     }
   }

@@ -1,3 +1,4 @@
+import {low46} from './low46.js'
 import {offsets45} from './metroOffsets45.js'
 import {metro45} from './metro45.js'
 import {width44} from './runways44.js'
@@ -100,7 +101,11 @@ function cityEntry45(c,jet){
   const floor=m.altitude(x,z)
   const spare=({DXB:970,JFK:675,HKG:610,SIN:430,LHR:440,BLR:350,HYD:310,SFO:485,HND:460,SYD:470})[m.id]||405
   let h=floor+spare
-  for(let s=0;s<=2600;s+=175)h=Math.max(h,m.altitude(x,z+s)+spare*.8)
+  if(c.cityPass46&&low46[m.id]){
+    h=floor+low46[m.id]
+    for(let d=-130;d<=130;d+=65)for(let s=-50;s<=1900;s+=50)
+      h=Math.max(h,m.altitude(x+d,z+s)+low46[m.id])
+  }else for(let s=0;s<=2600;s+=175)h=Math.max(h,m.altitude(x,z+s)+spare*.8)
   const speed=jet.ref+28,Q=.5*1.225*(speed*kt)**2*jet.area
   const cl=jet.mass*gravity/Q
   const level=5.4+(cl-jet.trimCL+jet.flapLift)/jet.slope
