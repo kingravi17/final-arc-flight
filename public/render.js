@@ -1,3 +1,5 @@
+import {valley49} from './surface49.js'
+import {advanceTide49} from './currents49.js'
 import {flyoverPose,flyoverCamera} from './flyover38.js'
 import { followTerrain, trackTower } from './diversion34.js'
 import { makeLens } from './lens16.js'
@@ -349,7 +351,7 @@ function build(c, key, preset) {
     smoke.push(puff)
   }
   level = {
-    fringe: c.hudson ? null : followTerrain(T, scene, c),
+    fringe: c.hudson ? null : followTerrain(T, scene, c, valley49),
     districts: c.camera44 || c.overflight ? null : streaming45(c,scene,preset),
     optics: surfaceOptics(terrain, jet, c, profile),
     rig: lightRig(scene, c, engine, terrain, jet, preset),
@@ -379,7 +381,7 @@ export function sceneKey(c) {
     c.mission?.index ?? -1,
     c.sortie?.id || '',
     c.sortie?.initial?.surfaceSeed33 ?? '',
-    c.erosion42===false ? 'simple' : '',
+    c.erosion42===false ? 'simple' : c.finish49||'natural',
     c.sector ?? 0,
     c.route?.to?.id || '',
     !!c.takeoff,
@@ -441,7 +443,7 @@ export async function prepareFlight(c, f, preset, notify) {
       import('./carrierView.js'),
       import('./sky14.js').then(m => Promise.race([m.skyFor(c),new Promise(resolve=>setTimeout(resolve,900))])),
     ])
-    const shipKey = [c.mission?.index,c.time,c.vis,c.cross,c.seed,c.erosion42!==false,preset].join('/')
+    const shipKey = [c.mission?.index,c.time,c.vis,c.cross,c.seed,c.erosion42!==false,c.finish49,preset].join('/')
     if (navalKey !== shipKey) clearDeck()
     if (!navalScene) navalScene = makeCarrierView(engine,c,preset)
     navalKey = shipKey
@@ -833,6 +835,7 @@ export function draw(
     scene.userData.refine?.(f, camera)
     scene.userData.intercept?.(f, camera, h)
     terrain.sky.position.copy(camera.position)
+    advanceTide49(terrain.sky.material.map, f.t)
     if (c.sector === 1)
       terrain.sky.material.color.setRGB(
         1 - 0.39 * clamp(f.h / 10000),

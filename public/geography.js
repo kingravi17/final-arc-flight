@@ -111,7 +111,17 @@ function decode(data, a) {
     let h = clamp(airport) * Math.max(-base - 1, terrain(x, z) - base)
     // Preserve a playable straight final at sites with curved real approaches.
     const cap = Math.max(0, -z * 0.033 - 9) + Math.max(0, d - 215) * 0.95
+    // The former arrival cap projected a zero-height slot through the
+    // far valley wall. Preserve the entire touchdown and overrun area.
+    // Beyond it, allow a shallow departure slope and restore the outer
+    // shoulders smoothly, using this same height for rendering and contact.
+    if(a.type==='mountains' && z>a.len+520){
+      const past=z-a.len-520
+      const rise=past*.032
+      const shoulder=clamp((d-265)/1160)*clamp(past/1800)
+      return Math.min(h,cap+rise+shoulder*shoulder*Math.max(0,h-cap-rise))
+    }
     return Math.min(h, cap)
   }
-  return { ...data, cover, dem, altitude, ground }
+  return { ...data, cover, dem, altitude, ground, mountain49:a.type==='mountains' }
 }

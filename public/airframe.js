@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {finish49} from './surface49.js'
 import {
   fleetPaint42, tailSkin42, finMesh42, finPoint42, pearl42, riverSkin42, riverWing42, riverCowl42,
   riverMount42, riverTail42, riverApu42, riverGlass42, riverFan42,
@@ -163,7 +164,7 @@ function hullPoint(side, z, a, lift = 0) {
   const r = ar + t * (br - ar) + lift
   return [side * r * Math.cos(a), 4 + ah + t * (bh - ah) + r * Math.sin(a), z]
 }
-function hull(profile, full, kit) {
+function hull(profile, full, kit, finish) {
   const pos = [],
     norm = [],
     uv = [],
@@ -216,7 +217,7 @@ function hull(profile, full, kit) {
     metalness: 0.09,
     envMapIntensity: kit ? 0.94 : 0.58,
   })
-  return new T.Mesh(g, kit ? pearl42(coat, true, kit.width, kit.kind) : coat)
+  return new T.Mesh(g, kit ? pearl42(coat, true, kit.width, kit.kind, finish) : coat)
 }
 
 // Keep glass, alloy, lacquer, rubber and interior glow in one draw. The surface
@@ -264,7 +265,7 @@ export function airliner(profile, c, preset) {
   const paintBody = metalwork(kit)
   if (kit) {
     paintBody.envMapIntensity = 0.94
-    pearl42(paintBody, false, kit.width, kit.kind)
+    pearl42(paintBody, false, kit.width, kit.kind,finish49(c))
   }
   const grey = 0xb2c0cf,
     alloy = 0xc7d0db,
@@ -397,7 +398,7 @@ export function airliner(profile, c, preset) {
       paint(g, Array.isArray(c) ? c[j - 1] : c, x, y, (z1 + z2) / 2)
     }
   }
-  jet.add(hull(profile, full, kit))
+  jet.add(hull(profile, full, kit,full?finish49(c):0))
   // Antennae, dorsal fairing and auxiliary exhaust.
   paint(
     new T.SphereGeometry(1, 16, 8).scale(0.44, 0.21, 1.31),

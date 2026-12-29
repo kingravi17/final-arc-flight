@@ -156,6 +156,71 @@ export function planted46(groups=[]){
   }
   return out
 }
+// Tree locations survive both a worker's tile promotion and sorting the
+// 224 m cells again after a turn. Spend a bounded 12.5% reserve on briefly
+// overlapping outgoing silhouettes. No per-tree work between spatial updates.
+function foliage49(instances,clock,put){
+  const levels=['oak','duct'],layers=[new Map(),new Map()]
+  let revision=0,expires=Infinity
+  for(const key of levels){
+    const mesh=instances[key]
+    // The compact Three build exposes InstancedBufferAttribute via the mesh.
+    const Attribute=mesh.instanceMatrix.constructor
+    mesh.geometry.setAttribute('phase49',new Attribute(new Float32Array(mesh.instanceMatrix.count*2),2))
+  }
+  function accept(level,trees,i){
+    const id=Math.round(trees[i]*8)*33554432+Math.round(trees[i+1]*8)
+    const layer=layers[level]
+    let t=layer.get(id)
+    if(t?.seen===revision)return
+    if(!t){
+      t={edge:clock.value-(revision===1?1:0),sign:1}
+      layer.set(id,t)
+    }else if(t.sign<0){
+      // Reverse a partial dissolve at its current coverage.
+      t.edge=clock.value-Math.max(0,t.edge-clock.value)
+      t.sign=1
+    }
+    t.source=trees;t.i=i;t.seen=revision
+    write(level,t)
+  }
+  function write(level,t){
+    const key=levels[level],mesh=instances[key],a=t.source,i=t.i
+    const s=a[i+7],w=a[i+5],broad=a[i+8]===1 ? .97 : 1.04+.12*s
+    const k=mesh.count*2,p=mesh.geometry.attributes.phase49.array
+    p[k]=t.edge
+    // A complementary screen-door mask for the two LODs preserves coverage.
+    p[k+1]=(level+1)*t.sign
+    put(key,a[i],a[i+1],a[i+2],a[i+3],a[i+4],w*broad,a[i+6],w*(1.13-.11*s),
+        .39+.73*s,.59+.41*s,.61+.29*s)
+  }
+  function retire(eye,radius,loaded){
+    expires=Infinity
+    for(let level=0;level<2;level++){
+      const mesh=instances[levels[level]],layer=layers[level]
+      for(const [id,t] of layer){
+        if(t.seen===revision)continue
+        if(t.sign>0){
+          t.edge=clock.value+Math.min(1,clock.value-t.edge)
+          t.sign=-1
+        }
+        if(t.edge<=clock.value||mesh.count>=mesh.instanceMatrix.count||
+           (!loaded&&t.source[t.i+8]!==1)||
+           !inView46(t.source[t.i],t.source[t.i+1],eye,radius+220,160)){
+          layer.delete(id)
+          continue
+        }
+        write(level,t)
+        expires=Math.min(expires,t.edge)
+      }
+      const phase=mesh.geometry.attributes.phase49
+      phase.clearUpdateRanges()
+      phase.addUpdateRange(0,mesh.count*2)
+      phase.needsUpdate=mesh.count>0
+    }
+  }
+  return {accept,retire,begin(){revision++},expired:()=>clock.value>=expires}
+}
 export function neighbourhood46(c,scene,phone,active){
   const m=c.geo,night=c.time==='Night'
   const limits={oak:phone?320:1080,duct:phone?860:2200,avenue:phone?520:1200,bridge:84,
@@ -166,11 +231,12 @@ export function neighbourhood46(c,scene,phone,active){
   limits.awning=phone?88:260
   limits.fins=phone?77:160
   const material=new T.MeshLambertMaterial({vertexColors:true})
-  const instances={}
+  const instances={},clock={value:0},origin49=performance.now()
   const matrix=new T.Matrix4(),color=new T.Color()
   for(const [name,max] of Object.entries(limits)){
+    const foliage=name==='oak'||name==='duct'
     const object=instances[name]=new T.InstancedMesh(prototype46(name),
-      ['oak','duct','cars','avenue','bridge','lamps'].includes(name)?streetMaterial47(name,c):material,max)
+      ['oak','duct','cars','avenue','bridge','lamps'].includes(name)?streetMaterial47(name,c,clock):material,foliage?Math.ceil(max*1.125):max)
     object.name='Street · '+name
     object.frustumCulled=false;object.count=0;object.visible=false
     object.receiveShadow=true
@@ -181,7 +247,7 @@ export function neighbourhood46(c,scene,phone,active){
   }
   function put(key,x,z,y,cs,sn,w,h,d,r=1,g=r,b=r,slope=0,across=0){
     const mesh=instances[key]
-    if(mesh.count>=limits[key])return
+    if(mesh.count>=mesh.instanceMatrix.count)return
     const k=mesh.count++
     matrix.set(cs*w,0,sn*d,x, slope*w,h,across*d,y, -sn*w,0,cs*d,-z, 0,0,0,1)
     mesh.setMatrixAt(k,matrix)
@@ -200,6 +266,7 @@ export function neighbourhood46(c,scene,phone,active){
     }
   }
   const paint=[[1,.99,.96],[.06,.09,.14],[.53,.54,.55],[.41,.046,.024],[.18,.26,.36],[.19,.202,.211],[.92,.64,.09]]
+  const vegetation=foliage49(instances,clock,put)
   let eye,lastT=-100,lanes=[],tileRevision=-1,local,capacity=-1
   function traffic(f){
     instances.cars.count=0
@@ -207,16 +274,18 @@ export function neighbourhood46(c,scene,phone,active){
     send('cars')
   }
   function refresh(f,camera,quality,revision){
+    // Time acceleration affects aircraft speed, never the visual dissolve.
+    clock.value=(performance.now()-origin49)/560
     const e=camera.matrixWorld.elements
     const x=e[12],z=-e[14],fx=-e[8],fz=e[10]
     const pressure=quality<.8?0:quality<.96?1:2
     const fraction=phone?[.48,.7,1][pressure]:[.63,.84,1][pressure]
     const room=key=>Math.ceil(limits[key]*fraction)
     const shadows=quality>.85&&(f.clearance??f.h)<(phone?165:280)
-    if(!eye||Math.hypot(x-eye.x,z-eye.z)>48||Math.abs(fx-eye.fx)+Math.abs(fz-eye.fz)>.21||
+    if(!eye||vegetation.expired()||Math.hypot(x-eye.x,z-eye.z)>48||Math.abs(fx-eye.fx)+Math.abs(fz-eye.fz)>.21||
        Math.abs(f.t-lastT)>1.55||tileRevision!==revision||capacity!==pressure||eye.shadows!==shadows){
       lastT=f.t;eye={x,z,fx,fz,shadows};tileRevision=revision;capacity=pressure
-      const radius=(phone?1270:1740)*[.59,.79,1][pressure]
+      const fullRadius=phone?1270:1740,radius=fullRadius*[.59,.79,1][pressure]
       const candidates=[]
       function gather(set){
         if(!set)return
@@ -251,17 +320,22 @@ export function neighbourhood46(c,scene,phone,active){
       const carsLimit=room('cars'),lampsLimit=room('lamps')
       const roofLimit=room('roofs'),galleryLimit=room('gallery'),pierLimit=room('piers')
       const extra47=room('tanks'),shops47=room('awning'),fins47=room('fins'),pergola47=room('trellis')
+      vegetation.begin()
       for(const {cell,a,dist} of candidates){
-        if(dist<radius){
-          const trees=a.trees
+        const trees=a.trees
+        if(instances.oak.count<largeTrees||instances.duct.count<treesLimit)
           for(const i of cell.trees){
-            if(trees[i+8]&&dist>radius*.51)break
-            const s=trees[i+7],close=dist<radius*.48&&instances.oak.count<largeTrees
-            const broad=trees[i+8]?.97:1.04+.12*s
-            put(close?'oak':'duct',trees[i],trees[i+1],trees[i+2],trees[i+3],trees[i+4],
-              trees[i+5]*broad,trees[i+6],trees[i+5]*(1.13-.11*s),.39+.73*s,.59+.41*s,.61+.29*s)
-            if(instances.duct.count>=treesLimit)break
+            const dx=trees[i]-x,dz=trees[i+1]-z,range2=dx*dx+dz*dz
+            // Jitter the individual handoff radii, never the roots. Existing
+            // approach trees have cutout branches at all ranges.
+            const scale=radius*(.934+.132*trees[i+7]),r2=scale*scale
+            if(range2>r2*(trees[i+8]===1 ? .29 : 1))continue
+            const close=range2<r2*.23&&instances.oak.count<largeTrees
+            if(!close&&instances.duct.count>=treesLimit)continue
+            vegetation.accept(close?0:1,trees,i)
+            if(instances.oak.count>=largeTrees&&instances.duct.count>=treesLimit)break
           }
+        if(dist<radius){
           const roads=a.roads
           for(const i of cell.roads){
             if(instances.avenue.count>=lanesLimit&&!roads[i+8]||dist>radius*.72&&roads[i+6]<8)continue
@@ -318,6 +392,8 @@ export function neighbourhood46(c,scene,phone,active){
           if(instances.roofs.count>=roofLimit&&instances.piers.count>=pierLimit)break
         }
       }
+      // Let the outgoing ring finish its fade even if Auto just cut range.
+      vegetation.retire(eye,fullRadius,active.size>0)
       lanes=routes46(segments,carsLimit)
       for(const key of Object.keys(instances))if(key!=='cars')send(key)
     }

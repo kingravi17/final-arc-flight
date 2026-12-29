@@ -3,7 +3,17 @@ import {terrainSource} from './surface15.js'
 
 // One texture for all building batches and the ground, with no frame-blocking
 // upload and no dependency on the network for the silhouettes or collisions.
-export function district48(c){
+export function district48(c,phone=false){
+ const grove49={value:1}
+ let last49
+ function fade49(quality,now=performance.now()){
+   const dt=last49===undefined?0:Math.max(0,Math.min(70,now-last49))
+   last49=now
+   const target=quality<.75?0:1
+   const step=dt/640
+   grove49.value=Math.min(grove49.value+step,Math.max(grove49.value-step,target))
+   return grove49.value>0
+ }
  const sheet={value:null},night={value:c.time==='Night'?1:(c.time==='Dusk'||c.time==='Dawn') ? .32 : 0}
  let dead=false
  if(!globalThis.navigator?.connection?.saveData&&typeof Image!=='undefined'){
@@ -19,18 +29,21 @@ export function district48(c){
  }
  const material=new T.MeshBasicMaterial({vertexColors:true})
  material.name='Distant streetscape'
- material.customProgramCacheKey=()=> 'distant-shell-48'
+ material.customProgramCacheKey=()=> 'distant-shell-49-'+Number(phone)
  material.onBeforeCompile=s=>{
    s.uniforms.farAtlas48=sheet
    s.uniforms.night48=night
-   const decl='varying vec2 plot48;\n'
+   s.uniforms.grove49=grove49
+   const decl='uniform float grove49; varying float density49; varying vec2 plot48;\n'
    s.vertexShader=decl+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       plot48=uv;
+      density49=1.;
       if(uv.x>1.5){
         // Let the larger clustered models emerge as the camera moves in.
         float howFar48=distance(position.xz,cameraPosition.xz);
-        transformed.y-=39.*(1.-smoothstep(195.,485.,howFar48));
+        density49=grove49*smoothstep(${phone?'210.,540.':'340.,740.'},howFar48);
+
       }
    `)
    s.fragmentShader=decl+'uniform sampler2D farAtlas48; uniform float night48;\n'+s.fragmentShader.replace('#include <color_fragment>',`
@@ -55,6 +68,9 @@ export function district48(c){
        }
      }else{
        bool leafy48=plot48.x>1.5;
+       // Screen-door coverage retains opaque depth. Keep each crown
+       // fixed on its root while the high-detail foliage takes its place.
+       if(leafy48 && density49<.999 && density49<=fract(dot(gl_FragCoord.xy,vec2(.754877666,.569840296))))discard;
        vec2 st48=vec2(plot48.x-(leafy48?2.:0.),plot48.y);
        vec3 paint48=leafy48?vec3(.113,.234,.075):vec3(.30,.283,.245);
        if(textureSize(farAtlas48,0).x==1024){
@@ -68,7 +84,7 @@ export function district48(c){
      }
    `)
  }
- return {sheet,material,dispose(){
+ return {sheet,material,fade49,dispose(){
    dead=true
    sheet.value?.dispose()
    sheet.value=null

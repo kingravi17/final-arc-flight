@@ -208,13 +208,13 @@ export function riverSkin42(ctx,w,h,kit=liveries42.hudson){
 
 // Keep the scene's actual prefiltered sky, directional lights and aircraft
 // shadow pass. The pearl response reuses the standard BRDF's reflected sky.
-export function pearl42(material, body, width=4096, kind='hudson'){
+export function pearl42(material, body, width=4096, kind='hudson',finish=1){
   // The sun's specular lobe, environment Fresnel and shadowed clear layer
   // are evaluated by the engine's physical BRDF. Pigmented paint is a
   // dielectric even when the substrate below it is aluminium.
   if(material.isMeshPhysicalMaterial){
-    material.clearcoat=body ? .62 : .48
-    material.clearcoatRoughness=body ? .185 : .22
+    material.clearcoat=(body ? .62 : .48)*Math.min(1.42,.39+.61*finish)
+    material.clearcoatRoughness=(body ? .185 : .22)*(.64+.36*(2-finish))
     material.ior=body?1.49:1.51
     material.specularIntensity=body ? .78 : .86
   }
@@ -228,7 +228,9 @@ export function pearl42(material, body, width=4096, kind='hudson'){
     coat.call(this,shader,renderer)
     shader.vertexShader='varying vec3 station42,axis42;\n'+shader.vertexShader.replace(
       '#include <project_vertex>','station42=transformed;axis42=normalize(normalMatrix[2]);\n#include <project_vertex>')
-    shader.fragmentShader=(cargoShell?'#define FREIGHT42\n':'')+'varying vec3 station42,axis42;\n'+shader.fragmentShader
+    shader.uniforms??={}
+    shader.uniforms.airCoat49={value:finish}
+    shader.fragmentShader='uniform float airCoat49;\n'+(cargoShell?'#define FREIGHT42\n':'')+'varying vec3 station42,axis42;\n'+shader.fragmentShader
       .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+(body?finish42:alloy42))
       .replace('#include <clearcoat_normal_fragment_maps>',
         '#include <clearcoat_normal_fragment_maps>\n#ifdef USE_CLEARCOAT\nclearcoatNormal=normalize(mix(clearcoatNormal,normal,.61));\n#endif')
@@ -251,6 +253,9 @@ const finish42=`
    float pearlMask42=smoothstep(.11,.54,grain42);
    float joint42=stationFade42*length(rivet42);
    roughnessFactor=clamp(.242+.071*pearlMask42+.014*stationFade42*hoop42+.16*joint42,.2,.36);
+   // Light grazes the sealed pressure shell. Dark service joints and
+   // windows keep their own response even on the lighter mobile BRDF.
+   roughnessFactor=clamp(roughnessFactor+.029-.062*airCoat49*pearlMask42,.168,.44);
    metalnessFactor=.023;
    float coatMask42=.82+.18*pearlMask42-.27*joint42;
    // Soft contact occlusion under the wing fillet and stabiliser root.

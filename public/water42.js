@@ -184,9 +184,9 @@ const fineSea=`
     vec2 capillary42=vec2(0.);
     float fine42=sea42.w*(1.-smoothstep(.12,1.3,footprint));
     if(fine42>.005){
-      vec2 uv42=crosswind*(swell/56.)-scene42.x*vec2(.018,.014);
-      vec3 tiny42=textureGrad(map,uv42,crosswind*waterDx/56.,crosswind*waterDy/56.).rgb;
-      capillary42=(mix(tiny42.gb,tiny42.rg,packedSea)-.5)*.246*fine42;
+      vec2 uv42=crosswind*(waterPoint49/36.)-sea42.xy*scene42.x*.018;
+      vec3 tiny42=textureGrad(map,uv42,crosswind*waterDx/36.,crosswind*waterDy/36.).rgb;
+      capillary42=(mix(tiny42.gb,tiny42.rg,packedSea)-.5)*crosswind*(.141+.197*rough49)*fine42;
     }
     tilt+=crest42.xy+capillary42;
     vec3 N=normalize(vec3(tilt.x,1.,tilt.y));`
@@ -194,11 +194,10 @@ const fineSea=`
 const sunTrack=`
     // Discrete glints only where the reflected ray meets the sun or moon.
     mirrored42=mirrored;
-    float beam42=clamp(dot(mirrored,solar42.xyz),0.,1.);
     float sharp42=clamp(.14+.86*detail,0.,1.);
     vec3 light42=mix(vec3(1.,.57,.3),vec3(1.,.96,.87),smoothstep(.08,.69,solar42.y));
     light42=mix(light42,vec3(.56,.78,1.),scene42.z);
-    float lobe42=.14*pow(beam42,29.)+2.1*sharp42*pow(beam42,1130.);
+    float lobe42=glint49(mirrored,solar42.xyz,rough49,sharp42);
     float crestFoam42=smoothstep(.26,.55,crest42.z-.74*dot(tilt,sea42.xy));
     float white42=crestFoam42*smoothstep(.025,.31,cap+.003)*.64;
     waterColor=mix(waterColor*(1.+.24*crest42.z),vec3(.73,.87,.93)*seaLight,white42);
@@ -232,7 +231,7 @@ function coastal42(ocean,u){
 }
 
 export function water42(scene,c,ocean){
-  const coast=!!(c.geo&&ocean&&['coast','island'].includes(c.a.type))
+  const coast=!!(ocean&&(c.geo||ocean.userData.coast49)&&['coast','island'].includes(c.a.type))
   if(!c.wet&&!coast)return
   const u=weatherUniforms(c)
   const spray=c.wet&&wheelSpray(scene,u)

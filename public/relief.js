@@ -4,6 +4,8 @@ import {
   moraine19,
   terrainSource,
 } from './surface15.js'
+import {tide49,flow49,glint49} from './currents49.js'
+import {plate49, surfaceVars49, sample49, rock49, horizon49} from './surface49.js'
 import {dryness44} from './ground37.js'
 import {materialMap42} from './material42.js'
 import {shadowSlopes37} from './daylight37.js'
@@ -336,6 +338,7 @@ export function geology(c, material, texture, cruise = false, skyMap) {
   const atlas42 = c.erosion42 !== false && materialMap42('erosion')
   if (atlas42) material.defines = {...material.defines, FA_GEO42: 1}
   const strataMap = erosionMap(material, grit)
+  const texture49=plate49(c,material)
   const detailMap = cruise ? null : grassSurface(material, grit, c)
   const agriculture = cruise ? ruralTile(texture) : null
   if (cruise) {
@@ -348,7 +351,8 @@ export function geology(c, material, texture, cruise = false, skyMap) {
     material.defines = { ...material.defines, ARC_NIGHT_FLIGHT: 1 }
   material.onBeforeCompile = (shader) => {
     shader.uniforms.arcGrain = { value: grit }
-    shader.uniforms.arcMoraine = strataMap.map
+    Object.assign(shader.uniforms,surfaceVars49(c,texture49))
+    shader.uniforms.arcMoraine = {get value(){return texture49?.map||strataMap.map.value}}
     shader.uniforms.arcMoraineGain = strataMap.gain
     if (detailMap) {
       shader.uniforms.arcInfield = detailMap.field
@@ -380,14 +384,14 @@ export function geology(c, material, texture, cruise = false, skyMap) {
       ],
     }
     shader.vertexShader =
-      'varying vec4 arcSurface; varying vec3 arcAxis;\n' +
+      'attribute float shade49; varying float shadeAt49; varying vec4 arcSurface; varying vec3 arcAxis;\n' +
       shader.vertexShader.replace(
         '#include <begin_vertex>',
         `#include <begin_vertex>
-      arcAxis=normal; arcSurface=vec4(position,normal.y);`,
+      shadeAt49=shade49; arcAxis=normal; arcSurface=vec4(position,normal.y);`,
       )
     shader.fragmentShader =
-      'uniform sampler2D arcMoraine;uniform float arcMoraineGain;uniform sampler2D arcInfield; uniform float arcInfieldReady;uniform sampler2D arcGrass;uniform float arcGrassReady,arcGrassPack,arcArid;uniform vec2 groundClimate44;uniform sampler2D arcCrops;uniform sampler2D arcGrain; uniform sampler2D arcRock; uniform float cutGain42; uniform sampler2D arcRelief; uniform vec3 arcOrigin,arcClimate; uniform vec4 arcParams; varying vec4 arcSurface; varying vec3 arcAxis;\n' +
+      sample49+'varying float shadeAt49;uniform sampler2D arcMoraine;uniform float arcMoraineGain;uniform sampler2D arcInfield; uniform float arcInfieldReady;uniform sampler2D arcGrass;uniform float arcGrassReady,arcGrassPack,arcArid;uniform vec2 groundClimate44;uniform sampler2D arcCrops;uniform sampler2D arcGrain; uniform sampler2D arcRock; uniform float cutGain42; uniform sampler2D arcRelief; uniform vec3 arcOrigin,arcClimate; uniform vec4 arcParams; varying vec4 arcSurface; varying vec3 arcAxis;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         `#include <color_fragment>
@@ -414,9 +418,14 @@ export function geology(c, material, texture, cruise = false, skyMap) {
       // follow the contours, scree aligns with slope and crowns stay upright.
       float subpixel=length(fwidth(st));
       vec2 rockMetres=uv1+alt*vec2(.23,.59)+4.4*stone.rg;
-      vec3 moraine=(texture2D(arcMoraine,(rockMetres+6.8*coarse.rg)/320.,-.52).rgb-.5)*arcMoraineGain;
-      float screeGrit=(texture2D(arcMoraine,rockMetres/40.,-.29).g-.5)*arcMoraineGain;
-      float leaves=(texture2D(arcMoraine,(uv0+3.2*stone.rg)/150.,-.46).b-.5)*arcMoraineGain;
+      vec3 moraine=vec3(0.);
+      float screeGrit=0., leaves=0.;
+      if(finish49<.001){
+      moraine=(texture2D(arcMoraine,(rockMetres+6.8*coarse.rg)/320.,-.52).rgb-.5)*arcMoraineGain;
+      screeGrit=(texture2D(arcMoraine,rockMetres/40.,-.29).g-.5)*arcMoraineGain;
+      leaves=(texture2D(arcMoraine,(uv0+3.2*stone.rg)/150.,-.46).b-.5)*arcMoraineGain;
+      }
+      ${rock49}
       float erosion=clamp(moraine.r*1.16+moraine.b*.31,-.48,.49)*(1.-smoothstep(3.,26.,subpixel));
       float flecks=screeGrit*(1.-smoothstep(.23,3.,subpixel));
       // Warped ridges at progressively shorter wavelengths. Rotate the
@@ -454,7 +463,8 @@ export function geology(c, material, texture, cruise = false, skyMap) {
       float snowLevel=belt-climate.x+ridge*235.+crack*485.-490.*steepness;
       float ice=smoothstep(-91.,98.,snowLevel)
            *(1.-smoothstep(.32,.76,steepness-ridge*.31));
-      float faceLight=clamp(.97-dot(incline,vec2(arcParams.z,.81))+.85*ridge,.33,1.63);
+      float key49=dot(normalize(vec3(incline.x,max(.2,n.y),incline.y)),sunDir49);
+      float faceLight=clamp(1.+sunPower49*(.87*(key49-sunDir49.y)+.61*ridge),.39,1.48);
       vec3 scree=mix(vec3(.092,.098,.105),vec3(.36,.334,.29),clamp(.52+ridge*1.5,0.,1.));
       vec3 rock=mix(scree,scree*vec3(1.42,1.08,.8),dry)
           *clamp(.94+crack*2.87+.35*(grain.r-.5),.24,1.88);
@@ -719,19 +729,48 @@ export function geology(c, material, texture, cruise = false, skyMap) {
         // A river is neither a dark stand of trees nor a blue meadow.
         // Keep the channel separate from all vegetation and soil shading.
         float channel=(classes.r+.038*(fleck.r-.5)+.02*(grain.r-.5))*(1.-max(taxi,artery));
-        float waterBand=smoothstep(.328,.397,channel)*smoothstep(.65,.98,diffuseColor.a);
+        // The channel mask is filtered at terrain resolution. Approximate
+        // distance to the shore in metres from its screen-space gradient.
+        float shoreSlope49=clamp(fwidth(classes.r)/max(.05,subpixel),.036,.096);
+        float inset49=(channel-.355)/shoreSlope49+1.41*(stone.g-.5)+.57*(grain.r-.5);
+        float wetEdge49=smoothstep(-.73,5.8,inset49);
+        float waterBand=smoothstep(-.91,.94,inset49)*smoothstep(.65,.98,diffuseColor.a);
         float bankBand=smoothstep(.16,.302,channel)*(1.-smoothstep(.35,.431,channel));
         vec3 stones=mix(vec3(.076,.069,.048),vec3(.39,.348,.248),clamp(.54+crack*2.4+blades,0.,1.));
         stones*=(1.-.54*smoothstep(.283,.365,channel))*(1.+.49*erosion+.61*flecks);
-        surface=mix(surface,stones,bankBand*.91);
+        float silt49=smoothstep(-5.,.1,inset49)*(1.-wetEdge49)*(1.-max(taxi,artery));
+        vec3 margin49=mix(vec3(.056,.061,.026),stones*.72,smoothstep(.19,.74,coarse.r+.22*stone.g));
+        surface=mix(surface,margin49,max(bankBand*.89,silt49*.94));
         mat2 flowAxis=mat2(.97,.24,-.24,.97);
-        vec2 current=flowAxis*st;
+        // Cheap drift in the broad channel colour. Evaluate the finer
+        // transverse currents only where the fragment really is water.
+        vec2 current=flowAxis*(st${material.userData.riverSky ? '-tide49.xy*tide49.z' : ''});
         vec3 ripples=texture2D(arcGrain,current*vec2(.0035,.0095)+.024*fleck.rg).rgb;
         vec3 stream=mix(vec3(.088,.186,.146),vec3(.019,.075,.087),smoothstep(.36,.75,channel));
         stream=mix(stream,vec3(.068,.078,.048),.62*max(0.,groundClimate44.x));
         stream*=.98+.38*(ripples.r-.5)+.12*(ripples.b-.5)+.14*(sod.b-.5);
-        surface=mix(surface,stream,waterBand);
+        surface=mix(surface,mix(margin49*.72,stream,wetEdge49),waterBand);
       #endif
+      // Reintroduce relief above the orthophoto pass, otherwise a single
+      // 10 m aerial pixel blankets the cliff regardless of its inclination.
+      float drySlope49=clamp(.18+.7*dry+.45*steepness,0.,1.);
+      float mask49=(1.-ocean)*(1.-ice)*(1.-.83*forest);
+      #ifdef ARC_AIRFIELD
+        mask49*=(1.-max(max(river,waterBand),bankBand))*(1.-max(max(roadside,artery),max(taxi,cityMask)));
+        mask49*=max(offRunway,smoothstep(.14,.28,slope));
+        #ifdef FA_PHOTO38
+          mask49*=1.-paving38;
+        #endif
+      #endif
+      float bed49=mask49*max(smoothstep(.085,.43,slope),above*.73);
+      vec3 stoneTint49=mix(vec3(.144,.139,.125),vec3(.224,.146,.089),dry);
+      vec3 shale49=mix(stoneTint49,rift49,.35*drySlope49)*(.88+.41*coarse.r);
+      float ridges49=clamp(.72*relief49+.58*erosion+.27*weathering,-.50,.47);
+      surface=mix(surface,shale49*faceLight/arcParams.w,min(.83,.61*bed49*finish49));
+      surface*=1.+mask49*clamp(mix(.73*soil49*finish49+.49*ridges49,ridges49,bed49)
+        *(.41+.59*drySlope49)*(1.-smoothstep(9.,34.,subpixel)),-.46,.52);
+      float block49=shadeAt49*sunPower49;
+      surface*=vec3(1.)-block49*vec3(1.,.92,.77);
       #ifdef FA_GEO42
         vec3 soilMix42=mix(soilE42,bedE42,.48+.28*exposed);
         float runoffE42=soilMix42.g-.49;
@@ -748,6 +787,7 @@ export function geology(c, material, texture, cruise = false, skyMap) {
         surface*=1.+strengthE42*(.27*heightE42-.21*runoffE42+
           vec3(.29,.17,.057)*(soilMix42.b-.17)*(1.-.78*steepness));
         heightE42*=mix(.18,.83,exposed);
+        heightE42+=.46*bed49*ridges49*(1.-smoothstep(.8,7.,subpixel));
         #ifdef ARC_AIRFIELD
           // Reuse the existing normal differential for low grass and loose
           // soil instead of spending a seventeenth sampler on a normal map.
@@ -765,6 +805,16 @@ export function geology(c, material, texture, cruise = false, skyMap) {
     // In rain a constant exponential fog reaches full opacity several
     // kilometres before the mountains. Keep the valley in rain, but let
     // higher slopes emerge through patchy mist beneath the cloud base.
+    if(c.a.type==='mountains' && c.vis==='Clear' && !cruise && c.time!=='Night'){
+      shader.fragmentShader=shader.fragmentShader.replace('#include <fog_fragment>',`
+        // The atmosphere is thinner above the valley. Preserve an aerial
+        // blue shift in shadow, with more contrast on sunlit high ridges.
+        vec3 preHaze49=gl_FragColor.rgb;
+        #include <fog_fragment>
+        float thinAir49=smoothstep(130.,950.,arcSurface.y);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,preHaze49,.37*thinAir49);
+      `)
+    }
     if (c.vis === 'Storm' || c.vis === 'Rain') {
       shader.vertexShader =
         'varying float ridgeHeight;\n' +
@@ -792,6 +842,7 @@ export function geology(c, material, texture, cruise = false, skyMap) {
     }
     if (material.userData.riverSky) {
       shader.uniforms.riverSky = { value: material.userData.riverSky }
+      Object.assign(shader.uniforms, tide49(material.userData.riverSky,c))
       shader.vertexShader =
         'varying vec3 riverRay;\n' +
         shader.vertexShader.replace(
@@ -800,24 +851,38 @@ export function geology(c, material, texture, cruise = false, skyMap) {
           riverRay=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;`,
         )
       shader.fragmentShader =
-        'uniform sampler2D riverSky; varying vec3 riverRay;\n' +
+        flow49 + glint49 + 'uniform vec4 light49; uniform sampler2D riverSky; varying vec3 riverRay;\n' +
         shader.fragmentShader.replace(
           '#include <opaque_fragment>',
           `
         // Filter across the projected river surface, even on the long
         // oblique stretches where a distance-only mip leaves bright lines.
-        vec2 riverUV=current*vec2(.0026,.0048);
-        vec2 riverDx=dFdx(riverUV),riverDy=dFdy(riverUV);
+        vec2 riverDx=dFdx(st),riverDy=dFdy(st);
         if (waterBand>.002) {
           vec3 ray=normalize(riverRay);
-          vec2 small=textureGrad(arcRelief,riverUV,riverDx,riverDy).gb-.5;
-          vec2 riverSlope=.11*(small*flowAxis)+.042*(tuft.gb-.5);
+          float span49=max(length(riverDx),length(riverDy));
+          float resolved49=1.-smoothstep(.25,6.2,span49);
+          float depth49=smoothstep(.38,.76,channel);
+          vec2 flowPt49=current49(st);
+          mat2 riverScale=mat2(.008,0.,0.,.024)*flowAxis;
+          vec2 small=textureGrad(arcRelief,riverScale*flowPt49+.023*ripples.rg,
+            riverScale*riverDx,riverScale*riverDy).gb-.5;
+          vec2 riverSlope=(.156*resolved49*(small*flowAxis)+.108*(ripples.gb-.5))
+            *tide49.w*(.42+.58*depth49);
           vec3 N=normalize(vec3(riverSlope.x,1.,riverSlope.y));
           vec3 reflected=reflect(ray,N);
           vec2 skyUV=vec2(fract(atan(reflected.z,-reflected.x)*.159155),.5+.31831*asin(clamp(abs(reflected.y),.047,.98)));
           float incidence=mix(abs(ray.y),abs(dot(N,ray)),.69);
-          float waveFresnel=.025+.215*pow(1.-clamp(incidence,0.,1.),4.45);
-          outgoingLight=mix(outgoingLight,textureLod(riverSky,skyUV,3.45).rgb,waveFresnel*waterBand);
+          float waveFresnel=.029+.56*pow(1.-clamp(incidence,0.,1.),4.45);
+          float rough49=clamp(.32*tide49.w+.46*(ripples.g-.5),.085,.9);
+          vec3 broad49=textureLod(riverSky,skyUV,1.99+2.1*rough49).rgb;
+          float beam49=glint49(reflected,light49.xyz,rough49,resolved49);
+          vec3 tint49=mix(vec3(1.,.59,.33),vec3(.97,.96,1.),smoothstep(.08,.51,light49.y));
+          // Keep the existing terrain shadows and bank tint in diffuse light.
+          float shade49=clamp(outgoingLight.g*11.,.057,1.);
+          vec3 stream49=mix(outgoingLight*(1.-.19*depth49),broad49,waveFresnel);
+          stream49+=tint49*light49.w*beam49*shade49;
+          outgoingLight=mix(outgoingLight,stream49,waterBand*(.18+.82*wetEdge49));
         }
         #include <opaque_fragment>`,
         )
@@ -920,6 +985,8 @@ export function* patchRows(
   const mesh = gridMesh(divisions)
   const p = mesh.attributes.position
   const uv = mesh.attributes.uv
+  const shades=vertex.shade49?new Float32Array(p.count):null
+  if(shades)mesh.setAttribute('shade49',new T.BufferAttribute(shades,1))
   const step = size / divisions
   // Sample no more than about 400 terrain points per batch. A cruise sample
   // includes colour, relief and coastline interpolation, not just a height.
@@ -931,6 +998,7 @@ export function* patchRows(
       const i = row * (divisions + 1) + col
       const X = x + Math.fround(col * step - size / 2)
       p.setXYZ(i, X, vertex(X, Z, i), Z)
+      if(shades)shades[i]=vertex.shade49(X,Z)
       if (local) uv.setXY(i, 0.5 + X / 15360, 0.5 - Z / 15360)
       else uv.setXY(i, col / divisions, 1 - row / divisions)
     }
@@ -1318,9 +1386,13 @@ function canopyMesh(c, pine) {
           ? 0xe2c7a4
           : 0xf4f9ff,
   })
-  // Recover the colour of partially covered texels in filtered mip levels.
+  // Use the same sun as the projected crown shadows, also when flying a
+  // rotated route. Sample the light gradient at vertices, not per leaf.
+  const sun49 = new T.Vector3(...shadowSlopes37(c).direction)
+  sun49.multiplyScalar(c.time==='Night'?.18:c.vis==='Clear'?.65:.39)
   mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader.replace(
+    shader.uniforms.sun49 = {value:sun49}
+    shader.vertexShader = 'uniform vec3 sun49; varying float foliage49;\n'+shader.vertexShader.replace(
       '#include <uv_vertex>',
       `#include <uv_vertex>
       #ifdef USE_INSTANCING
@@ -1343,12 +1415,23 @@ function canopyMesh(c, pine) {
         float crownHeight=position.y+.5;
         transformed.xz+=vec2(lean-.5,fract(lean*7.73)-.5)*.19*crownHeight;
         transformed.xz*=.88+.12*fract(lean*28.38);
+        vec3 toward49=mat3(modelMatrix)*mat3(instanceMatrix)*transformed;
+        foliage49=.95+dot(toward49,sun49)/max(.1,length(instanceMatrix[1].xyz));
+      #else
+        foliage49=1.;
       #endif`
     )
-    shader.fragmentShader = shader.fragmentShader.replace(
+    shader.fragmentShader = 'varying float foliage49;\n'+shader.fragmentShader.replace(
       '#include <map_fragment>',
-      `diffuseColor *= texture2D(map,vMapUv,-.65);
-      diffuseColor.rgb *= (.71+.48*vMapUv.y)/max(.49,diffuseColor.a);
+      `// Streamed stands use opacity only as an ordered coverage mask.
+      // Retain opaque depth and the original alpha-tested leaf silhouette.
+      if(opacity<1.){
+        float coverage49=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+        if(coverage49>=opacity)discard;
+        diffuseColor.a=1.;
+      }
+      diffuseColor *= texture2D(map,vMapUv,-.65);
+      diffuseColor.rgb *= foliage49*(.71+.48*vMapUv.y)/max(.49,diffuseColor.a);
     `,
     )
   }
@@ -1628,6 +1711,57 @@ export function grove(tile, geo, crown, pine, mappedFields) {
   return tree
 }
 
+// Streaming a 1.92 km patch used to replace up to 1024 trees at once.
+// Share geometry, textures and shader programs. A small per-stand material
+// clone carries only the opacity uniform. A quick turn reverses a dissolve
+// in place, and accelerated travel cannot leave unbounded detached buffers.
+export function standFades49(maxLeaving,now=performance.now()){
+  const stands=new Map(),leaving=new Set()
+  function remove(key){
+    const {tree,shadow}=stands.get(key)
+    tree.removeFromParent()
+    for(const obj of [tree,shadow])if(obj){
+      obj.material.dispose()
+      obj.dispose()
+    }
+    stands.delete(key)
+    leaving.delete(key)
+  }
+  function attach(key,tree){
+    const shadow=tree.children[0],opacity=shadow?.material.opacity
+    for(const obj of [tree,shadow])if(obj){
+      const original=obj.material
+      obj.material=original.clone()
+      obj.material.onBeforeCompile=original.onBeforeCompile
+      obj.material.opacity=0
+    }
+    stands.set(key,{tree,shadow,opacity,phase:0})
+  }
+  function tick(time=performance.now()){
+    const step=Math.max(0,Math.min(64,time-now))/750
+    now=time
+    for(const [key,item] of stands){
+      if(leaving.has(key)){
+        item.phase-=step
+        if(item.phase<=0){remove(key);continue}
+      }else if(item.phase>=1)continue
+      else item.phase=Math.min(1,item.phase+step)
+      const u=item.phase
+      item.tree.material.opacity=u*u*(3-2*u)
+      if(item.shadow)item.shadow.material.opacity=item.opacity*item.tree.material.opacity
+    }
+  }
+  function retire(key){
+    if(!stands.has(key))return
+    leaving.add(key)
+    if(leaving.size>maxLeaving)remove(leaving.values().next().value)
+  }
+  function recall(key){
+    if(leaving.delete(key))return stands.get(key).tree
+  }
+  return {attach,tick,retire,recall}
+}
+
 // Skip empty offshore cells before they enter the geometry queue. The
 // synthetic ocean is independent of this alpha-tested land layer. Include
 // a 120 m halo around land for the smoothing kernel and preserve any cell
@@ -1694,6 +1828,7 @@ export function localDetail(c, scene, material, texture, mappedFields) {
   geology(c, material, texture)
   const cells = []
   const sample = (x, z) => geo.altitude(x, -z)
+  sample.shade49=horizon49(c)
   const land = localLandCells(c)
   for (let ix = 0; ix < 8; ix++)
     for (let iz = 0; iz < 8; iz++) {
@@ -1705,9 +1840,9 @@ export function localDetail(c, scene, material, texture, mappedFields) {
       scene.add(tile)
       cells.push({ x, z, base, tile, radius: 1360 })
     }
-  // Stream only the transforms. Every stand in these detail cells shares
-  // one geometry, one atlas and one material for the life of the airport.
+  // All stands share one geometry and atlas for the life of the airport.
   const crown = canopyMesh(c, mountain)
+  const foliage49=standFades49(3)
   const resources = new T.Mesh(...crown)
   resources.visible = false
   scene.add(resources)
@@ -1720,12 +1855,17 @@ export function localDetail(c, scene, material, texture, mappedFields) {
     lastAngle = Infinity,
     lastAspect = 0
   scene.userData.refine = (f, camera) => {
+    foliage49.tick()
     for (const cell of active) if (cell.blend?.()) cell.blend = null
     if (pending) {
       const cell = pending
       pending = null
+      if(foliage49.recall(cell))return
       const trees = grove(cell, geo, crown, mountain, mappedFields)
-      if (trees) cell.tile.add(trees)
+      if (trees) {
+        foliage49.attach(cell,trees)
+        cell.tile.add(trees)
+      }
       return
     }
     const view = camera.rotation.y
@@ -1758,11 +1898,7 @@ export function localDetail(c, scene, material, texture, mappedFields) {
       if (!cell.keep || (!nearest.includes(cell) && active.size > 11)) {
         cell.tile.geometry.dispose()
         cell.tile.geometry = cell.base
-        const trees = cell.tile.children[0]
-        if (trees) {
-          trees.dispose()
-          cell.tile.remove(trees)
-        }
+        foliage49.retire(cell)
         cell.blend = null
         active.delete(cell)
       }
@@ -1881,6 +2017,7 @@ export function seaReflection(
   lagoon = false,
 ) {
   if (local) oceanMap(sky, true)
+  Object.assign(shader.uniforms, tide49(sky))
   const waves = local && wavesBySky.get(sky)
   // The distant route already has a seamless gradient atlas. Reuse it
   // instead of adding a sampler or requesting ocean data for inland routes.
@@ -1888,7 +2025,6 @@ export function seaReflection(
   if (waves?.survey) shader.uniforms.arcSwell = { value: waves.map }
   if (local) {
     shader.uniforms.seaReady = waves.ready
-    shader.uniforms.seaFlow = { value: waves.map.offset }
   }
   if (shore) {
     shader.uniforms.arcShallows = { value: shore }
@@ -1906,7 +2042,7 @@ export function seaReflection(
       waveSpace=vec2(position.x,-position.y-seaOrigin);`,
     )
   shader.fragmentShader =
-    'uniform sampler2D arcShallows, arcSky, arcSwell; uniform float seaLight, seaOrigin, seaReady, seaLagoon; uniform vec2 seaFlow; varying vec3 toWave; varying vec2 waveSpace;\n' +
+    flow49 + glint49 + 'uniform vec4 light49; uniform sampler2D arcShallows, arcSky, arcSwell; uniform float seaLight, seaOrigin, seaReady, seaLagoon; varying vec3 toWave; varying vec2 waveSpace;\n' +
     shader.fragmentShader.replace(
       '#include <opaque_fragment>',
       `
@@ -1922,7 +2058,8 @@ export function seaReflection(
         // Once the short ripples have faded, reuse their texture lookup
         // for a faint long swell. Both weights are zero at the crossover.
         float distant=smoothstep(14.,72.,footprint)*(1.-smoothstep(128.,352.,footprint));
-        float phase=${local ? 'seaFlow.y' : '0.'};
+        float phase=tide49.z*.002;
+        vec2 waterPoint49=current49(swell);
         float packedSea=${local ? 'seaReady' : '0.'};
         mat2 wind=mat2(.84,.5426,-.5426,.84);
         mat2 crosswind=mat2(.956,-.2934,.2934,.956);
@@ -1930,9 +2067,9 @@ export function seaReflection(
         bool offshore=footprint>14.;
         mat2 secondary=crosswind*(offshore ? 1./5430. : 1./342.);
         vec2 drift=offshore ? vec2(-.32,-.16) : vec2(-1.52,-.78);
-        vec3 longSea=textureGrad(${atlas},primary*swell+phase*vec2(-.74,.19),
+        vec3 longSea=textureGrad(${atlas},primary*waterPoint49+phase*vec2(-.74,.19),
           primary*waterDx,primary*waterDy).rgb;
-        vec3 crossSea=textureGrad(${atlas},secondary*swell+phase*drift+.43,
+        vec3 crossSea=textureGrad(${atlas},secondary*waterPoint49+phase*drift+.43,
           secondary*waterDx,secondary*waterDy).rgb;
         // The offline atlas stores slopes in GB, the sea atlas in RG. Rotate
         // the two slope vectors back into the same frame before adding them.
@@ -1940,11 +2077,13 @@ export function seaReflection(
         vec2 crossSlope=mix(crossSea.gb,crossSea.rg,packedSea)-.5;
         vec2 tilt=((wide*wind)*.184*resolved+(crossSlope*crosswind)*(.125*detail+.108*distant))
           *mix(.65,1.,packedSea);
+        float rough49=clamp(.32*tide49.w+.67*crossSlope.x+.61*wide.y,.081,.91);
+        tilt*=.65+.44*tide49.w+.37*(rough49-.33);
         vec3 N=normalize(vec3(tilt.x,1.,tilt.y));
         vec3 mirrored=reflect(ray,N);
         float lift=clamp(abs(mirrored.y),.047,.99);
         vec2 domeUV=vec2(fract(atan(mirrored.z,-mirrored.x)*.159155),.5+.31831*asin(lift));
-        vec3 reflectedSky=textureLod(arcSky,domeUV,4.05-1.2*detail).rgb;
+        vec3 reflectedSky=textureLod(arcSky,domeUV,3.52-1.65*detail+1.56*rough49).rgb;
         float incidence=mix(abs(ray.y),abs(dot(N,ray)),.78);
         float fresnel=.029+.495*pow(1.-clamp(incidence,0.,1.),4.45);
         float cap=packedSea*(.65*longSea.b*resolved+.35*crossSea.b*detail);
@@ -1973,7 +2112,9 @@ export function seaReflection(
         `
             : ''
         }
-        deep*=seaLight*(1.+dot(tilt,vec2(.64,1.05)));
+        deep*=seaLight*max(.19,1.+dot(tilt,vec2(.64,1.05)));
+        // Keep unresolved route water moving through the same sea state.
+        ${local ? '' : 'reflectedSky+=vec3(1.,.92,.79)*light49.w*glint49(mirrored,light49.xyz,rough49,detail);'}
         vec3 waterColor=mix(deep,reflectedSky,fresnel);
         waterColor=mix(waterColor,vec3(.72,.86,.88)*seaLight,min(.46,.39*cap));
         ${local ? 'outgoingLight=waterColor;' : 'outgoingLight=mix(outgoingLight,waterColor,ocean);'}
@@ -2016,6 +2157,7 @@ export function routeWoodland(c, group, atCell, size) {
     obj = new T.Object3D(),
     tone = new T.Color()
   const span = 1200
+  const foliage49=standFades49(5)
   const shelter = noiseSource(34493)
   const mobile = matchMedia('(pointer:coarse)').matches
   const samples = mobile ? 49 : 67
@@ -2153,6 +2295,7 @@ export function routeWoodland(c, group, atCell, size) {
     return forest
   }
   return (f) => {
+    foliage49.tick()
     const dest = f.s > f.d
     const airport = endpoints[dest ? 1 : 0]
     const timber = climate(airport.id).y
@@ -2171,11 +2314,7 @@ export function routeWoodland(c, group, atCell, size) {
         item.j <= j + 4
       )
         continue
-      if (item.forest) {
-        group.remove(item.forest)
-        item.forest.children[0]?.dispose()
-        item.forest.dispose()
-      }
+      if (item.forest) foliage49.retire(key)
       active.delete(key)
     }
     if (!visible) return
@@ -2185,8 +2324,10 @@ export function routeWoodland(c, group, atCell, size) {
           z = j + offset,
           key = x + ':' + z
         if (active.has(key)) continue
-        const forest = stand(x, z, timber)
+        const retained=foliage49.recall(key)
+        const forest=retained||stand(x, z, timber)
         if (forest === undefined) continue
+        if(forest&&!retained)foliage49.attach(key,forest)
         active.set(key, { i: x, j: z, forest })
         if (forest) return
       }

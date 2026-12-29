@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import {detail47,sample47} from './material47.js'
+import {finish49} from './surface49.js'
 import {airportLight37} from './daylight37.js'
 
 // Shadow samples are taken at both ends and the centre of the deck.
@@ -33,6 +34,12 @@ export function lightRoads47(ways,shade){
 // Preserve both the natural gradient and the colour of the crown under the
 // directional key, even when the phone drops to the simplified tree mesh.
 const canopy47=`
+  // Opposing ordered masks retain opaque depth, including during LOD
+  // changes. Never introduce transparent overdraw/sorting on a phone.
+  if(abs(lamp46.a)<1.){
+    float mask49=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
+    if((lamp46.a<0.?1.-mask49:mask49)>=abs(lamp46.a))discard;
+  }
   if(cluster47.y<-.5){
     #ifdef FA_NEAR47
       if(!available47())discard;
@@ -84,6 +91,10 @@ const asphalt47=`
     diffuseColor.rgb*=.59+.41*smoothstep(.012,.074+pix47*.38,course47);
   }else if(uvStreet.y>.295||abs(uvStreet.z)>.438){
     if(clear47<.45&&uvStreet.y>.22)discard;
+    // A 40 cm kerb aliases into bright pinpoints from several hundred
+    // metres up. Integrate the edge into its dusty shoulder as it shrinks.
+    float kerb49=1.-smoothstep(.16,.67,pix47);
+    diffuseColor.rgb=mix(vec3(.132,.126,.114),diffuseColor.rgb,kerb49);
     float joint47=abs(fract(.59*run47)-.5);
     diffuseColor.rgb*=.72+.23*smoothstep(.01,.025+pix47*.24,joint47);
     if(junction47>width47*.5&&junction47<width47*.5+2.2)
@@ -112,21 +123,27 @@ const asphalt47=`
       float gap47=abs(fract(across47/.89)-.5);
       cross47=(1.-smoothstep(.21,.22+pix47*.33,gap47))*float(across47<width47*.39);
     }
-    float resolution47=1.-smoothstep(.49,2.47,pix47);
+    float pixelsAcross49=width47/max(.03,fwidth(uvStreet.z)*width47);
+    float resolution47=(1.-smoothstep(.15,.98,pix47))*smoothstep(3.,9.,pixelsAcross49);
     float paint47=clear47*resolution47*max(max(shoulder47,middle47*dash47),cross47);
     vec3 markings47=mix(vec3(.58,.58,.52),vec3(.79,.598,.25),middle47*(1.-cross47));
     asphalt47=mix(asphalt47,markings47,paint47*(.78+.13*grit47));
     float patch47=wet47*clamp(.77+.34*grit47,0.,1.);
+    vec3 dust49=mix(vec3(.139,.124,.098),vec3(.094,.089,.075),wet47);
+    asphalt47=mix(asphalt47,dust49,grime47*(.19+.21*(1.-resolution47)));
     diffuseColor.rgb=asphalt47*(1.-.34*patch47);
     float shine47=(.065+.6*patch47)*pow(sunTerm47,26.)*(1.-shadow47);
-    duskReflect47=vec3(1.,.88,.69)*shine47;
+    float fresnel49=pow(1.-clamp(abs(normalize(cameraPosition-roadWorld47).y),0.,1.),5.);
+    float coat49=finishStreet49*mix(.055+.26*patch47,.42+.36*patch47,paint47)*(1.-shadow47);
+    duskReflect47=vec3(1.,.88,.69)*(shine47+coat49*pow(sunTerm47,56.))
+      +vec3(.092,.146,.19)*coat49*fresnel49;
     float lampX47=uvStreet.x*roadSize47.x;
     float lampZ47=(uvStreet.z+.29)*width47;
     lampPool47=exp(-.029*(lampX47*lampX47+lampZ47*lampZ47))*float(width47>=7.&&roadSize47.x>26.);
   }
   diffuseColor.rgb*=1.-.57*shadow47;
 `
-export function streetMaterial47(type,c){
+export function streetMaterial47(type,c,clock49={value:1}){
   const mat=new T.MeshLambertMaterial({vertexColors:true})
   const tree=type==='oak'||type==='duct',lane=type==='avenue'||type==='bridge'
   const car=type==='cars',lit=c.time!=='Day'
@@ -136,16 +153,22 @@ export function streetMaterial47(type,c){
   mat.customProgramCacheKey=()=>['s47',tree?'leaf':lane?'pave':type,lit,!!tex].join('_')
   mat.onBeforeCompile=s=>{
     if(tex)s.uniforms.plates47={value:tex}
+    if(tree)s.uniforms.canopyTime49=clock49
     if(lane){
       s.uniforms.key47={value:new T.Vector3(...airportLight37(c).direction)}
+      s.uniforms.finishStreet49={value:finish49(c)*(c.time==='Night'?.10:1)}
       s.uniforms.wet47={value:c.wet?1:0}
     }
     const prefix='varying vec3 uvStreet; varying vec4 lamp46;\n'+(tree?'varying vec3 cluster47;\n':'')+(lane?
       'varying vec3 roadShade47; varying vec2 roadGap47; varying vec3 roadWorld47; varying vec2 roadSize47;\n':'')
-    s.vertexShader=(tree?'attribute vec3 crown47;\n':'')+prefix+s.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
+    s.vertexShader=(tree?'attribute vec3 crown47; attribute vec2 phase49; uniform float canopyTime49;\n':'')+prefix+s.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
       uvStreet=position;
-      ${tree?'cluster47=crown47;':''}
       lamp46=vec4(0.,0.,0.,1.);
+      ${tree?`
+        cluster47=crown47;
+        float opacity49=smoothstep(0.,1.,(canopyTime49-phase49.x)*sign(phase49.y));
+        lamp46.a=abs(phase49.y)>1.5?-opacity49:opacity49;
+      `:''}
       ${lane?`
         vColor.rgb=color.rgb;
         roadShade47=mod(instanceColor.rgb,128.)/127.;
@@ -161,7 +184,18 @@ export function streetMaterial47(type,c){
         vColor.rgb=color.g<.25?vec3(.8,.026,.01):vec3(.89,.81,.68);
         ${lit?'lamp46.rgb=color.g<.25?vec3(3.2,.025,.01):vec3(3.5,2.51,1.35);':''}
       }`)
-    s.fragmentShader=prefix+(tex?sample47:'')+(lane?'uniform float wet47;uniform vec3 key47;\n':'')+
+    if(tree)s.vertexShader=s.vertexShader.replace('#include <begin_vertex>',`
+      #include <begin_vertex>
+      // Offset the leader, vary the width of each tier and leave the trunk
+      // anchored. Use the same seed as the tree tint, never gl_InstanceID.
+      float seed49=fract(instanceColor.r*11.426);
+      float branch49=fract(instanceColor.r*25.21);
+      float top49=smoothstep(.18,.9,position.y);
+      transformed.xz*=1.+(seed49-.5)*(.22-.35*top49);
+      transformed.xz+=vec2(seed49-.5,branch49-.5)*(.19*top49);
+      transformed.y+=.11*(branch49-.5)*position.x*top49;
+    `)
+    s.fragmentShader=prefix+(tex?sample47:'')+(lane?'uniform float wet47,finishStreet49;uniform vec3 key47;\n':'')+
       s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
         ${car?'if(lamp46.a<.999 && fract(dot(gl_FragCoord.xy,vec2(.75488,.56984)))>lamp46.a)discard;':''}
         ${tree?canopy47:lane?asphalt47:''}`)

@@ -209,10 +209,15 @@ export function treeSites46(job,field,height,exclude){
   // The satellite-derived crown map is sampled on a stable staggered grid.
   // Neighbouring tiles use the same grid and only keep their own points.
   const [a,b,c,d,,,e,f]=corners
-  const spacing=job.near?(job.phone?10:8):(job.phone?16:12)
-  const cols=Math.ceil(Math.hypot(c-a,d-b)/spacing)
-  const rows=Math.ceil(Math.hypot(e-a,f-b)/spacing)
-  for(let j=0;j<rows;j++)for(let i=0;i<cols;i++){
+  // Keep the outer grid intact on promotion. Re-scaling the entire grid
+  // used to move every trunk, even on an otherwise identical tile. Fill
+  // gaps with a deterministic subset of the half-pitch grid close up.
+  const spacing=job.phone?16:12,step=job.near?1:2
+  const cols=2*Math.ceil(Math.hypot(c-a,d-b)/spacing)
+  const rows=2*Math.ceil(Math.hypot(e-a,f-b)/spacing)
+  for(let j=0;j<rows;j+=step)for(let i=0;i<cols;i+=step){
+    const extra=(i|j)&1
+    if(extra&&hash(i+c+51,j+d-17)>(job.phone?.52:.417))continue
     const rand=hash(i+a,j+b),s=(i+.12+.76*rand)/cols,t=(j+.12+.76*hash(j+d,i+c))/rows
     const X=a+(c-a)*s+(e-a)*t,Z=b+(d-b)*s+(f-b)*t
     const ix=Math.floor((.5+((X-x)*east[0]+(Z-z)*east[1])*2.5)*W)
@@ -222,7 +227,8 @@ export function treeSites46(job,field,height,exclude){
     if(h<(job.near?2.55:3.3)||exclude?.(X,Z))continue
     const angle=rand*6.283185,y=height(X,Z)
     if(!Number.isFinite(y))continue
-    out.push(X,Z,y,Math.cos(angle),Math.sin(angle),h*(.47+.44*rand),h,rand,0)
+    // 0 = permanent mapped grid, 1 = local approach, 2 = nearby infill.
+    out.push(X,Z,y,Math.cos(angle),Math.sin(angle),h*(.47+.44*rand),h,rand,extra||h<3.3?2:0)
   }
   return out
 }

@@ -1,6 +1,8 @@
 // Deck coordinates are metres relative to the stern. Positive Z in the
 // flight model is bow-wards (negative WebGL Z); Y=0 is the mean deck.
 import * as T from './three.js'
+import {finish49} from './surface49.js'
+import {advanceTide49,tide49,flow49,glint49} from './currents49.js'
 import {fighterMap42,fighterPower42,turbine42,navalPBR42,fighterPBR42,shipPBR42} from './fighterFinish42.js'
 import {materialMap42} from './material42.js'
 import { trackTower } from './diversion34.js'
@@ -254,7 +256,7 @@ const shadowCode = `
  }
 `
 const commonMetal = `
- uniform float dark,amber,wet,flash,clock,thrust,mist;
+ uniform float dark,amber,wet,flash,clock,thrust,mist,coat49;
  uniform sampler2D environment,finish,deckMap,weather; uniform vec3 recovery;
  uniform vec3 sunDir,horizon,sunlit42; uniform vec2 axis42;
  varying vec3 P,N,A;
@@ -287,6 +289,7 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure, cap, pr
     engines42:{value:new T.Vector2()},
     axis42:{value:new T.Vector2()},
     jetPaint42:{value:paint},
+    coat49:{value:finish49(c)},
     salt42:{value:advanced?materialMap42('erosion'):null},
     dark: { value: c.time === 'Night' ? 1 : 0 },
     amber: { value: /Dusk|Dawn/.test(c.time) ? 1 : 0 },
@@ -384,6 +387,7 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure, cap, pr
     'Naval composite and alloy',
     `
    ${fighterPBR42}
+   rgb+=key*litGGX(n,sunDir,V,.216)*nl*.097*coat49;
   `,
     true,
   )
@@ -443,7 +447,12 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure, cap, pr
     float keySun=nl*(1.-.88*shadow);
     vec3 fill=mix(vec3(.54,.64,.78),vec3(.14,.24,.36)+.62*flash,dark);
     rgb=base*(fill+key*keySun)*(1.-.38*ao);
-    rgb+=litGGX(n,sunDir,V,.51-.21*slick)*.14*keySun*key;
+    float lacquer49=smoothstep(.24,.58,max(surface.r,surface.g));
+    float tread49=1.-smoothstep(.01,.136,length(fwidth(metres)));
+    float grooves49=sin(metres.x*47.+.38*stripe+sin(metres.y*.097));
+    rgb*=1.+coat49*tread49*(.067*grooves49+.19*(stripe-.5))*(1.-.74*lacquer49);
+    rgb+=litGGX(n,sunDir,V,.51-.21*slick-.093*lacquer49*coat49)*(.14+.09*coat49*lacquer49)*keySun*key;
+    rgb+=skyLookup(R,2.6)*(.026+.15*fresnel)*coat49*lacquer49*(1.-.8*shadow);
     if(wet>.0){
      vec2 ripple=texture2D(weather,metres*.12+.01*clock).rg-.5;
      vec3 reflection=reflect(-V,normalize(n+vec3(ripple.x,.0,ripple.y)*.22));
@@ -1827,6 +1836,7 @@ function seaAndSky(scene, c, limit) {
   const uniforms = {
     time: { value: 0 },
     shipSpeed: { value: rate },
+    ...tide49(dome,c),
     sky: { value: dome },
     sea: { value: fallback },
     night: { value: night ? 0.08 : low ? 0.61 : 1 },
@@ -1860,23 +1870,29 @@ function seaAndSky(scene, c, limit) {
     new T.PlaneGeometry(2, 2, dim ? 64 : 86, dim ? 64 : 86).rotateX(-PI / 2),
     new T.ShaderMaterial({
       uniforms,
-      vertexShader: `varying vec3 p;
+      vertexShader: flow49 + `varying vec3 p;
   varying float swell;
+  varying vec2 gradient49;
   uniform float time,shipSpeed,rough;
   void main(){
     vec2 xz=position.xz;
     xz*=75.+420.*xz*xz+14800.*xz*xz*xz*xz*xz*xz;
     vec4 world=modelMatrix*vec4(xz.x,0.,xz.y,1.);
-    vec2 wind=world.xz-vec2(0.,time*shipSpeed);
-    swell=sin(dot(wind,vec2(.061,.094))+time*.76)+.42*cos(dot(wind,vec2(-.112,.17))+time*.95);
-    world.y+=(.22+rough*.88)*swell;
+    vec2 wind=current49(world.xz-vec2(0.,time*shipSpeed));
+    vec2 axisA=vec2(.061,.094),axisB=vec2(-.112,.17);
+    float a=dot(wind,axisA)+time*.76,b=dot(wind,axisB)+time*.95;
+    float amplitude=(.22+rough*.88)*(1.-smoothstep(157.,430.,length(xz)));
+    swell=sin(a)+.42*cos(b);
+    gradient49=amplitude*(-axisA*cos(a)+.42*axisB*sin(b));
+    world.y+=amplitude*swell;
     p=world.xyz;
     gl_Position=projectionMatrix*viewMatrix*world;
   }`,
       fragmentShader:
-        shadowCode +
+        shadowCode + flow49 + glint49 +
         `varying vec3 p;
   varying float swell;
+  varying vec2 gradient49;
   uniform float time,shipSpeed,night,rough,flash;
   uniform vec3 shadowRoot;
   uniform vec3 sun,haze,sunlit42;
@@ -1885,19 +1901,22 @@ function seaAndSky(scene, c, limit) {
     vec3 toSea=p-cameraPosition;
     float d=length(toSea);
     vec3 beam=toSea/d;
-    vec2 q=p.xz-vec2(0.,time*shipSpeed);
+    vec2 q=current49(p.xz-vec2(0.,time*shipSpeed));
+    vec2 pixel=fwidth(p.xz);
+    float resolved49=1.-smoothstep(.38,5.9,max(pixel.x,pixel.y));
     mat2 crossSea=mat2(.84,.5426,-.5426,.84);
     vec3 waves=texture2D(sea,(q+vec2(-2.,3.)*time)/940.).rgb;
     vec3 ripples=texture2D(sea,crossSea*(q+vec2(1.21,1.3)*time)/184.).rgb;
-    vec3 noise=texture2D(sea,q/46.+.003*time).rgb;
-    vec2 slope=(waves.rg-.5)*.39+((ripples.rg-.5)*crossSea)*.29+(noise.rg-.5)*.12;
-    slope=slope*(.8+rough*1.23);
+    vec3 noise=texture2D(sea,q/37.+.003*time+.031*(ripples.rg-.5)).rgb;
+    vec2 slope=(waves.rg-.5)*.39+((ripples.rg-.5)*crossSea)*.29+(noise.rg-.5)*(.17*resolved49);
+    float glitter49=clamp(.18+.51*rough+.33*(waves.g-ripples.r),.065,.95);
+    slope=gradient49+slope*(.8+rough*1.09);
     vec3 N=normalize(vec3(slope.x,1.,slope.y));
     vec3 R=reflect(beam,N);
     float fresnel=pow(1.-clamp(dot(-beam,N),0.,1.),3.);
     vec2 uv=vec2(fract(atan(R.z,-R.x)/6.2831853),1.-acos(clamp(abs(R.y),0.,1.))/3.1415926);
     vec3 light=texture2D(sky,uv).rgb;
-    float disk=pow(max(0.,dot(R,sun)),265.)*sunlit42.z;
+    float disk=glint49(R,sun,glitter49,resolved49)*sunlit42.z;
     vec3 deep=night*vec3(.005,.052,.087)*(1.08+.95*waves.b+.67*slope.y);
     vec3 water=mix(deep,light,.035+fresnel*.58)+mix(vec3(1.,.83,.58),vec3(.43,.62,.94),rough)*disk*night*1.37;
     float foam=smoothstep(.08,.35,slope.x)*smoothstep(.15,.83,swell+.2*noise.b)*rough;
@@ -1905,21 +1924,24 @@ function seaAndSky(scene, c, limit) {
     // Twin propeller wash with a widening turbulent centre and V bow waves.
     float trail=max(0.,p.z);
     float bow=p.z+300.;
-    float x=p.x-5.+min(0.,p.z)*.067;
+    // The propeller wash advects sideways over the time since it
+    // left the transom. Keep bow, hull shadow and lights on the ship.
+    float hullX=p.x-5.+min(0.,p.z)*.067;
+    float x=hullX-tide49.x*min(95.,trail/max(1.,shipSpeed+tide49.y));
     float noiseAmp=waves.r+ripples.g+noise.b-.9;
     float breakwater=abs(x+2.*noiseAmp);
     float edge=abs(breakwater-(18.+max(bow,0.)*.132+7.*noiseAmp));
     float crest=(1.-smoothstep(0.,7.+.01*trail,edge))*exp(-.0022*abs(bow));
     float wash=(1.-smoothstep(.35,1.,breakwater/(24.+trail*.092+4.*noiseAmp)))*exp(-.0033*trail)*smoothstep(-20.,15.,p.z);
     float wake=clamp((crest+wash)*smoothstep(-6.,7.,bow)*(.57+noiseAmp*.57),0.,1.);
-    float shade=1.-.59*(1.-smoothstep(17.,47.,abs(x-7.)))*smoothstep(-317.,-288.,p.z)*(1.-smoothstep(-5.,30.,p.z));
+    float shade=1.-.59*(1.-smoothstep(17.,47.,abs(hullX-7.)))*smoothstep(-317.,-288.,p.z)*(1.-smoothstep(-5.,30.,p.z));
     water=mix(water,vec3(.64,.84,.91)*night,wake)*shade;
     if(shadowRoot.y<45.&&length(p.xz-shadowRoot.xz)<285.)
      water*=1.-.41*fighterShade(p,.0011,1.2)*(1.-smoothstep(18.,45.,shadowRoot.y));
     float glint=exp(-max(.0,p.z)*.009)*smoothstep(-10.,8.,p.z);
-    float wavering=abs(x+5.+slope.x*31.+5.*(noise.b-.5));
+    float wavering=abs(hullX+5.+slope.x*31.+5.*(noise.b-.5));
     float track=exp(-wavering*.085)*glint*rough;
-    water+=vec3(.115,.028,.011)*track+vec3(.09,.11,.14)*glint*rough*exp(-.21*abs(x-15.+18.*slope.y));
+    water+=vec3(.115,.028,.011)*track+vec3(.09,.11,.14)*glint*rough*exp(-.21*abs(hullX-15.+18.*slope.y));
     water+=vec3(.058,.086,.14)*flash*(.58+.68*fresnel);
     gl_FragColor=vec4(mix(water,haze*(1.+2.18*flash),smoothstep(rough>.75?220.:2900.,rough>.75?4100.:13500.,d)),1.);
     #include <colorspace_fragment>
@@ -1960,6 +1982,7 @@ function seaAndSky(scene, c, limit) {
       ocean.position.x = cam.position.x
       ocean.position.z = cam.position.z
       uniforms.time.value = time
+      advanceTide49(dome,time)
     },
     dispose() {
       alive = false

@@ -99,6 +99,12 @@ function register(m,d,reg){
   m.altitude=(u,v)=>{
     const h=altitude(x+u*cos+v*sin,z-u*sin+v*cos)
     const side=Math.abs(u),edge=Math.max(side-220,-v-80,v-d.source.lengthM-80)
+    // In mountainous terrain the registered runway used to stamp a second
+    // flat channel through the already graded ground and the far mountains.
+    if(m.mountain49 && v>d.source.lengthM+520){
+      return Math.min(h,Math.max(0,side-215)*.95+(v-d.source.lengthM-520)*.032+
+        Math.max(0,v-7488)*.66)
+    }
     return Math.min(h*Math.max(0,Math.min(1,edge/300)),Math.max(0,-v*.033-9)+Math.max(0,side-215)*.95)
   }
   m.cover=Uint8Array.from(m.cover,(_,i)=>m.ground((i%384-191.5)*40,(Math.floor(i/384)-191.5)*40))

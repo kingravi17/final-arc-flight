@@ -164,8 +164,9 @@ void main(){
    float rise47=separation47(z,texture2D(zbuffer,coord+across47).r,range)+
                 separation47(z,texture2D(zbuffer,coord-across47).r,range);
    float cavity47=smoothstep(.19,3.18,max(0.,side47)+max(0.,rise47));
-   float scale47=1.-smoothstep(365.,660.,range);
-   col*=1.-cavity47*scale47*groundDetail47*.285;
+   float scale47=1.-smoothstep(465.,660.,range);
+   // Warm sun bounce falls away faster than blue skylight in creases.
+   col*=vec3(1.)-cavity47*scale47*groundDetail47*vec3(.352,.329,.285);
  }
  vec2 s=hazePixel*(1.65-.42*dark);
  vec4 small=texture2D(air,coord);

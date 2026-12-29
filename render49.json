@@ -1,0 +1,61 @@
+{
+  "version": "49.1",
+  "bake_sha256": "fbc354b071572bc0c4e0de01cff815dd7ea45ba61d44052ae49c7274f8aa44a8",
+  "source": {
+    "version": "47.1",
+    "device": "cuda:0",
+    "gpu": true,
+    "source_size": 2048,
+    "device_name": "Tesla T4",
+    "files": {
+      "fields47.webp": "9aaed98c57a1f1a23f83110d36572837d0e2e45cee8f75b492c00a6f265630fe",
+      "relief47.webp": "54334270ff640c025a8745e961997a39e5c8b4c74ef24f2643e72addad52bf6c"
+    },
+    "elapsed": 7.81,
+    "source_sha256": "cc32a4b68d3063a71daef8471fa7a73377f41458ec2078792b794f86def4246d",
+    "kernel_version": 1
+  },
+  "blender": "4.5.6 LTS",
+  "engine": "CYCLES",
+  "threads": 2,
+  "samples": 5,
+  "surfaces": [
+    {
+      "material": "asphalt",
+      "faces": 1296,
+      "seconds": 4.41
+    },
+    {
+      "material": "concrete",
+      "faces": 1296,
+      "seconds": 4.3
+    },
+    {
+      "material": "scree",
+      "faces": 88804,
+      "seconds": 5.11
+    },
+    {
+      "material": "scrub",
+      "faces": 21904,
+      "seconds": 4.67
+    }
+  ],
+  "images": [
+    {
+      "file": "land49.webp",
+      "size": 2048,
+      "bytes": 972424,
+      "quality": 85,
+      "sha256": "b15c237b39a8ec73a2ad5672d4d577aa62f25f52e9edb81684bfd82292851a5b"
+    },
+    {
+      "file": "land49-1.webp",
+      "size": 1024,
+      "bytes": 265778,
+      "quality": 85,
+      "sha256": "033388e6c2666eb2079373c429771b4ca823c016c29e74ee7a3ac74ddd1f272e"
+    }
+  ],
+  "total_seconds": 28.94
+}

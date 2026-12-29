@@ -164,7 +164,7 @@ const download45=new Map()
 export function sheet45(name){return sheets45.get(name)}
 export function incoming45(name){return download45.get(name)}
 export function load45(name){
-  if(!['ground45','facades45','photo46','close47'].includes(name))throw Error('Unknown scenery sheet')
+  if(!['ground45','facades45','photo46','close47','land49'].includes(name))throw Error('Unknown scenery sheet')
   if(sheets45.has(name))return Promise.resolve(sheets45.get(name))
   if(download45.has(name))return download45.get(name)
   const tier=sourceTier45()
@@ -201,6 +201,7 @@ export function prepareTerrain(c) {
   if (c?.a?.id && usesParcels27(c)) jobs.push(prepareParcels27())
   const onLand=!!c?.a?.id&&!c.carrier&&!c.hudson
   if(onLand){
+    if(c.erosion42!==false)jobs.push(load45('land49'))
     jobs.push(load45('facades45'),load45('photo46'))
     // This refinement can arrive during flight on a slow connection.
     load45('close47')

@@ -1,7 +1,7 @@
 import {centres45,metro45} from './metro45.js'
 // Airport and city surveys meet on the same world lattice as the rolling
 // diversion mesh. Outside both patches the relief remains illustrative.
-const edge = 7680, pitch = 192, half = 58, stride = 2*half+1
+const edge = 7680, pitch = 192
 const extent = (x,z) => Math.max(Math.abs(x), Math.abs(z))
 const blend = value => {
   const k = Math.max(0, Math.min(1,value))
@@ -82,15 +82,16 @@ export function extendSurvey(a, altitude, ground, city=null) {
 export function fringeGrid(c) {
   const limit = c.route && c.geo && c.route.sample ? 15360 : c.geo ? edge :
     ['island','coast'].includes(c.a.type) ? 10368 : 8832
+  const half=58,stride=2*half+1
   const vertices = stride*stride
   const positions = new Float32Array(vertices*3)
   const colours = new Float32Array(vertices*3)
   const indices = new Uint16Array((stride-1)**2*6)
   const sea = ['island','coast'].includes(c.a.type)
-  const dry = c.a.type === 'desert'
+  const dry = c.a.type === 'desert'||c.a.id==='IXL'
   const night = c.time === 'Night', dusk = c.time === 'Dusk'
-  const green = dry ? [.53,.36,.19] : [.126,.207,.112]
-  const rock = dry ? [.7,.53,.35] : [.35,.32,.262]
+  const green = c.a.id==='IXL'?[.156,.119,.074]:dry ? [.53,.36,.19] : [.126,.207,.112]
+  const rock = c.a.id==='IXL'?[.25,.177,.112]:dry ? [.7,.53,.35] : [.35,.32,.262]
   const water = [.017,.153,.217]
   const strength = night ? [.06,.085,.21] : dusk ? [.93,.52,.5] : [1,1,1]
   const key = n => ((n%stride)+stride)%stride
@@ -119,7 +120,11 @@ export function fringeGrid(c) {
   let cursor = -half
   function advance(f) {
     updates=0
-    const x=Math.round(f.x/pitch), z=Math.round(f.z/pitch)
+    // Anchor the ring to the airport on mountain finals, giving the
+    // arriving camera over 15 km of forward visibility on the same
+    // 117 x 117 vertex budget. Recenter progressively on diversions.
+    const follow=c.a.type==='mountains'?blend((extent(f.x,f.z)-4700)/8300):1
+    const x=Math.round(f.x*follow/pitch), z=Math.round(f.z*follow/pitch)
     if (cursor<=half && extent(f.x,f.z)<limit-1000) {
       for(let n=0;n<6 && cursor<=half;n++,cursor++)
         for(let i=x-half;i<=x+half;i++)point(i,z+cursor)
@@ -151,7 +156,7 @@ export function fringeGrid(c) {
 
 // One additional draw call only on diversions, using shared typed arrays.
 // Existing releaseScene disposes this mesh and its material on field change.
-export function followTerrain(T,scene,c) {
+export function followTerrain(T,scene,c,coat) {
   if (c.sector===1 || c.carrier) return
   const reach = c.route && c.geo && c.route.sample ? 12500 :
     c.geo?.extended34 && c.a.type === 'mountains' ? -1 : 5080
@@ -176,6 +181,7 @@ export function followTerrain(T,scene,c) {
         mesh.name='Diversion ground'
         mesh.receiveShadow=true
         scene.userData?.metro45?.apply(mesh.material)
+        if(c.a.type==='mountains')coat?.(mesh.material,c)
         mesh.frustumCulled=false
         scene.add(mesh)
       }

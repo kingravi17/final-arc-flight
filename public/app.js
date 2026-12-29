@@ -136,7 +136,7 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.12.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.13.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   const graphics = $('#renderMode')
   if (graphics && !graphics.querySelector('[value="uhd"]') &&
       (!matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory>=8 && Math.min(screen.width,screen.height)>=720)) && (navigator.deviceMemory || 8)>4 &&
@@ -153,6 +153,8 @@ function page(html, root = false) {
     <label>City scenery<select id="online45"><option value="bundled">Included airport & city districts</option><option value="extend">Extend coverage online</option></select></label>
     <p>OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors. Online extension requests surrounding tiles from OpenFreeMap and shares your network address. <a href="credits.html">Map credits</a></p>
     <label>Surface detail<select id="erosion42"><option value="on">Erosion · PBR</option><option value="off">Simple</option></select></label>
+    <label>Texture finish<select id="finish49"><option value="natural">Natural</option><option value="coated">Coated · PVC sheen</option><option value="subtle">Soft grain</option></select></label>
+    <p>Surface detail applies to the ground. Coated adds gloss to painted surfaces. Simple turns off the extra texture layer.</p>
     <p>Auto adapts to frame rate. High uses native desktop resolution up to 4K. UHD renders up to 3840 × 2160 and scales to your screen. Pause to see actual resolution.</p>
     <div class="pair"><label>Pilot replies<select id="replyStyle"><option value="auto">Automatic</option><option value="manual">Manual</option><option value="off">Radio off</option></select></label>
     <label>Cockpit seat<select id="eyeHeight"><option value="normal">Normal</option><option value="high">Raised</option></select></label></div>
@@ -180,6 +182,7 @@ function page(html, root = false) {
     for (const [select, key] of [
       ['#flightGraphics', 'arc.renderMode'],
       ['#erosion42', 'arc.erosion42'],
+      ['#finish49', 'arc.finish49'],
       ['#replyStyle', 'arc-atc'],
       ['#eyeHeight', 'arcEye13'],
     ]) {
@@ -706,7 +709,9 @@ async function launch(c) {
   // launches, including briefings which have no camera picker.
   let finish42=$('#erosion42')?.value
   if(!finish42)try{finish42=localStorage.getItem('arc.erosion42')}catch{}
-  c={...c,online45:$('#online45')?.value==='extend',erosion42:finish42 ? finish42!=='off' : c.erosion42!==false}
+  let finish49=$('#finish49')?.value
+  if(!finish49)try{finish49=localStorage.getItem('arc.finish49')}catch{}
+  c={...c,finish49,online45:$('#online45')?.value==='extend',erosion42:finish42 ? finish42!=='off' : c.erosion42!==false}
   if(!c.practice&&c.date&&custom38(c.date)&&c.seed===daily(c.date,0).seed)
     c={...c,practice:true}
   stopBriefRadio()
@@ -1224,7 +1229,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.12.0'))
+        .then(() => caches.open('final-arc-v33.13.0'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

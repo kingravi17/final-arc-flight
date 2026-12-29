@@ -121,14 +121,24 @@ export function relief48(input,candidates,height,safe,exclude){
  }
  const wallsEnd=ni
  return {rows,records,finish(sites){
-   // Stratified subset of the actual canopy positions. Each crown is a
-   // low irregular mound with its own sunlit side, not a camera-facing card.
-   const total=sites.length/9,step=Math.max(1,total/trees)
-   let count=0
-   for(let j=0;j<total&&count<trees;j+=step){
-     const i=Math.floor(j)*9
+   // Prioritise the same permanent roots even after the tile gains
+   // thousands of infill candidates. Striding by total density previously
+   // replaced every visible crown on promotion. Bucket by location hash
+   // in the worker, with no sorting or per-tree objects.
+   const head=new Uint32Array(512),next=new Uint32Array(sites.length/9)
+   for(let i=0;i<sites.length;i+=9){
+     if(sites[i+6]<3.2)continue
+     const k=(salt(sites[i],sites[i+1])&255)+(sites[i+8]===2?256:0)
+     next[i/9]=head[k]
+     head[k]=i/9+1
+   }
+   let count=0,bucket=0
+   while(count<trees){
+     while(bucket<512&&!head[bucket])bucket++
+     if(bucket===512)break
+     const i=(head[bucket]-1)*9
+     head[bucket]=next[i/9]
      const x=sites[i],z=sites[i+1],ground=sites[i+2],h=sites[i+6],d=sites[i+5]
-     if(h<3.2)continue
      const w=d*(.54+.27*sites[i+7]),seed=salt(x,z),phase=sites[i+7]*Math.PI*2
      const tint=seed%4===1?[.43,.67,.37]:seed%4===2?[.59,.72,.44]:[.524,.67,.487]
      const k=np,tx=2.62+(seed%31)*.008,tz=.136+(seed%37)*.006

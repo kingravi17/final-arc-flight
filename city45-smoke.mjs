@@ -11,18 +11,21 @@ const browser=await chromium.launch({channel:'msedge',headless:true,args:['--ena
 try{
  for(const code of ids){
   const id=code.slice(0,3),wide=code.includes('wide'),mobile=wide||code.includes('phone'),landing=code.includes('land')
-  const page=await browser.newPage({viewport:wide?{width:844,height:390}:mobile?{width:390,height:844}:{width:1280,height:720},
+  const uhd=code.includes('uhd')&&!mobile
+  const page=await browser.newPage({viewport:uhd?{width:3840,height:2160}:wide?{width:844,height:390}:mobile?{width:390,height:844}:{width:1280,height:720},
     deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'})
   await page.route('**/*',route=>route.request().method()==='GET'&&route.request().url().startsWith(origin+'/')?route.continue():route.abort())
   await page.addInitScript(()=>localStorage.setItem('arc-audio','off'))
+  const surface49=new Set()
   const errors=[],tiles=new Set(),textures=new Set(),bakes=new Set(),close=new Set(),distance=new Set()
   page.setDefaultTimeout(130000)
   page.on('pageerror',e=>{console.log('error',e.message);errors.push(e.message)})
-  page.on('console',m=>{if(/shader error|GL_INVALID|INVALID_|context_lost/i.test(m.text())){console.log(m.text().slice(-550));errors.push(m.text().slice(0,70))}})
+  page.on('console',m=>{if(/Flight loading/.test(m.text()))console.log(m.text().slice(0,400));if(/shader error|GL_INVALID|INVALID_|context_lost/i.test(m.text())){console.log(m.text().slice(-550));errors.push(m.text().slice(0,70))}})
   page.on('response',r=>{
     const name=new URL(r.url()).pathname
     if(/v45-\d+-\d+\.bin/.test(name)&&r.ok())tiles.add(name)
     if(name==='/distance48.webp'&&r.ok())distance.add(name)
+    if(/land49(-1)?\.webp/.test(name)&&r.ok())surface49.add(name)
     if(/close47(-1)?\.webp/.test(name)&&r.ok())close.add(name)
     if(/photo46(-1)?\.webp/.test(name)&&r.ok())bakes.add(name)
     if(/(ground|facades)45(-1)?\.webp/.test(name)&&r.ok())textures.add(name)
@@ -30,6 +33,18 @@ try{
   page.on('worker',worker=>console.log(code,'worker',worker.url().split('/').pop()))
   await page.goto(origin+'/#'+(landing?'practice-':'city-')+id)
   assert.equal(await page.locator('#airport option:checked').innerText().then(s=>s.slice(0,3)),id)
+  if(uhd){
+    await page.locator('.preflight summary').click()
+    await page.selectOption('#flightGraphics','high')
+    await page.locator('.preflight summary').click()
+  }
+  if(code.includes('take'))await page.selectOption('#operation',{index:1})
+  if(code.includes('coat')){
+    await page.locator('.preflight summary').click()
+    await page.selectOption('#finish49','coated')
+    assert.equal(await page.evaluate(()=>localStorage.getItem('arc.finish49')),'coated')
+    await page.locator('.preflight summary').click()
+  }
   if(code.includes('night'))await page.selectOption('#light','Night')
   if(code.includes('dusk'))await page.selectOption('#light','Dusk')
   if(code.includes('wet'))await page.selectOption('#wet','Wet')
@@ -92,6 +107,7 @@ try{
   const dimensions=await page.locator('#viewport').evaluate(c=>[c.worldWidth,c.worldHeight,c.getContext('webgl2').getError()])
   console.log(code,'world and GL',dimensions)
   assert.equal(dimensions[2],0)
+  if(uhd)assert.deepEqual(dimensions.slice(0,2),[3840,2160])
   await page.locator('#pause').click()
   const report=await page.locator('#frameReport').innerText()
   console.log(code,'pause',report)
@@ -99,6 +115,7 @@ try{
   assert.equal(textures.size,code.includes('night')?1:2)
   assert.equal(bakes.size,1)
   assert.equal(close.size,1)
+  assert.deepEqual([...surface49],[mobile?'/land49-1.webp':'/land49.webp'])
   assert.equal(distance.size,1,'Kaggle and Blender distant atlas request')
   assert.equal(await page.locator('#viewport').getAttribute('data-path'),'lens')
   assert.deepEqual(errors,[])

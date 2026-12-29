@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {finish49,plate49,surfaceVars49,paving49,sample49} from './surface49.js'
 import {materialMap42} from './material42.js'
 import {wetReflection42, wetUniforms42} from './water42.js'
 
@@ -171,7 +172,7 @@ vec3 patch42(vec2 metres, vec2 cell,vec2 dx,vec2 dy){
 
 // Add texture to the actual 3D paint and shoulders, so their altitude, width
 // and spacing are still defined by the runway model, not a texture stamp.
-export function finishPaving42(material,paint=false){
+export function finishPaving42(material,paint=false,c={}){
   const atlas=materialMap42('paving')
   if(!atlas)return material
   const base=material.onBeforeCompile
@@ -180,6 +181,9 @@ export function finishPaving42(material,paint=false){
   material.onBeforeCompile=function(shader,renderer){
     base.call(this,shader,renderer)
     shader.uniforms.ground42={value:atlas}
+    const solar=surfaceVars49(c,null)
+    shader.uniforms.keyCoat49=solar.sunDir49
+    shader.uniforms.film49={value:finish49(c)*solar.sunPower49.value*(c.wet?1.22:1)}
     shader.vertexShader='varying vec2 feet42;\n'+shader.vertexShader.replace(
       '#include <project_vertex>',
       `vec4 pos42=vec4(transformed,1.);
@@ -188,11 +192,18 @@ export function finishPaving42(material,paint=false){
        #endif
        feet42=(modelMatrix*pos42).xz;
        #include <project_vertex>`)
-    shader.fragmentShader=paving42+'varying vec2 feet42;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader=paving42+'uniform vec3 keyCoat49;uniform float film49;varying vec2 feet42;\n'+shader.fragmentShader.replace(
       '#include <color_fragment>',
       `#include <color_fragment>
        vec2 dx42=dFdx(feet42),dy42=dFdy(feet42);
        float fade42=1.-smoothstep(.05,.45,max(length(dx42),length(dy42)));
+       vec3 viewCoat49=normalize(cameraPosition-vec3(feet42.x,.24,feet42.y));
+       float graze49=pow(clamp(1.-viewCoat49.y,0.,1.),5.);
+       float key49=pow(max(0.,dot(viewCoat49,reflect(-keyCoat49,vec3(0.,1.,0.)))),64.);
+       float coated49=film49*(.3+.7*fade42);
+       ${paint?`diffuseColor.rgb*=1.-coated49*(.18-.11*graze49);
+       diffuseColor.rgb+=vec3(1.,.92,.77)*key49*.34*coated49;`:
+       `diffuseColor.rgb+=coated49*(vec3(.045,.064,.087)*graze49+vec3(.131,.105,.073)*key49);`}
        if(fade42>.001){
          vec3 pavement42=patch42(feet42,vec2(${paint?'1.':'0.'},0.),dx42,dy42);
          vec3 grain42=clamp((pavement42-.216)*${paint?'1.76':'2.26'},vec3(-.62),vec3(.27));
@@ -237,6 +248,7 @@ export function surfaceOptics(terrain, jet, c, profile) {
   if (terrain.surface) {
     const mat = terrain.surface.material
     const paving=materialMap42('paving')
+    const stone49=plate49(c,mat)
     const wet=!!(c.wet&&terrain.water42)
     const packed = new T.CanvasTexture(mat.map.image)
     packed.wrapS = packed.wrapT = T.RepeatWrapping
@@ -261,12 +273,14 @@ export function surfaceOptics(terrain, jet, c, profile) {
         ...vars,
         ...(paving?{ground42:{value:paving}}:{}),
         ...(wet?{...terrain.water42.uniforms,length42:{value:c.a.len}}:{}),
+        ...surfaceVars49(c,stone49),
+        grainMap49:{get value(){return stone49?.map||packed}},
         arcPavement: { value: packed },
         arcMaterial: strength,
         arcDome: { value: terrain.sky.material.map },
       },
       'tarmac' + Number(wet) + ':' + Number(!!paving),
-      'uniform sampler2D arcPavement,arcDome;uniform float arcMaterial;\n'+
+      sample49+'uniform sampler2D grainMap49,arcPavement,arcDome;uniform float arcMaterial;\n'+
         (paving?paving42:'')+(wet?wetUniforms42:''),
       wet?wetReflection42:'',
     )
@@ -288,6 +302,7 @@ export function surfaceOptics(terrain, jet, c, profile) {
        diffuseColor.rgb*=clamp(.996+.74*(asphaltTex.r-.5)+.14*(asphaltTex.b-.5),.67,1.32);
        roughnessFactor=clamp(roughnessFactor+ (asphaltTex.b-.5)*.25 - ${c.wet ? '.27' : '.03'}*asphaltTex.g,.105,.98);
        ${paving?tarmac42:''}
+       ${paving49}
      `,
       )
     }

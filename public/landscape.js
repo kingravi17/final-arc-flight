@@ -1656,7 +1656,7 @@ export function landscape(
       paint.onBeforeCompile = (shader) => {
         shader.fragmentShader = shader.fragmentShader.replace(
           '#include <opaque_fragment>',
-          `diffuseColor.a *= 1.-smoothstep(430.,1180.,gl_FragCoord.w > 0. ? 1./gl_FragCoord.w : 1180.);
+          `diffuseColor.a *= 1.-smoothstep(115.,396.,gl_FragCoord.w > 0. ? 1./gl_FragCoord.w : 396.);
           #include <opaque_fragment>`,
         )
       }
@@ -2813,6 +2813,7 @@ export function landscape(
 // mapped survey into route heights, so a synthetic ring of tall mountains
 // never materialises in front of a departing aircraft.
 
+import {horizon49} from './surface49.js'
 function airportPatch(c, scene, surface, texture, skyMap) {
   const { a, geo, route } = c,
     origin = a.id === route.from.id ? 0 : route.length
@@ -2821,6 +2822,7 @@ function airportPatch(c, scene, surface, texture, skyMap) {
   const base = a.elev * 0.3048
   geology(c, surface, texture)
   const height = (x, z) => geo.altitude(x, -z)
+  height.shade49=horizon49(c)
   const ground = patchGrid(0, 0, 15360, 160, false, height, true)
   scene.add(new T.Mesh(ground, surface))
 

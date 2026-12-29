@@ -121,6 +121,15 @@ export function shoreline42(scene,sun,compact=false){
 
 const inputs=`
 uniform vec4 season42, sun42, wave42, craft42, speed42, touch42, quality42;
+// Along-channel advection is faster in the deep fairway than at the
+// quays. A bounded shear keeps the sheet coherent during replay seeks.
+float channel49(float x){return 1.-smoothstep(421.,641.,abs(x));}
+float downstream49(float x){
+  float sheltered=1.-channel49(x);
+  float t=season42.x;
+  return .61*t-sheltered*18.*(1.-exp(-t*.023))+
+    (.91+1.54*sheltered)*sin(.051*x-.156*t);
+}
 `
 const riverVertex=inputs+`
 varying vec3 arcSurfacePoint, swell42;
@@ -135,7 +144,7 @@ void main(){
   vec2 grid=centre*(1.-abs(r)*r8)+r*(36.+489.*r2+14475.*r8);
   // Positive current transports the crests towards -Z. Components obey
   // omega² = g k. Crossed waves keep the light path from looking striped.
-  vec2 point=grid+vec2(0.,season42.x*.61);
+  vec2 point=grid+vec2(0.,downstream49(grid.x));
   swell42=vec3(0.);
   float resolution=quality42.x*(1.-smoothstep(27.,145.,length(grid-centre)));
   if(resolution>.01){
@@ -214,7 +223,7 @@ void main(){
   float resolved=1.-smoothstep(1.1,14.,span);
   float closeUp=1.-smoothstep(.22,1.9,span);
   vec2 wind=wave42.xy*vec2(1.,-1.);
-  vec2 current=vec2(0.,season42.x*.61);
+  vec2 current=vec2(0.,downstream49(p.x));
   vec2 met=p-current;
   vec2 longWave=textureGrad(waves42,met/194.,dx/194.,dy/194.).rg*2.-1.;
   vec2 q=(met-wind*season42.x*.73)/46.+.18*longWave;
@@ -265,6 +274,9 @@ void main(){
   }
   vec4 edge=textureLod(shore42,shorelineUV42(point.zx),0.);
   float wall=650.-abs(point.x);
+  float depth49=clamp(channel49(point.x)+.066*longWave.x-.13*edge.g,0.,1.);
+  float shear49=(1.-depth49)*depth49*4.;
+  float streak49=smoothstep(.25,.81,.41+longWave.y+fine.x*.49)*shear49;
   float bank=1.-smoothstep(.34,6.7,wall);
   float daylight=1.-edge.r*sun42.w;
   float ambient=1.-.52*edge.g-.24*bank;
@@ -272,8 +284,8 @@ void main(){
   // with the current. The wake agitates the short waves locally.
   float agitation=clamp(.27+dot(longWave,vec2(.76,-.41))+.39*length(small)+
     .54*bow+.17*edge.b-.21*edge.g+.23*wave42.z,0.,1.);
-  float roughness=.115+.103*agitation+.139*(1.-resolved)+.036*(1.-closeUp);
-  slopes*=.73+.52*agitation;
+  float roughness=.107+.111*agitation+.139*(1.-resolved)+.036*(1.-closeUp)+.045*streak49;
+  slopes*=(.73+.52*agitation)*(.73+.27*depth49+.28*streak49);
   vec3 N=normalize(vec3(slopes.x,1.,slopes.y));
   vec3 reflected=reflect(ray,N);
   float rise=clamp(abs(reflected.y),.007,.999);
@@ -283,6 +295,8 @@ void main(){
   float facing=clamp(abs(dot(N,ray)),0.,1.);
   float fresnel=dielectric42(facing)*(1.-.81*roughness);
   vec3 water=mix(vec3(.008,.051,.069),vec3(.026,.129,.145),surfaceNoise);
+  // Silt brightens the shallows while the channel absorbs red.
+  water=mix(water*vec3(.82,.93,1.),vec3(.086,.143,.112)*(1.+.35*longWave.x),.68*(1.-depth49));
   water*=mix(1.,.21,season42.z)*(1.-.32*season42.y)*(.63+.37*daylight);
   vec3 sunTint=mix(vec3(1.,.94,.82),vec3(1.,.57,.268),season42.y);
   sunTint=mix(sunTint,vec3(.53,.73,1.),season42.z);
@@ -307,7 +321,8 @@ void main(){
     smoothstep(.34,.91,surfaceNoise+.19*micro.y);
   vec3 foamTint=mix(vec3(.71,.84,.89),vec3(.79,.71,.66),season42.y);
   foamTint*=mix(1.,.27,season42.z)*(.73+.27*surfaceNoise)*ambient*(.78+.22*daylight);
-  colour=mix(colour,foamTint,clamp(foam+bankFoam+.07*bow,0.,.98));
+  float froth49=streak49*resolved*.21*smoothstep(.65,.94,surfaceNoise);
+  colour=mix(colour,foamTint,clamp(foam+bankFoam+.07*bow+froth49,0.,.98));
   float fog=1.-exp(-pow(range42*season42.w,2.));
   gl_FragColor=vec4(mix(colour,haze42,fog),1.);
   #include <tonemapping_fragment>

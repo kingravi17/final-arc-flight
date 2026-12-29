@@ -10,6 +10,16 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
+## V33.13.0 · Mountain approaches, light and currents
+
+[Try Leh on final](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=practice-IXL) · [Try a low city flight](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-SFO) · [Try the Hudson](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=hudson)
+
+Open **Graphics, ATC radio & cockpit seat** before flight. With **Surface detail** set to **Erosion · PBR**, select **Natural**, **Coated · PVC sheen** or **Soft grain** under **Texture finish**. The selection stays on this device. Coated strengthens grazing reflections on sealed markings and aircraft paint. It has no effect on grip, scoring or brakes. Simple skips the extra texture pass. Auto adapts resolution during flight. Pause to check the current rendering resolution.
+
+The local height survey now casts directional ridge shadows. The mountains beyond the runway use an extended view of the existing terrain grid and a graded departure corridor. The selected map and mission still govern which features are visible. The game uses a mixture of survey data, illustrative relief and procedural materials. Currents, bank shallows and wave reflections are simulated. Near trees and their shadows fade into the view as the aircraft moves. Camera jumps can still unload entire districts.
+
+The [material recipe and render receipt](BAKE49.md) document which Kaggle T4 source maps were used and how Blender Cycles produced the new surfaces. Desktop and mobile use different sizes. Texture sheets cache after a successful first flight. The game can fall back to the previous ground shader on limited connections.
+
 ## V33.12.0 · Distant city detail and street lighting
 
 [Fly San Francisco](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-SFO) for the downtown skyline. The worker fills out distant blocks from additional mapped footprints. The game uses a lighter 3D model for each extra building and tree, while roads keep visible junctions, shadows and shoulders farther into the distance. The [Kaggle T4 and Blender rendering notes](BAKE48.md) document the new texture and its sources.

@@ -1,10 +1,11 @@
 import {width44,runways44} from './runways44.js'
+import {tide49} from './currents49.js'
 import {water42} from './water42.js'
 import {finishPaving42} from './optics16.js'
 import { runwayPaint } from './field14.js'
 import { airside, rubber } from './airside18.js'
 import { skyFor, skyPainter, hasSky, solarVector } from './sky14.js'
-import { woodland, oceanMap, groundFinish42 } from './relief.js'
+import { woodland, oceanMap, seaReflection, groundFinish42 } from './relief.js'
 import { skyline } from './skyline.js'
 import { atmosphere, valley } from './weather.js'
 import { landscape } from './landscape.js'
@@ -22,7 +23,7 @@ function texture(w, h, fn) {
   tex.anisotropy = 4
   return tex
 }
-// The unmapped fallback and inland sheets still use the Phong diffuse map.
+// The inland sheets still use the Phong diffuse map.
 function waterColour(seed) {
   return texture(512, 512, (g, w, h) => {
     const noise = random(seed + 896)
@@ -195,6 +196,8 @@ export function buildWorld(c, scene) {
   }
   skyMap.colorSpace = T.SRGBColorSpace
   skyMap.anisotropy = 1
+  scene.userData.waterSky49 = skyMap
+  tide49(skyMap, c)
   previousSky = { key: skyKey, image: skyMap.image }
   const sky = new T.Mesh(
     new T.SphereGeometry(c.sector === 1 ? 143000 : 12500, 48, 30),
@@ -256,7 +259,7 @@ export function buildWorld(c, scene) {
     })
   // Keep the scenery seed independent of the water texture.
   for (let i = 0; i < 56000; i++) rnd()
-  const water = c.geo && sea ? oceanMap(skyMap) : waterColour(c.seed)
+  const water = sea ? oceanMap(skyMap) : waterColour(c.seed)
   const landMat =
     !c.geo && mat(0xffffff, tile(ground, sea ? 2 : 18, sea ? 5 : 18))
   let ocean
@@ -267,8 +270,8 @@ export function buildWorld(c, scene) {
       ocean = flat(
         0,
         0,
-        21000,
-        21000,
+        24000,
+        24000,
         -3,
         new T.MeshPhongMaterial({
           map: water,
@@ -278,6 +281,8 @@ export function buildWorld(c, scene) {
           specular: 0x779bad,
         }),
       )
+      ocean.userData.coast49 = true
+      ocean.material.onBeforeCompile = shader => seaReflection(shader, skyMap, true, night)
       const width = a.type === 'island' ? 810 : 3500
       flat(0, len / 2, width + 50, len + 215, -1, mat(0xe5c491))
       flat(0, len / 2, width, len + 135, 0, landMat)
@@ -577,7 +582,7 @@ export function buildWorld(c, scene) {
   shoulders.emissive.setHex(c.wet ? 0x1d2126 : 0x121414)
   shoulders.emissiveIntensity = night ? 0.14 : 1
   const runwayWidth=width44(a),edge=runwayWidth*.5-1
-  flat(0, len / 2, runwayWidth+14, len, 0.102, finishPaving42(shoulders))
+  flat(0, len / 2, runwayWidth+14, len, 0.102, finishPaving42(shoulders,false,c))
   const surface = flat(
     0,
     len / 2,
@@ -684,7 +689,7 @@ export function buildWorld(c, scene) {
   batch(
     marks,
     new T.BoxGeometry(),
-    finishPaving42(new T.MeshBasicMaterial({ color: night ? 0xb3c1d7 : 0xffffff }),true),
+    finishPaving42(new T.MeshBasicMaterial({ color: night ? 0xb3c1d7 : 0xffffff }),true,c),
   )
   const digits = texture(512, 512, (g) => runwayPaint(g, a.rwy, rnd))
   flat(
@@ -693,11 +698,11 @@ export function buildWorld(c, scene) {
     20,
     55,
     0.34,
-    finishPaving42(new T.MeshBasicMaterial({ map: digits, transparent: true }),true),
+    finishPaving42(new T.MeshBasicMaterial({ map: digits, transparent: true }),true,c),
   )
   if(runways44[a.id]){
     const reciprocal=texture(512,512,g=>runwayPaint(g,runways44[a.id].far,rnd))
-    const mesh=flat(0,len-70,20,55,.34,finishPaving42(new T.MeshBasicMaterial({map:reciprocal,transparent:true}),true))
+    const mesh=flat(0,len-70,20,55,.34,finishPaving42(new T.MeshBasicMaterial({map:reciprocal,transparent:true}),true,c))
     mesh.rotateZ(Math.PI)
   }
   if (c.zone) {

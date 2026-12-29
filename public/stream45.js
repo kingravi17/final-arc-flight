@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import {district48,makeDistrict48} from './district48.js'
+import {chart49,shadeChart49} from './currents49.js'
 import {register48} from './relief48.js'
 import {detail47,sample47} from './material47.js'
 import {neighbourhood46} from './streets46.js'
@@ -78,7 +79,7 @@ function cityGroups46(data,material){
  }
  return parent
 }
-function painted45(result,night){
+function painted45(result,night,corners,sky){
  const texture=new T.CanvasTexture(result.bitmap)
  texture.flipY=false
  texture.colorSpace=T.SRGBColorSpace
@@ -92,6 +93,11 @@ function painted45(result,night){
  mat.forceSinglePass=true
  const detail=night?null:detail47()
  if(detail)mat.defines={...mat.defines,FA_NEAR47:1}
+ const mask49=sky&&chart49(result.water,corners)
+ if(mask49){
+   mat.defines={...mat.defines,FA_CHART49:1}
+   mat.addEventListener('dispose',()=>mask49.dispose())
+ }
  mat.onBeforeCompile=s=>{
    if(detail)s.uniforms.plates47={value:detail}
    const decl='varying vec2 plot47;\n'
@@ -120,6 +126,7 @@ function painted45(result,night){
     #endif
    `)
  }
+ if(mask49)shadeChart49(mat,sky,mask49)
  const roads=new T.Mesh(model45(result.street),mat)
  roads.name='Mapped streets '+result.key
  roads.renderOrder=-6
@@ -166,7 +173,7 @@ export function streaming45(c,scene,preset){
  const phone=preset==='eco'||matchMedia('(pointer:coarse)').matches||(navigator.deviceMemory||8)<=4
  const online=!!c.online45
  const frame=frame45(m),clip=polygon45(m),active=new Map(),bad=new Map()
- const relief=district48(c)
+ const relief=district48(c,phone)
  const metro=scene.userData.metro45=metroSurface45(c,frame,relief.sheet)
  const runways=[[c.a.rwy,0,0,0,c.a.len,width44(c.a)],...m.others]
  const strip=corners45(-95,-160,95,c.a.len+100)
@@ -220,7 +227,7 @@ export function streaming45(c,scene,preset){
        city.receiveShadow=true
        scene.add(city)
      }
-     const ground=result.street&&result.bitmap?painted45(result,c.time==='Night'):null
+     const ground=result.street&&result.bitmap?painted45(result,c.time==='Night',current.corners,scene.userData.waterSky49):null
      if(ground)scene.add(ground)
      let extra,infill=0,canopies=0
      if(result.district48){
@@ -308,9 +315,10 @@ export function streaming45(c,scene,preset){
      }
      // Keep every solid outline and its collider even under GPU pressure.
      // Only the optional, distant treetops can be trimmed in place.
+     const foliage49=relief.fade49(detail)
      for(const row of active.values())if(row.extra){
        const {wallElements,allElements}=row.extra.userData
-       const count=detail<.75?wallElements:allElements
+       const count=foliage49?allElements:wallElements
        if(row.extra.geometry.drawRange.count!==count)row.extra.geometry.setDrawRange(0,count)
      }
      const v=town.instances

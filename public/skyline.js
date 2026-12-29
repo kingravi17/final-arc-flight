@@ -5,6 +5,7 @@ import { urbanPlanner, kitShape, siteDesign26, siteModel26 } from './architectur
 import { cityKit, localModel, regionalSlot, parcelKey } from './district23.js'
 import { farmland, terrainSource, cityPlates24, terraces25, scrub26, sheet45, incoming45, parcelImage27, usesParcels27, prepareParcels27 } from './surface15.js'
 import * as T from './three.js'
+import {streets49} from './surface49.js'
 import {airportLight37} from './daylight37.js'
 import {materialMap42} from './material42.js'
 import {glazing42} from './erosion42.js'
@@ -3530,6 +3531,7 @@ export function streets(c, surface, texture, contacts,runways) {
       apronMask=max(apronMask,unmarked38);
       taxi=max(taxi,unmarked38);
       #endif
+      ${streets49}
       float occlusion=min(1.,streetInfo.g);
       diffuseColor.rgb*=mix(vec3(1.),vec3(.20,.26,.34),occlusion);
     `,
