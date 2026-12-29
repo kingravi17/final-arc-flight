@@ -163,7 +163,7 @@ export function streaming45(c,scene,preset){
      stats.count+=count
      stats.roads+=result.roads
      stats.tiles=active.size
-     if(stats.tiles>=3)finish()
+     if(stats.tiles>=4)finish()
    }catch(error){
      result.bitmap?.close?.()
      stats.failed++
@@ -204,7 +204,7 @@ export function streaming45(c,scene,preset){
    async start(f){
      if(c.city45)await metro.prepare(f)
      advance(f,true)
-     if(!c.city45||stats.tiles>=3||!job)return
+     if(!c.city45||stats.tiles>=4||!job)return
      return new Promise(resolve=>{ready=resolve;timeout=setTimeout(finish,3600)})
    },
    dispose(){

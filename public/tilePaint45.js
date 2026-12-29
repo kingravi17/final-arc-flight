@@ -81,7 +81,7 @@ function baseLayer(g,n,b,buildings,dry,light,seed){
   ctx.putImageData(image,0,0)
   g.drawImage(micro,0,0,n,n)
 }
-function fields(g,n,b,land,dry,light,seed,outer){
+function fields(g,n,b,land,dry,light,seed,outer,photo){
   const groups=new Map()
   for(const row of land){
     const name=material(row[0])
@@ -93,7 +93,9 @@ function fields(g,n,b,land,dry,light,seed,outer){
     const list=groups.get(name)
     if(!list)continue
     const rgb=pigment(name,dry),water=name==='water'
-    g.globalAlpha=water?1:.78
+    // Satellite imagery already contains the water. A heavy blue fill and
+    // outlines on tile-clipped polygons create straight lines across rivers.
+    g.globalAlpha=water?(photo?.12:1):.78
     g.beginPath()
     for(const [,ring,,holes] of list){
       path(g,ring)
@@ -102,7 +104,7 @@ function fields(g,n,b,land,dry,light,seed,outer){
     g.fillStyle=tint(rgb,light)
     g.fill()
     g.globalAlpha=1
-    if(water){
+    if(water&&!photo){
       g.strokeStyle=tint([115,153,143],light)
       g.lineWidth=b.mpp*1.2;g.globalAlpha=.5
       g.stroke();g.globalAlpha=1
@@ -127,7 +129,7 @@ function fields(g,n,b,land,dry,light,seed,outer){
     }else{
       g.lineWidth=1
       g.strokeStyle=tint(rgb,light,water?1.25:.76)
-      g.globalAlpha=water ? .29 : .38
+      g.globalAlpha=water ? (photo?.13:.29) : .38
       g.beginPath()
       if(water){
         for(let i=0;i<1600;i++){
@@ -235,7 +237,7 @@ export function paint45(data,corners,options={}){
   const light=night?[.24,.30,.40]:dusk?[.93,.78,.68]:[1,1,1]
   if(outer&&!options.photo)baseLayer(g,n,b,buildings,dry,light,seed)
   g.setTransform(...b.matrix)
-  fields(g,n,b,land,dry,light,seed,outer&&!options.photo)
+  fields(g,n,b,land,dry,light,seed,outer&&!options.photo,options.photo)
   roads(g,lanes,b.mpp,night,dusk,light)
   shadows(g,buildings,b.mpp,night,dusk,clamp(+options.shadowX||0,-6,6),clamp(+options.shadowZ||0,-6,6))
   if(data.exclusion45?.length||data.strip45?.length){

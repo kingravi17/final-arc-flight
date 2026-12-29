@@ -1222,7 +1222,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.9.0'))
+        .then(() => caches.open('final-arc-v33.9.0-r2'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

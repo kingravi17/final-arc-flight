@@ -472,6 +472,17 @@ export function mappedMaterial41(c,sky){
         finish=plant41(p,top,type>5.5,blur)*glow;
       }else if(top){
         vec3 cap=roofs41[int(floor(3.99*fract(seed*18.62)))];
+        if(type==1.&&id41.x>17.){
+          // Pale service roofs and plant enclosures. Align the mixed
+          // membrane and walkway bands to the longest edge of each plot.
+          float roofTone45=fract(seed*29.703);
+          float bays45=7.+6.*roofTone45;
+          float shade45=grid41(p.x/bays45,.105,blur/bays45);
+          float walk45=grid41((p.y+3.*seed)/12.,.046,blur/12.);
+          float hvac45=shade45*grid41(p.y/9.5,.22,blur/9.5);
+          cap=mix(vec3(.095,.119,.124),vec3(.47,.435,.366),roofTone45);
+          cap*=1.-.48*hvac45+.29*walk45;
+        }
         if(type==4.)cap=mix(vec3(.136,.13,.113),vec3(.46,.125,.055),seed);
         if(type==2.)cap=mix(vec3(.187,.237,.259),vec3(.62,.614,.588),seed);
         if(near41>.0){
@@ -543,6 +554,39 @@ export function mappedMaterial41(c,sky){
           float light41=pow(max(0.,dot(ray,sun41)),75.)*(1.-night41);
           vec3 close=front41(finish*glow,p,max(local41.z,.05),id41.x,type,seed,ray,fresnel,light41,night41,blur,face41.xz);
           distant=mix(distant,close,near41);
+        }
+        // Keep the character of each tower beyond the fine window LOD.
+        // Metre coordinates preserve floor alignment across all elevations.
+        if(type==1.&&id41.x>17.&&local41.z>1.45){
+          float id45=fract(seed*51.731);
+          float bay45=fract(seed*37.413);
+          float story45=id41.x/max(2.,floor(id41.x/(3.33+.87*bay45)+.5));
+          float width45=local41.z/max(1.,floor(local41.z/(5.2+4.3*bay45)+.5));
+          float tier45=grid41(p.y/story45,.092,blur/story45);
+          float pier45=grid41(p.x/width45,.079,blur/width45);
+          float reveal45=grid41(p.x/width45-.12,.041,blur/width45);
+          float height45=clamp(p.y/id41.x,0.,1.);
+          float face45a=abs(dot(normalize(eye41),face41));
+          float sky45=(1.-face45a)*(1.-face45a);
+          float scale45=1.-smoothstep(.8,2.85,blur);
+          float floor45=1.-smoothstep(.46,1.65,blur);
+          float crown45=smoothstep(id41.x-4.5-blur,id41.x-3.2+blur,p.y);
+          float plant45=grid41(p.y/(story45*12.)-.11,.044,blur/(story45*12.));
+          vec3 stone45=mix(vec3(.32,.28,.245),vec3(.67,.692,.68),bay45);
+          // Warm stone piers, green ribbon glazing, cool vertical fins,
+          // dark bronze mullions, and blue-grey curtain wall with plant bands.
+          vec3 glazing45=id45<.2?vec3(1.23,.98,.82):id45<.4?vec3(.57,1.10,.92):
+            id45<.6?vec3(.82,1.04,1.23):id45<.8?vec3(.93,.65,.48):vec3(.66,.75,.84);
+          float ribs45=id45<.2?max(pier45,grid41(p.x/width45,.155,blur/width45)):
+            id45<.4?.07*pier45:id45<.6?pier45:id45<.8?.39*pier45:.12*pier45;
+          float trim45=id45<.2?.63:id45<.4?.93:id45<.6?.22:id45<.8?.48:.23;
+          float frame45=max(ribs45*scale45,tier45*trim45*floor45);
+          vec3 glass45=distant*glazing45*(.76+.42*height45);
+          glass45+=glow*(.055+.22*sky45)*vec3(.54,.76,.96)*height45;
+          glass45*=1.-.24*reveal45*scale45-.38*plant45*scale45;
+          glass45=mix(glass45,glow*stone45,.86*frame45);
+          glass45=mix(glass45,glow*stone45*.77,crown45*(.27+.64*bay45));
+          distant=mix(distant,glass45,.95-.59*near41);
         }
         finish=distant;
       }

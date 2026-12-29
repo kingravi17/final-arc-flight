@@ -271,7 +271,7 @@ export function fly(c, exit, finish, journal, held = {}) {
     if(c.geo?.stats45){
       const meta=document.createElement('span'),d=c.geo.stats45
       meta.style.display='block'
-      meta.textContent=d.tiles?'3D map · '+d.count.toLocaleString()+' buildings · '+d.tiles+' tiles':
+      meta.textContent=d.tiles?'Streamed · '+d.count.toLocaleString()+' buildings · '+d.tiles+(d.tiles===1?' tile':' tiles'):
         d.failed?'3D map · base survey only':'3D map · airport survey'
       report.append(meta)
     }
