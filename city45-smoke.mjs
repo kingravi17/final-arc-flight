@@ -15,7 +15,19 @@ try{
   const page=await browser.newPage({viewport:uhd?{width:3840,height:2160}:wide?{width:844,height:390}:mobile?{width:390,height:844}:{width:1280,height:720},
     deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'})
   await page.route('**/*',route=>route.request().method()==='GET'&&route.request().url().startsWith(origin+'/')?route.continue():route.abort())
-  await page.addInitScript(()=>localStorage.setItem('arc-audio','off'))
+  await page.addInitScript(()=>{
+    localStorage.setItem('arc-audio','off')
+    window.upload49=[]
+    const gl=WebGL2RenderingContext.prototype
+    for(const method of ['texSubImage2D','texImage2D']){
+      const upload=gl[method]
+      gl[method]=function(...args){
+        const img=args.at(-1)
+        if(/\/land49(-1)?\.webp$/.test(img?.src))window.upload49.push(img.naturalWidth)
+        return upload.apply(this,args)
+      }
+    }
+  })
   const surface49=new Set()
   const errors=[],tiles=new Set(),textures=new Set(),bakes=new Set(),close=new Set(),distance=new Set()
   page.setDefaultTimeout(130000)
@@ -114,6 +126,9 @@ try{
   if(!landing){assert.ok(tiles.size>0);assert.match(report,/[1-9][\d,]* buildings/i)}
   assert.equal(textures.size,code.includes('night')?1:2)
   assert.equal(bakes.size,1)
+  const atlases=await page.evaluate(()=>window.upload49)
+  console.log(code,'Uploaded surface widths',atlases)
+  assert.ok(atlases.includes(mobile?1024:2048))
   assert.equal(close.size,1)
   assert.deepEqual([...surface49],[mobile?'/land49-1.webp':'/land49.webp'])
   assert.equal(distance.size,1,'Kaggle and Blender distant atlas request')

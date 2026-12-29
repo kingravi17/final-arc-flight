@@ -10,7 +10,7 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
-## V33.13.0 · Mountain approaches, light and currents
+## V33.13.1 · Mountain approaches, light and currents
 
 [Try Leh on final](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=practice-IXL) · [Try a low city flight](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-SFO) · [Try the Hudson](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=hudson)
 

@@ -179,7 +179,8 @@ export function valley49(mat,c){
   const state=plate49(c,mat)
   if(!state)return
   const base=mat.onBeforeCompile,key=mat.customProgramCacheKey()
-  mat.customProgramCacheKey=()=>key+':valley49'
+  const peaks=c.a.type==='mountains'
+  mat.customProgramCacheKey=()=>key+':valley49:'+Number(peaks)
   mat.onBeforeCompile=function(s,renderer){
     base.call(this,s,renderer)
     Object.assign(s.uniforms,surfaceVars49(c,state))
@@ -189,7 +190,7 @@ export function valley49(mat,c){
       '#include <begin_vertex>','#include <begin_vertex>\nhill49=position;')
     s.fragmentShader=sample49+'uniform sampler2D hills49;uniform float plateau49;varying vec3 hill49;\n'+s.fragmentShader.replace(
       '#include <color_fragment>',`#include <color_fragment>
-        float shelf49=smoothstep(55.,860.,hill49.y);
+        ${peaks?`float shelf49=smoothstep(55.,860.,hill49.y);
         vec2 land49=hill49.xz+hill49.y*vec2(.79,.38);
         float span49=length(fwidth(land49));
         if(finish49>0. && hill49.y>2.){
@@ -201,8 +202,32 @@ export function valley49(mat,c){
           float snow49=smoothstep(1640.,1990.,hill49.y+177.*cut49+490.*scale49);
           diffuseColor.rgb*=1.+scale49*finish49*(.47+.47*shelf49);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.67,.71),snow49*plateau49*.72);
-        }`)
-    if(c.vis==='Clear' && c.time!=='Night'){
+        }`:''}`)
+    // The city start can be tens of kilometres from the runway. Shade
+    // the ground after the city mosaic has replaced the survey albedo.
+    s.fragmentShader=s.fragmentShader.replace('#include <alphamap_fragment>',`
+       #include <alphamap_fragment>
+       float projection49=max(.02,length(fwidth(hill49.xz)));
+       float nearCity49=finish49*(1.-smoothstep(3.,14.,projection49));
+       if(nearCity49>.001){
+         vec3 base49=diffuseColor.rgb;
+         float sea49=smoothstep(.007,.045,base49.b-base49.r)*smoothstep(.004,.049,base49.g-base49.r);
+         float grass49=smoothstep(.011,.052,base49.g-base49.r);
+         float lot49=1.-smoothstep(.013,.039,abs(base49.r-base49.b)+abs(base49.r-base49.g));
+         float concrete49=step(.5,lot49)*step(.12,mono49(base49));
+         float street49=step(.5,lot49);
+         vec2 quadrant49=vec2(mix(1.,concrete49,street49),street49);
+         float meters49=mix(54.,16.+4.*concrete49,street49);
+         vec2 parcel49=mat2(.89,.456,-.456,.89)*hill49.xz/meters49;
+         float texture49=mono49(surface49(hills49,quadrant49,parcel49,projection49/meters49));
+         float neutral49=mix(.1813,mix(.0717,.262,concrete49),street49);
+         float variation49=clamp((texture49-neutral49)*mix(2.22,4.36,street49-concrete49),-.27,.26);
+         float weight49=nearCity49*(1.-sea49)*(.89-.26*grass49);
+         diffuseColor.rgb*=1.+variation49*weight49;
+         float sheen49=pow(max(0.,dot(normalize(cameraPosition-hill49),reflect(-sunDir49,vec3(0.,1.,0.)))),44.);
+         diffuseColor.rgb+=vec3(.039,.035,.031)*sheen49*sunPower49*lot49*weight49;
+       }`)
+    if(peaks && c.vis==='Clear' && c.time!=='Night'){
       s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>',`
         vec3 clear49=gl_FragColor.rgb;
         #include <fog_fragment>

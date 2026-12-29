@@ -181,7 +181,7 @@ export function followTerrain(T,scene,c,coat) {
         mesh.name='Diversion ground'
         mesh.receiveShadow=true
         scene.userData?.metro45?.apply(mesh.material)
-        if(c.a.type==='mountains')coat?.(mesh.material,c)
+        coat?.(mesh.material,c)
         mesh.frustumCulled=false
         scene.add(mesh)
       }
