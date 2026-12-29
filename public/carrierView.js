@@ -1,6 +1,7 @@
 // Deck coordinates are metres relative to the stern. Positive Z in the
 // flight model is bow-wards (negative WebGL Z); Y=0 is the mean deck.
 import * as T from './three.js'
+import {bind50} from './finish50.js'
 import {finish49} from './surface49.js'
 import {advanceTide49,tide49,flow49,glint49} from './currents49.js'
 import {fighterMap42,fighterPower42,turbine42,navalPBR42,fighterPBR42,shipPBR42} from './fighterFinish42.js'
@@ -388,6 +389,11 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure, cap, pr
     `
    ${fighterPBR42}
    rgb+=key*litGGX(n,sunDir,V,.216)*nl*.097*coat49;
+   // A muted, sealed finish remains diffuse at normal incidence.
+   float panel50=clamp((A.y+.39)*1.8,0.,1.);
+   vec3 horizon50=skyLookup(R,3.52);
+   rgb=mix(rgb,horizon50,coat49*(.017+.094*fresnel)*(.38+.62*panel50));
+   rgb+=key*pow(max(0.,dot(R,sunDir)),93.)*nl*coat49*.18;
   `,
     true,
   )
@@ -1910,7 +1916,8 @@ function seaAndSky(scene, c, limit) {
     vec3 noise=texture2D(sea,q/37.+.003*time+.031*(ripples.rg-.5)).rgb;
     vec2 slope=(waves.rg-.5)*.39+((ripples.rg-.5)*crossSea)*.29+(noise.rg-.5)*(.17*resolved49);
     float glitter49=clamp(.18+.51*rough+.33*(waves.g-ripples.r),.065,.95);
-    slope=gradient49+slope*(.8+rough*1.09);
+    vec3 waterDetail50=currentNormal50(q+vec2(-.763,1.49)*time,max(pixel.x,pixel.y));
+    slope=gradient49+slope*(.8+rough*1.09)+waterDetail50.xy*(.71+rough);
     vec3 N=normalize(vec3(slope.x,1.,slope.y));
     vec3 R=reflect(beam,N);
     float fresnel=pow(1.-clamp(dot(-beam,N),0.,1.),3.);
@@ -1935,7 +1942,7 @@ function seaAndSky(scene, c, limit) {
     float wash=(1.-smoothstep(.35,1.,breakwater/(24.+trail*.092+4.*noiseAmp)))*exp(-.0033*trail)*smoothstep(-20.,15.,p.z);
     float wake=clamp((crest+wash)*smoothstep(-6.,7.,bow)*(.57+noiseAmp*.57),0.,1.);
     float shade=1.-.59*(1.-smoothstep(17.,47.,abs(hullX-7.)))*smoothstep(-317.,-288.,p.z)*(1.-smoothstep(-5.,30.,p.z));
-    water=mix(water,vec3(.64,.84,.91)*night,wake)*shade;
+    water=mix(water,vec3(.64,.84,.91)*night,max(wake,.22*waterDetail50.z*rough))*shade;
     if(shadowRoot.y<45.&&length(p.xz-shadowRoot.xz)<285.)
      water*=1.-.41*fighterShade(p,.0011,1.2)*(1.-smoothstep(18.,45.,shadowRoot.y));
     float glint=exp(-max(.0,p.z)*.009)*smoothstep(-10.,8.,p.z);
@@ -1950,6 +1957,7 @@ function seaAndSky(scene, c, limit) {
     0,
     -18,
   )
+  bind50(ocean.material,c)
   ocean.frustumCulled = false
   return {
     dome,

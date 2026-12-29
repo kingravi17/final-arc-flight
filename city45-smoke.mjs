@@ -11,19 +11,21 @@ const browser=await chromium.launch({channel:'msedge',headless:true,args:['--ena
 try{
  for(const code of ids){
   const id=code.slice(0,3),wide=code.includes('wide'),mobile=wide||code.includes('phone'),landing=code.includes('land')
-  const uhd=code.includes('uhd')&&!mobile
+  const native=code.includes('native')&&!mobile
+  const uhd=native||code.includes('uhd')&&!mobile
   const page=await browser.newPage({viewport:uhd?{width:3840,height:2160}:wide?{width:844,height:390}:mobile?{width:390,height:844}:{width:1280,height:720},
     deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'})
   await page.route('**/*',route=>route.request().method()==='GET'&&route.request().url().startsWith(origin+'/')?route.continue():route.abort())
   await page.addInitScript(()=>{
     localStorage.setItem('arc-audio','off')
-    window.upload49=[]
+    window.upload49=[];window.life50=[]
     const gl=WebGL2RenderingContext.prototype
     for(const method of ['texSubImage2D','texImage2D']){
       const upload=gl[method]
       gl[method]=function(...args){
         const img=args.at(-1)
-        if(/\/land49(-1)?\.webp$/.test(img?.src))window.upload49.push(img.naturalWidth)
+        if(/\/land50(-1|-4)?\.webp$/.test(img?.src))window.upload49.push(img.naturalWidth)
+        if(/\/life50(-1|-4)?\.webp$/.test(img?.src))window.life50.push(img.naturalWidth)
         return upload.apply(this,args)
       }
     }
@@ -37,7 +39,7 @@ try{
     const name=new URL(r.url()).pathname
     if(/v45-\d+-\d+\.bin/.test(name)&&r.ok())tiles.add(name)
     if(name==='/distance48.webp'&&r.ok())distance.add(name)
-    if(/land49(-1)?\.webp/.test(name)&&r.ok())surface49.add(name)
+    if(/land50(-1|-4)?\.webp/.test(name)&&r.ok())surface49.add(name)
     if(/close47(-1)?\.webp/.test(name)&&r.ok())close.add(name)
     if(/photo46(-1)?\.webp/.test(name)&&r.ok())bakes.add(name)
     if(/(ground|facades)45(-1)?\.webp/.test(name)&&r.ok())textures.add(name)
@@ -47,9 +49,11 @@ try{
   assert.equal(await page.locator('#airport option:checked').innerText().then(s=>s.slice(0,3)),id)
   if(uhd){
     await page.locator('.preflight summary').click()
-    await page.selectOption('#flightGraphics','high')
+    await page.selectOption('#flightGraphics',native?'uhd':'high')
     await page.locator('.preflight summary').click()
   }
+  if(code.includes('straight'))await page.selectOption('#entry50','straight')
+  if(code.includes('visual'))await page.selectOption('#entry50','visual')
   if(code.includes('take'))await page.selectOption('#operation',{index:1})
   if(code.includes('coat')){
     await page.locator('.preflight summary').click()
@@ -68,6 +72,32 @@ try{
     await page.waitForFunction(()=>document.querySelector('#viewport')?.worldWidth&&document.getElementById('loading').hidden)
     if(!landing)await page.waitForFunction(()=>/CITY FLIGHT|OSM|PULL UP/.test(document.querySelector('#airPhase')?.textContent+' '+document.querySelector('#airPrompt')?.textContent),null,{timeout:11000})
     await page.waitForTimeout(2600)
+    if(code.includes('bank')){
+      const check=async(name)=>{
+        console.log(name,await page.locator('#airPhase').textContent(),await page.locator('#airPrompt').textContent())
+        await page.screenshot({path:join(out,code+'-'+name+'.jpg'),quality:96})
+      }
+      assert.match(await page.locator('#airPhase').textContent(),/VALLEY ENTRY/)
+      await check('entry')
+      await page.waitForFunction(()=>document.querySelector('#airPrompt').textContent.includes('RED ROOF'),null,{timeout:60000})
+      await page.waitForTimeout(3900)
+      await check('roof')
+      await page.waitForFunction(()=>document.querySelector('#airPhase').textContent.includes('LEFT TURN'),null,{timeout:30000})
+      await check('left')
+      await page.keyboard.down('ArrowLeft')
+      await page.waitForTimeout(2100)
+      await page.keyboard.up('ArrowLeft')
+      await check('bank')
+      await page.locator('#gear').click()
+      await page.waitForTimeout(2600)
+    }
+    if(code.includes('turn')){
+      for(const [name,ms] of [['entry',0],['roof',22200],['cue',8300]]){
+        await page.waitForTimeout(ms)
+        console.log(name,await page.locator('#airPrompt').textContent())
+        await page.screenshot({path:join(out,code+'-'+name+'.jpg'),quality:94})
+      }
+    }
     if(code.includes('sample')){
       const first=tiles.size
       // Count actual finished main scene draws too. A browser may deliver
@@ -128,9 +158,10 @@ try{
   assert.equal(bakes.size,1)
   const atlases=await page.evaluate(()=>window.upload49)
   console.log(code,'Uploaded surface widths',atlases)
-  assert.ok(atlases.includes(mobile?1024:2048))
+  assert.ok(atlases.includes(mobile?1024:native?4096:2048))
+  assert.ok((await page.evaluate(()=>window.life50)).includes(mobile?1024:native?4096:2048))
   assert.equal(close.size,1)
-  assert.deepEqual([...surface49],[mobile?'/land49-1.webp':'/land49.webp'])
+  assert.deepEqual([...surface49],[mobile?'/land50-1.webp':native?'/land50-4.webp':'/land50.webp'])
   assert.equal(distance.size,1,'Kaggle and Blender distant atlas request')
   assert.equal(await page.locator('#viewport').getAttribute('data-path'),'lens')
   assert.deepEqual(errors,[])

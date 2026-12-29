@@ -145,7 +145,23 @@ export function massing47(streams,ring,sign,x,z,ground,low,area,high,style,plot,
     else indices.push(i,i+2,i+1)
   }
   const bottom=low-ground
-  let full=high
+  let full=high,deck50
+  // Keep a verified clear circle on a flat roof section. Never assume the
+  // centre of a roof is the centre of the building after a setback. Reject
+  // non-kernel centroids and narrow ledges instead of bridging a roof break.
+  function stand(p,h){
+    let u=0,v=0
+    for(const a of p){u+=a.x;v+=a.y}
+    u/=p.length;v/=p.length
+    let radius=9
+    for(let j=0;j<p.length;j++){
+      const a=p[j],b=p[(j+1)%p.length],dx=b.x-a.x,dz=b.y-a.y
+      const gap=sign*((v-a.y)*dx-(u-a.x)*dz)/Math.hypot(dx,dz)
+      if(!(gap>1.9))return
+      radius=Math.min(radius,gap)
+    }
+    if(!deck50||radius>deck50[3])deck50=[u,v,ground+h,radius]
+  }
   if(kind==='mono'){
     // A single planar fall, even on a skewed lot. No added triangles.
     const dir=bias>.5?1:-1
@@ -171,6 +187,7 @@ export function massing47(streams,ring,sign,x,z,ground,low,area,high,style,plot,
       pitch(a,c,d,full,high,high,finish)
     }
     cap(core,high)
+    stand(core,high)
   }else if(kind==='ridge'||kind==='terrace'||kind==='steps'||kind==='monitor'){
     // Cross-cut a real quadrilateral. Ridge orientation follows the long
     // axis, while a stepped house opens onto its long or its short side.
@@ -201,6 +218,7 @@ export function massing47(streams,ring,sign,x,z,ground,low,area,high,style,plot,
         const finish=monitor?(j===1?6.2:style):lo===high?style:terrace
         for(const pt of [p,q,s,t])deckVertex(pt,lo,0,1,0,finish)
         quad(i)
+        if(!monitor&&(!steps||j===0))stand([p,q,s,t],lo)
         if(j){
           const h=heights[j-1]
           if(lo>h)wall(t,p,h,lo,lo)
@@ -243,7 +261,8 @@ export function massing47(streams,ring,sign,x,z,ground,low,area,high,style,plot,
       else wall(a,b,base,high,high)
     }
     cap(core,top)
+    stand(core,top)
   }
-  return {kind,cost,wall:full}
+  return {kind,cost,wall:full,deck50}
 }
 

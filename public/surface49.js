@@ -1,5 +1,5 @@
 import * as T from './three.js'
-import {sheet45, incoming45} from './surface15.js'
+import {sheet45, incoming45,sheetName50,load45} from './surface15.js'
 import {airportLight37} from './daylight37.js'
 
 // Film strength controls finish and micro-contrast only. Flight friction,
@@ -10,13 +10,15 @@ export const finish49 = c => c.erosion42===false ? 0 :
 // One GPU allocation shared by runway, projected streets, and geology.
 // Ground programs already use all 16 samplers on some phones, so substitute
 // the original scree binding in-place only after a complete atlas is ready.
-let active
+const plates50=new Map()
 export function plate49(c,material) {
   if(!finish49(c))return null
-  const source=sheet45('land49')||incoming45('land49')
+  const id=sheetName50(c,'land50')
+  const source=sheet45(id)||incoming45(id)||(typeof Image!=='undefined'&&!c.overflight?load45(id):null)
   if(!source)return null
-  if(!active){
-    const state=active={users:0,map:null}
+  if(!plates50.has(id)){
+    const state={users:0,map:null}
+    plates50.set(id,state)
     Promise.resolve(source).then(image=>{
       if(!image || !state.users)return
       const map=new T.CanvasTexture(image)
@@ -25,13 +27,13 @@ export function plate49(c,material) {
       state.map=map
     })
   }
-  const state=active
+  const state=plates50.get(id)
   state.users++
   const dispose=()=>{
     material.removeEventListener('dispose',dispose)
     if(!--state.users){
       state.map?.dispose()
-      active=null
+      plates50.delete(id)
     }
   }
   material.addEventListener('dispose',dispose)
@@ -199,7 +201,11 @@ export function valley49(mat,c){
           vec3 crags49=surface49(hills49,vec2(0.),flank49/740.,span49/740.);
           vec3 soil49=surface49(hills49,vec2(0.),mat2(.87,.49,-.49,.87)*land49/165.,span49/165.);
           float scale49=clamp((mono49(crags49)-.1665)*2.74+(mono49(soil49)-.1665)*1.73,-.43,.38);
-          float snow49=smoothstep(1640.,1990.,hill49.y+177.*cut49+490.*scale49);
+          float snow49=smoothstep(1530.,1890.,hill49.y+177.*cut49+490.*scale49);
+          float strata50=hill49.y+.029*land49.x+146.*scale49;
+          float vein50=pow(.5+.5*sin(strata50*.089),6.);
+          float slash50=pow(.5+.5*cos(land49.y*.018+scale49*3.7+hill49.y*.003),3.);
+          scale49=clamp(scale49*1.47+.18*slash50-.21*vein50,-.56,.62);
           diffuseColor.rgb*=1.+scale49*finish49*(.47+.47*shelf49);
           diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.62,.67,.71),snow49*plateau49*.72);
         }`:''}`)
@@ -231,7 +237,7 @@ export function valley49(mat,c){
       s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>',`
         vec3 clear49=gl_FragColor.rgb;
         #include <fog_fragment>
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,clear49,.37*smoothstep(130.,950.,hill49.y));`)
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,clear49,.62*smoothstep(130.,950.,hill49.y)*(1.-smoothstep(15800.,28200.,length(hill49-cameraPosition))));`)
     }
   }
 }

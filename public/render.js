@@ -1,3 +1,5 @@
+import {horizonMesh50} from './range50.js'
+import {dressVillage50,prepareLife50,glaze50} from './finish50.js'
 import {valley49} from './surface49.js'
 import {advanceTide49} from './currents49.js'
 import {flyoverPose,flyoverCamera} from './flyover38.js'
@@ -8,6 +10,7 @@ import {shadowSlopes37,drift37} from './daylight37.js'
 import { lightRig } from './light16.js'
 import { hangarLight, surfaceOptics } from './optics16.js'
 import { meter, pixelBudget } from './performance15.js'
+import { valleyGates50,arrival50 } from './leh50.js'
 import { predictedGate } from './missions.js'
 import { streaks, cap } from './rain14.js'
 import {materialQuality42} from './material42.js'
@@ -232,11 +235,16 @@ function build(c, key, preset) {
   clearDeck()
   clearLand()
   const scene = new T.Scene()
+  terrainMaps.materialTier50(c,preset)
   scene.userData.uhd44=preset==='uhd'
   if (c.sortie?.scene) scene.userData.ops26 = c.sortie.scene(T,scene,c)
   const terrain = buildWorld(c, scene),
     profile = airframe(c),
     jet = airliner(profile, c, preset)
+  dressVillage50(scene,c)
+  glaze50(jet,c,terrain.sky?.material?.map)
+  if(c.geo)c.geo.lehDistrict50=scene.userData.leh50
+  if(c.erosion42!==false&&preset!=='eco')horizonMesh50(T,scene,c,valley49,mobileInput?.matches)
   hangarLight(scene, terrain.sky, c)
   if (terrain.surface) terrain.surface.material.envMap = scene.environment
   jet.scale.set(profile.span, 1, profile.length)
@@ -353,6 +361,7 @@ function build(c, key, preset) {
   level = {
     fringe: c.hudson ? null : followTerrain(T, scene, c, valley49),
     districts: c.camera44 || c.overflight ? null : streaming45(c,scene,preset),
+    valley50: valleyGates50(T,scene,c),
     optics: surfaceOptics(terrain, jet, c, profile),
     rig: lightRig(scene, c, engine, terrain, jet, preset),
     mist: c.wet && c.sector !== 1 ? sprayTexture() : null,
@@ -381,6 +390,7 @@ export function sceneKey(c) {
     c.mission?.index ?? -1,
     c.sortie?.id || '',
     c.sortie?.initial?.surfaceSeed33 ?? '',
+    c.leh50 || '',
     c.erosion42===false ? 'simple' : c.finish49||'natural',
     c.sector ?? 0,
     c.route?.to?.id || '',
@@ -431,6 +441,8 @@ export function settleFrame(gl, nextFrame = requestAnimationFrame) {
 }
 
 export async function prepareFlight(c, f, preset, notify) {
+  terrainMaps.materialTier50(c,preset)
+  prepareLife50(c)
   if(c.hudson && disabled)throw Error('WebGL 2 required')
   if (c.carrier) {
     if (disabled) throw Error('WebGL 2 required')
@@ -618,6 +630,7 @@ export function draw(
     // The cockpit has independent switches, yoke and glass displays.
     // Exterior animation can restart directly from the current flight state.
     if (jet.visible || f.impact) jet.userData.update(f)
+    level.valley50?.(f,hero)
     level.rings.forEach((ring, i) => {
       ring.visible = i >= (f.passed || 0) && f.z < c.gates[i].z + 1
       ring.material.opacity = i === (f.passed || 0) ? 0.93 : 0.36
@@ -793,6 +806,8 @@ export function draw(
         // geometry beneath the aircraft. Ease to the normal approach
         // framing when lowering the gear or reaching the final corridor.
         y + 5 + distance * (0.214 + lift + 0.29 * climb +
+          // Hold the landmark above the left wing until the pre-turn cue.
+          (arrival50(c) ? (aspect<1?.092:.062)*clamp((-f.z-4350)/1000) : 0) +
           (c.cityPass46 && !f.ground ? (aspect<1?.245:.18)*(1-(f.gear||0))*
             clamp((Math.hypot(x,z)-4600)/1800) : 0)),
         z + Math.cos(a) * distance,
@@ -805,7 +820,7 @@ export function draw(
     }
     if(c.hudson && f.ground && view===1)camera.position.y=Math.max(1.35,camera.position.y-f.hullDrop)
     if (!hero && view === 0 && !f.impact) c.sortie?.chase?.(camera,f,aspect,orbit,lift)
-    camera.far = c.sector === 1 ? 162000 : 15000
+    camera.far = c.sector === 1 ? 162000 : c.geo?.range50 && !c.route ? 33200 : 15000
     terrain.update?.(f)
     ramp?.update(f, hero && (view === 3 || view === 7))
     if (hero && view >= 3) {

@@ -122,7 +122,9 @@ export function bake45(input,buffer){
  if(extra)data.buildings.push(...extra.rows)
  const crowns=treeSites46(input,input.canopy46,height,exclude)
  const basis=city?.records||[]
- const blocks=blockData46(extra?basis.concat(extra.records):basis,data.roads,height,exclude,crowns)
+ // Flat infill has no pre-existing plant. A sloping profile is occupied.
+ if(extra&&input.near)for(const row of extra.records)if(row[7]===row[1])row[5]=false
+ const blocks=blockData46(extra?basis.concat(extra.records):basis,data.roads,height,exclude,crowns,null,input.near)
  const district48=extra?.finish(blocks.trees)
  data.crowns46=blocks.trees
  if(input.near){

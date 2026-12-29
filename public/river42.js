@@ -252,7 +252,9 @@ void main(){
     cos(dot(met,vec2(1.72,.34))+1.8*season42.x+4.1*fine.y));
   vec2 slopes=swell42.xy+vec2(1.,-1.)*
     (tilt*wave42.w+.017*resolved*micro)*wave42.z;
-  float foam=0.;
+  vec3 current50=currentNormal50(met-wind*season42.x*.41,max(length(dx),length(dy)));
+  slopes+=current50.xy*wave42.z;
+  float foam=.038*current50.z;
   float bow=0.;
   if(touch42.x>=0. && touch42.y>.001 && range42<820.){
     vec2 delta=point.xz-craft42.xy;
@@ -440,6 +442,7 @@ export function wake42(f,out){
   return out.set(age,foam,distance,initial)
 }
 
+import {bind50} from './finish50.js'
 export function river42(scene,c){
   if(!c.hudson)return
   const dense=globalThis.matchMedia?.('(pointer:coarse)')?.matches?78:116
@@ -469,6 +472,7 @@ export function river42(scene,c){
     arcGear:{value:0},arcTrace:{value:0},arcDay:{value:night?.125:dawn?.72:1},
   }
   const material=new T.ShaderMaterial({uniforms,vertexShader:riverVertex,fragmentShader:riverFragment})
+  bind50(material,c)
   const mesh=new T.Mesh(high,material)
   mesh.name='Hudson tide'
   mesh.frustumCulled=false

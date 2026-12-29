@@ -231,7 +231,7 @@ export function city38(m,safe,structures,occupied){
    // Detail instances may add plant only to an empty, horizontal deck.
    // Retain the exact elevation sampled above, even on a sloping site.
    // Attached balconies and facade fins must end below an inset storey.
-   records.push([area,high,points,true,meta,!!(plant||pitched||form),roof,form?.wall??high])
+   records.push([area,high,points,true,meta,!!(plant||pitched||form),roof,form?.wall??high,form?.deck50])
    cover.add(key(x,z))
  }
  if(!records.length)return null

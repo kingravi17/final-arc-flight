@@ -94,10 +94,10 @@ function clearCrowns46(trees,buildings,roads){
 
 // Each row holds a pivot, surface height, two unit axes and dimensions.
 // No scene objects or camera state are retained in a district.
-export function blockData46(buildings,roads,height,exclude,trees=[],local){
+export function blockData46(buildings,roads,height,exclude,trees=[],local,furnish50=false){
   const plots=[],ways=[],cross=[]
   const frame=local?.survey44?frame45(local):null
-  for(const [area,h,p,,meta,roofOccupied,roof,wallH=h] of buildings){
+  for(const [area,h,p,,meta,roofOccupied,roof,wallH=h,deck50] of buildings){
     if(area<48||h<3||meta?.base>0)continue
     let x=0,z=0,d=0,cos=1,sin=0,k=0
     for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
@@ -116,7 +116,15 @@ export function blockData46(buildings,roads,height,exclude,trees=[],local){
     const y=roof??height(x,z)+h
     if(!Number.isFinite(y))continue
     plots.push(u,v,y-h+wallH,cos,sin,d,wallH,s,1)
-    if(roofOccupied||area<115||meta?.holes?.length||!contains44(p,x,z))continue
+    if(meta?.holes?.length)continue
+    // A massed building may still have one free flat terrace. The worker
+    // passes only the actual inset section, never the whole occupied roof.
+    if(furnish50&&deck50){
+      const [u,v,deck,r]=deck50
+      plots.push(u,v,deck,cos,sin,r,h,s,0)
+      continue
+    }
+    if(roofOccupied||area<(furnish50?56:115)||!contains44(p,x,z))continue
     // Keep roof furniture in the footprint, including concave floorplans.
     let radius=8
     for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
@@ -124,7 +132,7 @@ export function blockData46(buildings,roads,height,exclude,trees=[],local){
       const t=Math.min(1,Math.max(0,((x-a)*dx+(z-b)*dz)/(dx*dx+dz*dz||1)))
       radius=Math.min(radius,Math.hypot(a+dx*t-x,b+dz*t-z))
     }
-    if(radius>2.7)plots.push(x,z,y,cos,sin,radius,h,s,0)
+    if(radius>(furnish50?2.05:2.7))plots.push(x,z,y,cos,sin,radius,h,s,0)
   }
   for(const [w,p,bridge] of roads){
     if(w<4||p.length<4)continue
@@ -219,11 +227,22 @@ export function treeSites46(job,field,height,exclude){
     const extra=(i|j)&1
     if(extra&&hash(i+c+51,j+d-17)>(job.phone?.52:.417))continue
     const rand=hash(i+a,j+b),s=(i+.12+.76*rand)/cols,t=(j+.12+.76*hash(j+d,i+c))/rows
-    const X=a+(c-a)*s+(e-a)*t,Z=b+(d-b)*s+(f-b)*t
-    const ix=Math.floor((.5+((X-x)*east[0]+(Z-z)*east[1])*2.5)*W)
-    const iy=Math.floor((.5-((X-x)*north[0]+(Z-z)*north[1])*2.5)*H)
+    let X=a+(c-a)*s+(e-a)*t,Z=b+(d-b)*s+(f-b)*t
+    let ix=Math.floor((.5+((X-x)*east[0]+(Z-z)*east[1])*2.5)*W)
+    let iy=Math.floor((.5-((X-x)*north[0]+(Z-z)*north[1])*2.5)*H)
     if(ix<0||iy<0||ix>=W||iy>=H)continue
-    const h=Math.min(37,pixels[(ix+iy*W)*4]/6)
+    let h=Math.min(37,pixels[(ix+iy*W)*4]/6)
+    // A small crown beside a lane can fall between the coarse samples.
+    // Retry the opposite half of that same cell only when the first
+    // measurement is empty. Keep one slot and the original permanent roots.
+    if(extra&&job.city47&&h<2.55){
+      const du=(2*i+1)/cols-s,dv=(2*j+1)/rows-t
+      X=a+(c-a)*du+(e-a)*dv;Z=b+(d-b)*du+(f-b)*dv
+      ix=Math.floor((.5+((X-x)*east[0]+(Z-z)*east[1])*2.5)*W)
+      iy=Math.floor((.5-((X-x)*north[0]+(Z-z)*north[1])*2.5)*H)
+      if(ix<0||iy<0||ix>=W||iy>=H)continue
+      h=Math.min(37,pixels[(ix+iy*W)*4]/6)
+    }
     if(h<(job.near?2.55:3.3)||exclude?.(X,Z))continue
     const angle=rand*6.283185,y=height(X,Z)
     if(!Number.isFinite(y))continue

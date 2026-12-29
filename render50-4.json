@@ -1,0 +1,106 @@
+{
+  "version": "50.1",
+  "preview": true,
+  "bake_sha256": "9ed061cff3c1a9fdb917d13e60e0a6ad31c819add1475d66bfaf05f5abe68aff",
+  "source": {
+    "cycles": "preview",
+    "version": "50.1",
+    "device": "cpu",
+    "gpu": false,
+    "source_size": 2048,
+    "device_name": "CPU",
+    "files": {
+      "fields50.webp": "482c1570ad65e564cc0def5f12a1912093e55c9bc3f00d290efd0a539c993770",
+      "relief50.webp": "78c6410ff7c45d38895942ad225984afdb9d73a095d8bfb7e8ede3d6f647f2f9",
+      "basin50.webp": "16beb490a19cde80d802e6ba6af2826419c401ec242908e6b82e49a86e7f5dc8"
+    },
+    "elapsed": 22.82,
+    "source_sha256": "6d68ffead4d4d5e84014a7e8f6f6e7950997aa19bb499f8c6817455bce373cc3"
+  },
+  "blender": "4.5.6 LTS",
+  "engine": "CYCLES",
+  "threads": 2,
+  "samples": 6,
+  "panel_resolution": 2048,
+  "surfaces": [
+    {
+      "material": "asphalt",
+      "faces": 5476,
+      "seconds": 25.08,
+      "exposure": 0.969153
+    },
+    {
+      "material": "concrete",
+      "faces": 5476,
+      "seconds": 22.67,
+      "exposure": 1.048892
+    },
+    {
+      "material": "scree",
+      "faces": 88804,
+      "seconds": 25.42,
+      "exposure": 2.044517
+    },
+    {
+      "material": "scrub",
+      "faces": 21904,
+      "seconds": 22.66,
+      "exposure": 1.108689
+    },
+    {
+      "material": "limewash",
+      "faces": 5476,
+      "seconds": 21.75,
+      "exposure": 1.03964
+    },
+    {
+      "material": "metal",
+      "faces": 99856,
+      "seconds": 24.19,
+      "exposure": 0.929459
+    },
+    {
+      "material": "canopy",
+      "faces": 84896,
+      "seconds": 37.27,
+      "exposure": 1.259549
+    }
+  ],
+  "tiles": {
+    "land50": [
+      "asphalt",
+      "concrete",
+      "scree",
+      "scrub"
+    ],
+    "life50": [
+      "limewash",
+      "metal",
+      "canopy",
+      "waves"
+    ]
+  },
+  "images": [
+    {
+      "file": "land50-4.webp",
+      "size": 4096,
+      "bytes": 3189982,
+      "quality": 81,
+      "sha256": "2cf2f0c0656f25d8719ad225cfc9ea69c38cbde0c12f3fd0d223c7c0af3895f5"
+    },
+    {
+      "file": "life50-4.webp",
+      "size": 4096,
+      "bytes": 3653214,
+      "quality": 78,
+      "sha256": "8c2a51a264c0405e88bcb259665dce56f8d710751bea02112b6f82eceee03408",
+      "wave_mae": [
+        2.9424,
+        2.9736,
+        4.839
+      ]
+    }
+  ],
+  "total_seconds": 284.71999999999997,
+  "preview_renderer_sha256": "6f2359851f8512c983400b22d52e24099318c20c8b92f7eb9d006712515bbe50"
+}

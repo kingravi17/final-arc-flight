@@ -27,8 +27,8 @@ export function pixelBudget(w, h, dpr, quality, cockpit, preset, phone) {
   const original = renderScale(w, h, dpr, quality, cockpit && preset !== 'eco')
   if (!mobile) return { display: original, world: original }
   const budget = Math.sqrt(600000 / (w * h))
-  const base = Math.min(cockpit ? 1.14 : 1.20, dpr, budget)
-  const display = Math.min(dpr, cockpit ? 1.52 : 1.33,
+  const base = Math.min(cockpit ? 1.14 : 1.48, dpr, budget)
+  const display = Math.min(dpr, cockpit ? 1.52 : 1.48,
     Math.sqrt((cockpit ? 1220000 : 980000) / (w * h)))
   // Keep fractional pixel coverage above a practical floor on small phones.
   const floor = Math.min(base, w * h < 420000 ? .88 : .66)

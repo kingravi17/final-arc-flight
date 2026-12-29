@@ -31,11 +31,11 @@ export function rated(c, rho, trueSpeed = 0) {
   const lapse = 1 - Math.min(0.25, 0.00145 * Math.max(0, trueSpeed))
   return airframe(c).thrust * (rho / 1.225) ** 0.78 * lapse
 }
-export function initial(c, gear = 0) {
+export function initial(c, gear = 0, approachHeight) {
   const jet = airframe(c), perf = data(c),
     { mass, area, vr, ref } = perf
   if (c.takeoff) return { perf, parking: true, flaps: 0, speedBug: vr }
-  const h = 4850 * Math.tan(Math.PI / 60),
+  const h = approachHeight ?? 4850 * Math.tan(Math.PI / 60),
     rho = density(c, h)
   const tas = ref * kt * Math.sqrt(1.225 / rho)
   const vx = -c.cross * kt

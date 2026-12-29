@@ -159,16 +159,28 @@ export function sourceTier45(){
   return (device?.deviceMemory||8)<=4 ||
     globalThis.matchMedia?.('(pointer:coarse)')?.matches ? 1024 : 2048
 }
+// Keep Ultra opt-in. The four large panels are captured at source
+// resolution in Cycles. A missing HD WebP falls back to the normal tier.
+const ultra50=new WeakSet()
+export function materialTier50(c,preset){
+  if(preset==='uhd'&&sourceTier45()===2048&&c.erosion42!==false)ultra50.add(c)
+  else ultra50.delete(c)
+}
+export function sheetName50(c,base){return ultra50.has(c)?base+'-4':base}
+
 const sheets45=new Map()
 const download45=new Map()
 export function sheet45(name){return sheets45.get(name)}
 export function incoming45(name){return download45.get(name)}
 export function load45(name){
-  if(!['ground45','facades45','photo46','close47','land49'].includes(name))throw Error('Unknown scenery sheet')
+  if(!['ground45','facades45','photo46','close47','land49','land50','life50','land50-4','life50-4'].includes(name))throw Error('Unknown scenery sheet')
   if(sheets45.has(name))return Promise.resolve(sheets45.get(name))
   if(download45.has(name))return download45.get(name)
-  const tier=sourceTier45()
+  const full=name.endsWith('-4')
+  const available=sourceTier45()
+  const tier=full&&available===2048?4096:available
   if(!tier||typeof Image==='undefined')return Promise.resolve(null)
+  if(full&&tier!==4096)return load45(name.slice(0,-2))
   const get=async size=>{
     const file=name+(size===1024?'-1':'')
     const img=await terrainSource(file)
@@ -176,7 +188,7 @@ export function load45(name){
     sourceCache.delete(file)
     return null
   }
-  const job=get(tier).then(img=>img||(tier===2048?get(1024):null))
+  const job=get(tier).then(img=>img||(full?load45(name.slice(0,-2)):tier===2048?get(1024):null))
     .then(img=>{
       if(img)sheets45.set(name,img)
       return img
@@ -184,7 +196,8 @@ export function load45(name){
   download45.set(name,job)
   return job
 }
-export function prepareTerrain(c) {
+export function prepareTerrain(c,preset) {
+  if(c&&preset)materialTier50(c,preset)
   const jobs = [
     groundReady,
     airportAtlas22(),
@@ -201,7 +214,7 @@ export function prepareTerrain(c) {
   if (c?.a?.id && usesParcels27(c)) jobs.push(prepareParcels27())
   const onLand=!!c?.a?.id&&!c.carrier&&!c.hudson
   if(onLand){
-    if(c.erosion42!==false)jobs.push(load45('land49'))
+    if(c.erosion42!==false)jobs.push(load45(sheetName50(c,'land50')),load45(sheetName50(c,'life50')))
     jobs.push(load45('facades45'),load45('photo46'))
     // This refinement can arrive during flight on a slow connection.
     load45('close47')

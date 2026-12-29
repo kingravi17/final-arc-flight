@@ -1,3 +1,4 @@
+import {lehScene50} from './lehScene50.js'
 import {composite38} from './survey38.js'
 import {city38} from './scene38.js'
 import {mappedMaterial41} from './facades41.js'
@@ -2007,6 +2008,9 @@ export function landscape(
   for (const [width,p] of m.osm.roads) reserveRoad(width,p)
   for (const p of m.osm.taxi) reserveRoad(65,p)
   for (const [x, z, , w, , d] of towerBounds) occupied(x, z, w, d, 0, true)
+  if (a.id === 'IXL') lehScene50(c,scene,{
+    safe,occupied,structures,surface,ground: terrainMap.image.getContext('2d'),contact: contacts.image.getContext('2d'),
+  })
   if(!c.overflight) {
     const signs=boards37(m,safe).filter(({x,z,floor})=>structures.roof(x,z)<=floor)
     for(const b of signs)occupied(b.x,b.z,b.width,1,Math.atan2(b.nx,-b.nz),true)

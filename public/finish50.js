@@ -1,0 +1,252 @@
+import * as T from './three.js'
+import {sheet45, load45,sheetName50} from './surface15.js'
+import {airportLight37} from './daylight37.js'
+
+// One texture for all city tiles in a flight. Heights and wave slopes
+// stay in data space, only the pigmented quadrants are converted to linear.
+let sheet,slot
+export function prepareLife50(c) {
+  const id=sheetName50(c,'life50')
+  if(id!==slot){
+    sheet?.dispose()
+    sheet=null
+    slot=id
+  }
+  if(c.erosion42===false||sheet)return
+  const install=image=>{
+    if(!image||id!==slot||sheet)return
+    sheet=new T.CanvasTexture(image)
+    sheet.name='Cycles 50 plaster, metal, foliage and water'
+    sheet.colorSpace=T.NoColorSpace
+  }
+  const image=sheet45(id)
+  if(image)install(image)
+  else load45(id).then(install)
+}
+const frames=new WeakMap()
+const decks50=new WeakMap()
+function frame(c){
+  if(frames.has(c))return frames.get(c)
+  const sun=airportLight37(c)
+  const params={sun50:{value:sun.direction},
+    casts50:{value:Array.from({length:4},()=>new T.Vector4(0,0,0,0))},
+    gain50:{value:c.erosion42===false?0:c.finish49==='coated'?1.4:c.finish49==='subtle' ? .53 : 1},
+    day50:{value:c.time==='Night'?.06:c.vis==='Storm'?.24:c.vis==='Rain'?.36:c.vis==='Fog'?.31:1}}
+  frames.set(c,params)
+  return params
+}
+
+// Track four broad banks in world coordinates. Both the shaft of shade
+// and its offset at a given elevation use the current shadow camera ray.
+// Folding this into existing materials avoids an extra full-screen pass.
+export function moveSun50(c,group,direction,cover) {
+  const params=frame(c)
+  const banks=group?.children?.length&&c.time!=='Night'&&c.erosion42!==false?group:null
+  if(!banks){
+    for(const v of params.casts50.value)v.set(0,0,0,0)
+    return
+  }
+  let deck=decks50.get(group)
+  if(!deck||deck.count!==group.children.length){
+    deck={count:group.children.length,banks:group.children.filter(x=>x.scale.x>120)
+      .sort((a,b)=>b.scale.x-a.scale.x).slice(0,4)}
+    decks50.set(group,deck)
+  }
+  const s=1/Math.max(.08,direction.y)
+  for(let i=0;i<4;i++){
+    const b=deck.banks[i]
+    if(!b||!b.visible){params.casts50.value[i].set(0,0,0,0);continue}
+    const p=b.position,r=Math.max(180,b.scale.x*.58)
+    const h=p.y+group.position.y
+    params.casts50.value[i].set(p.x+group.position.x-h*direction.x*s,
+      p.z+group.position.z-h*direction.z*s,1/r,
+      Math.min(.51,cover*(.48+.42*Math.min(1,b.scale.y*4/b.scale.x))))
+  }
+}
+
+export const cast50=`
+uniform vec3 sun50;
+uniform vec4 casts50[4];
+uniform float day50,gain50;
+float penumbra50(vec2 xy,vec4 bank){
+  vec2 p=(xy-bank.xy)*bank.z;
+  float v=max(0.,1.-dot(p,p));
+  return bank.w*v*v*(3.-2.*v);
+}
+vec3 cloud50(vec3 world){
+  vec2 st=world.xz-sun50.xz*(world.y/max(.08,sun50.y));
+  float c=penumbra50(st,casts50[0])+penumbra50(st,casts50[1])+
+          penumbra50(st,casts50[2])+penumbra50(st,casts50[3]);
+  return vec3(1.)-vec3(.92,.83,.69)*min(.53,c)*day50;
+}
+`
+export const grain50=`
+uniform sampler2D life50;
+uniform float ready50;
+vec3 panel50(vec2 tile,vec2 uv,float px) {
+  float width=float(textureSize(life50,0).x)*.5;
+  float lod=clamp(log2(max(1.,width*px*.71)),0.,max(0.,log2(max(1.,width))-3.));
+  float border=.59*exp2(ceil(lod))/max(1.,width);
+  vec2 sampleUV=.5*(tile+clamp(fract(uv),border,1.-border));
+  return textureLod(life50,sampleUV,lod).rgb;
+}
+float mineral50(vec2 tile,vec2 uv,float span,float mean) {
+  vec3 a=panel50(tile,uv,span);
+  vec3 linear50=a*(a*(a*.305306+.682171)+.012523);
+  return clamp(dot(linear50,vec3(.213,.715,.072))/mean-.999,-.66,.73);
+}
+vec3 currentNormal50(vec2 st, float pixel) {
+  float weight=ready50*(1.-smoothstep(2.3,8.,pixel));
+  if(weight<.001)return vec3(0.);
+  vec3 d=panel50(vec2(1.,0.),st/103.,pixel/103.);
+  return vec3((d.gb-.5)*.26,d.r)*weight;
+}
+`
+export function bind50(shader,c,texture=true){
+  if(!shader.uniforms)shader.uniforms={}
+  Object.assign(shader.uniforms,frame(c))
+  if(texture){
+    prepareLife50(c)
+    shader.uniforms.life50={get value(){return sheet||null}}
+    shader.uniforms.ready50={get value(){return sheet&&c.erosion42!==false?1:0}}
+  }
+  shader.fragmentShader=cast50+(texture?grain50:'')+shader.fragmentShader
+}
+
+export const facade50=`
+  // Sun glints, parapet valleys and weather stain, all in measured metres.
+  if(ready50>.5&&distance48<2280.){
+    float sharp50=1.-smoothstep(.52,2.64,blur);
+    float high50=1.-smoothstep(.14,1.3,blur);
+    vec2 origin50=vec2(seed*13.42,fract(seed*111.1)*7.5);
+    if(top){
+      float metal50=float(type==4.||type==2.);
+      vec2 axis50=(seed>.5?p.yx:p)+origin50;
+      float grit50=mineral50(vec2(metal50,1.),axis50/18.,blur/12.,mix(.45,.108,metal50));
+      float seam50=abs(fract(axis50.x/1.12)-.5);
+      float cap50=(1.-smoothstep(.009,.034+blur,seam50))*.033/(.04+blur);
+      finish*=1.+sharp50*clamp(grit50*.61-.36*cap50,-.38,.36);
+      vec3 r50=reflect(normalize(eye41),normalize(face41));
+      float rim50=pow(max(0.,dot(r50,sun50)),42.);
+      finish+=vec3(.25,.197,.135)*rim50*day50*metal50*gain50*(.84+.24*grit50);
+    }else{
+      float streak50=mineral50(vec2(0.,1.),(p+origin50)/vec2(11.6,15.7),blur/9.,.45);
+      float foot50=1.-smoothstep(.03,2.43,p.y);
+      float floor50=1.-smoothstep(.03,.31+blur,abs(fract((p.y+.1)/3.17)-.5)*3.);
+      float bay50=fract(p.x/(type==1.?1.64:2.84));
+      float glazing50=(1.-smoothstep(.225,.265+.27*blur,abs(bay50-.5)))*high50;
+      float interior50=smoothstep(.11,.23,fract(p.y/3.17))*(1.-smoothstep(.69,.78,fract(p.y/3.17)));
+      float glass50=interior50*glazing50*(1.-foot50);
+      vec3 view50=normalize(eye41);
+      vec3 n50=normalize(face41);
+      vec3 reflected50=reflect(view50,n50);
+      float angle50=pow(1.-clamp(abs(dot(view50,n50)),0.,1.),4.);
+      float glare50=pow(max(0.,dot(reflected50,sun50)),119.);
+      vec3 dome50=mix(vec3(.046,.059,.058),vec3(.29,.45,.64),smoothstep(-.38,.13,reflected50.y));
+      finish*=1.+sharp50*clamp(.55*streak50-.32*foot50-.08*floor50,-.47,.29);
+      float tint50=glass50*gain50*day50;
+      finish=mix(finish,dome50*(.48+.35*angle50),tint50*(.17+.31*angle50));
+      finish+=tint50*glare50*vec3(.83,.68,.44);
+    }
+  }
+  finish*=cloud50(eye41+cameraPosition);
+`
+
+// Paint masks preserve uncoated aluminium and window glass. The engine
+// environment is prefiltered, so use the actual sky dome for the sharper
+// second lobe of the protective polymer rather than a second reflection pass.
+export function glaze50(jet,c,sky){
+  if(!sky||c.erosion42===false)return
+  const seen=new Set()
+  jet.traverse(o=>{
+    const mat=o.material
+    if(!mat||seen.has(mat)||!mat.isMeshStandardMaterial||
+      !/pressure shell|airfoil and alloy/.test(mat.name))return
+    seen.add(mat)
+    const base=mat.onBeforeCompile,tag=mat.customProgramCacheKey()
+    mat.customProgramCacheKey=()=>tag+':coat50'
+    mat.onBeforeCompile=function(s,r){
+      base.call(this,s,r)
+      bind50(s,c,false)
+      s.uniforms.skyFilm50={value:sky}
+      s.fragmentShader='uniform sampler2D skyFilm50;\n'+s.fragmentShader.replace(
+        '#include <opaque_fragment>',`
+        vec3 viewN50=normalize(vViewPosition);
+        vec3 ray50=reflect(-viewN50,normal);
+        vec3 worldR50=inverseTransformDirection(ray50,viewMatrix);
+        float edge50=1.-clamp(dot(viewN50,normal),0.,1.);
+        float fresnel50=.036+.32*pow(edge50,4.);
+        float frost50=clamp(roughnessFactor,.16,.68);
+        vec2 filmUV50=vec2(fract(atan(worldR50.z,-worldR50.x)*.159155),
+          .5+.31831*asin(clamp(abs(worldR50.y),.027,.999)));
+        vec3 dome50=textureLod(skyFilm50,filmUV50,1.+frost50*4.9).rgb;
+        float horizon50=smoothstep(-.07,.09,worldR50.y);
+        vec3 earth50=mix(vec3(.055,.061,.068),vec3(.125,.096,.071),day50);
+        vec3 body50=mix(earth50,dome50,horizon50);
+        float film50=clamp(gain50*(.38+.62*pearlMask42)*(1.-frost50),0.,1.);
+        outgoingLight=mix(outgoingLight,body50,film50*fresnel50);
+        // Broad glancing light across the flanks. Only existing direct
+        // illumination can drive the highlight in cloud or aircraft shadow.
+        float sunSpot50=pow(max(0.,dot(worldR50,sun50)),mix(143.,25.,frost50));
+        vec3 litFilm50=reflectedLight.directDiffuse+reflectedLight.directSpecular;
+        outgoingLight+=min(vec3(1.),litFilm50)*sunSpot50*film50*vec3(.83,.74,.61);
+        outgoingLight*=1.-film50*.136*(1.-horizon50);
+        #include <opaque_fragment>`)
+    }
+  })
+}
+
+// Grouped village geometry is one draw per district, with a per-face
+// material class. Local roofs use an oxidised, sealed steel finish.
+export function dressVillage50(scene,c){
+  const done=new Set()
+  scene.traverse(o=>{
+    const m=o.material
+    if(!m?.userData?.leh50||done.has(m)||!o.geometry?.attributes.surfaceType50)return
+    done.add(m)
+    const old=m.onBeforeCompile, key=m.customProgramCacheKey()
+    m.customProgramCacheKey=()=>key+':Ladakh50'
+    m.onBeforeCompile=function(s,r){
+      old.call(this,s,r)
+      bind50(s,c)
+      const decl='varying float localType50;varying vec3 localPos50,localN50;\n'
+      s.vertexShader='attribute float surfaceType50;\n'+decl+s.vertexShader.replace(
+        '#include <begin_vertex>',`#include <begin_vertex>
+          localType50=surfaceType50;
+          localPos50=(modelMatrix*vec4(position,1.)).xyz;
+          localN50=mat3(modelMatrix)*normal;`)
+      s.fragmentShader=decl+s.fragmentShader.replace('#include <color_fragment>',`
+        #include <color_fragment>
+        vec3 face50=normalize(localN50);
+        vec3 ray50=normalize(localPos50-cameraPosition);
+        vec3 reflection50=reflect(ray50,face50);
+        float fresnel50=pow(1.-clamp(abs(dot(face50,ray50)),0.,1.),4.);
+        vec2 axis50=abs(face50.y)>.52?localPos50.xz:
+          vec2(abs(face50.x)>abs(face50.z)?localPos50.z:localPos50.x,localPos50.y);
+        float span50=length(fwidth(axis50));
+        float tex50=0.;
+        if(ready50>.5&&span50<3.){
+          vec2 tile50=localType50==3.?vec2(0.):vec2(float(localType50==2.),1.);
+          float length50=localType50==3.?5.8:localType50==2.?17.:11.;
+          tex50=mineral50(tile50,axis50/length50,span50/length50,localType50==3.?.127:localType50==2.?.108:.45);
+          tex50*=1.-smoothstep(.34,3.,span50);
+        }
+        vec3 warm50=vec3(.89,.71,.46);
+        if(localType50==5.){
+          vec3 tint50=mix(vec3(.043,.059,.058),vec3(.37,.53,.65),smoothstep(-.51,.03,reflection50.y));
+          diffuseColor.rgb=mix(diffuseColor.rgb,tint50,.28+.53*fresnel50);
+          diffuseColor.rgb+=warm50*pow(max(0.,dot(reflection50,sun50)),69.)*day50;
+        }else if(localType50==2.||localType50==9.){
+          float rib50=sin(dot(axis50,vec2(24.,.14)))*(1.-smoothstep(.045,.21,span50));
+          diffuseColor.rgb*=1.+.51*tex50+.087*rib50;
+          diffuseColor.rgb+=gain50*day50*(vec3(.091,.13,.171)*fresnel50+
+             warm50*.43*pow(max(dot(reflection50,sun50),0.),34.));
+        }else{
+          diffuseColor.rgb*=1.+tex50*(localType50==3.?.86:.55);
+          if(localType50==3.)diffuseColor.rgb+=vec3(.109,.133,.023)*day50*pow(max(dot(ray50,sun50),0.),4.);
+        }
+        diffuseColor.rgb*=cloud50(localPos50);`)
+    }
+  })
+}
+

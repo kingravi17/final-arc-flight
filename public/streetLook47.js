@@ -1,6 +1,7 @@
 import * as T from './three.js'
 import {detail47,sample47} from './material47.js'
-import {finish49} from './surface49.js'
+import {bind50} from './finish50.js'
+import {finish49,plate49,sample49} from './surface49.js'
 import {airportLight37} from './daylight37.js'
 
 // Shadow samples are taken at both ends and the centre of the deck.
@@ -55,6 +56,12 @@ const canopy47=`
     float nearLeaf=1.-smoothstep(255.,595.,1./gl_FragCoord.w);
     float leaf=sin(uvStreet.x*26.+uvStreet.y*27.)*cos(uvStreet.z*21.-uvStreet.y*11.);
     diffuseColor.rgb*=1.+.21*nearLeaf*leaf;
+    if(ready50>.5 && nearLeaf>.01){
+      vec2 plantUV50=cluster47.xz*.62+vec2(.23,-.87)*cluster47.y;
+      float spread50=length(fwidth(plantUV50));
+      float pigment50=mineral50(vec2(0.),plantUV50,spread50,.127);
+      diffuseColor.rgb*=1.+.68*nearLeaf*pigment50;
+    }
     #ifdef FA_NEAR47
       if(available47()&&nearLeaf>.01){
         vec2 st47=vec2(cluster47.x*.5,.35*cluster47.z-.72*(cluster47.y-.5));
@@ -110,6 +117,11 @@ const asphalt47=`
         asphalt47=mix(asphalt47,clamp(stone47,vec3(.012),vec3(.26)),.81);
       }
     #endif
+    if(paved50>.5&&pix47<1.23){
+      vec2 roadUV50=mat2(.94,-.342,.342,.94)*roadWorld47.xz/29.;
+      vec3 mix50=surface49(road50,vec2(0.,1.),roadUV50,pix47/29.);
+      asphalt47=mix(asphalt47,mix50*vec3(1.03,1.05,1.07),.71*(1.-smoothstep(.34,1.23,pix47)));
+    }
     float grit47=sin(roadWorld47.x*.43+roadWorld47.z*.17)*sin(roadWorld47.z*.39);
     float grime47=smoothstep(.305,.437,abs(uvStreet.z));
     asphalt47*=1.-.21*wheel47-.23*grime47+.026*grit47;
@@ -141,20 +153,24 @@ const asphalt47=`
     float lampZ47=(uvStreet.z+.29)*width47;
     lampPool47=exp(-.029*(lampX47*lampX47+lampZ47*lampZ47))*float(width47>=7.&&roadSize47.x>26.);
   }
-  diffuseColor.rgb*=1.-.57*shadow47;
+  diffuseColor.rgb*=cloud50(roadWorld47)*(1.-.57*shadow47);
 `
 export function streetMaterial47(type,c,clock49={value:1}){
   const mat=new T.MeshLambertMaterial({vertexColors:true})
   const tree=type==='oak'||type==='duct',lane=type==='avenue'||type==='bridge'
+  const road=lane&&plate49(c,mat)
   const car=type==='cars',lit=c.time!=='Day'
   const tex=(tree||lane)&&detail47()
   if(tex)mat.defines={...mat.defines,FA_NEAR47:1}
   // Both levels of tree and roadway geometry share one shader per family.
   mat.customProgramCacheKey=()=>['s47',tree?'leaf':lane?'pave':type,lit,!!tex].join('_')
   mat.onBeforeCompile=s=>{
+    if(tree||lane)bind50(s,c,tree)
     if(tex)s.uniforms.plates47={value:tex}
     if(tree)s.uniforms.canopyTime49=clock49
     if(lane){
+      s.uniforms.road50={get value(){return road?.map||null}}
+      s.uniforms.paved50={get value(){return road?.map?1:0}}
       s.uniforms.key47={value:new T.Vector3(...airportLight37(c).direction)}
       s.uniforms.finishStreet49={value:finish49(c)*(c.time==='Night'?.10:1)}
       s.uniforms.wet47={value:c.wet?1:0}
@@ -195,7 +211,7 @@ export function streetMaterial47(type,c,clock49={value:1}){
       transformed.xz+=vec2(seed49-.5,branch49-.5)*(.19*top49);
       transformed.y+=.11*(branch49-.5)*position.x*top49;
     `)
-    s.fragmentShader=prefix+(tex?sample47:'')+(lane?'uniform float wet47,finishStreet49;uniform vec3 key47;\n':'')+
+    s.fragmentShader=prefix+(tex?sample47:'')+(lane?sample49+'uniform sampler2D road50;uniform float paved50;uniform float wet47,finishStreet49;uniform vec3 key47;\n':'')+
       s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
         ${car?'if(lamp46.a<.999 && fract(dot(gl_FragCoord.xy,vec2(.75488,.56984)))>lamp46.a)discard;':''}
         ${tree?canopy47:lane?asphalt47:''}`)

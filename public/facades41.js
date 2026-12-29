@@ -1,5 +1,6 @@
 // Footprints and roof heights come from the survey. The extract contains no
 // use classification. Infer a finish, never an address or a measured feature.
+import {bind50,facade50} from './finish50.js'
 import {detail47,sample47,roof47,wall47} from './material47.js'
 import {shading48,roofs48,walls48} from './horizonLook48.js'
 import {materialMap42} from './material42.js'
@@ -436,6 +437,7 @@ export function mappedMaterial41(c,sky){
   const fronts45=plates45(c)
   if(fronts45)material.defines={...material.defines,FA_PLATES45:1}
   material.onBeforeCompile=s=>{
+    bind50(s,c)
     if(sky)s.uniforms.sky41={value:sky}
     if(atlas)s.uniforms.materials42={value:atlas}
     if(close)s.uniforms.plates47={value:close}
@@ -676,6 +678,7 @@ export function mappedMaterial41(c,sky){
         ${walls48}
         finish=distant;
       }
+      ${facade50}
       diffuseColor.rgb=finish;
     `)
   }

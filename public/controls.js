@@ -17,6 +17,7 @@ import { initRoute, routeStep } from './route.js'
 import { initDock } from './dock.js'
 import { audio35 } from './voice35.js'
 import { warmUp, silence, paintSound, radio } from './radio.js'
+import { advice50 } from './leh50.js'
 import { gearWarning, warning, impactFrame, impactSound } from './alerts.js'
 import { start, step, clamp, papi, manualRollout, runwayGuide } from './flight.js'
 import { panel } from './instruments.js'
@@ -271,9 +272,16 @@ export function fly(c, exit, finish, journal, held = {}) {
     if(c.geo?.stats45){
       const meta=document.createElement('span'),d=c.geo.stats45
       meta.style.display='block'
-      meta.textContent=d.tiles?'Streamed · '+d.count.toLocaleString()+' buildings · '+d.tiles+(d.tiles===1?' tile':' tiles'):
+      const district50=c.geo.lehDistrict50
+      meta.textContent=d.tiles&&(d.count||!district50)?'Streamed · '+d.count.toLocaleString()+' buildings · '+d.tiles+(d.tiles===1?' tile':' tiles'):
         d.failed?'3D map · base survey only':'3D map · airport survey'
       report.append(meta)
+      if(district50){
+        const district=document.createElement('span')
+        district.style.display='block'
+        district.textContent='Leh valley · '+(district50.homes+district50.lodges+Number(district50.landmark))+' homes · '+district50.trees+' trees'
+        report.append(district)
+      }
       if(d.trees||d.roads3D){
         const layer=document.createElement('span')
         layer.style.display='block'
@@ -898,10 +906,18 @@ export function fly(c, exit, finish, journal, held = {}) {
   const pressed = (...names) => +names.some((k) => keys[k])
   function guidance34(input){
     const air=!f.ground&&!f.rolling&&!f.done
+    const valley=air&&!f.ap&&advice50(c,f)
     const guidance=air&&!f.ap&&!c.carrier&&!c.gates&&(!trip||c.sector===2)&&
       (!c.takeoff||c.sector===2)&&!c.sortie&&
       (Math.abs(f.x)>600||f.z>c.a.len||Math.abs(f.heading)>70||f.z< -5500)
-    if(guidance){
+    if(valley){
+      set('airCourse',valley.course)
+      set('airPhase',valley.phase)
+      if(!f.fuelOut&&!warning(c,f)){
+        const cue=valley.prompt||(!u.gear?'LOWER GEAR':'VISUAL APPROACH')
+        set('airPrompt',cue==='LOWER GEAR'?(keyTips?'G · LOWER GEAR':'TAP GEAR ↓'):cue)
+      }
+    }else if(guidance){
       const g=runwayGuide(c,f)
       if(g){
         set('airCourse','JOIN '+round(g.bearing)+'° · '+(g.distance/1000).toFixed(1)+' km')

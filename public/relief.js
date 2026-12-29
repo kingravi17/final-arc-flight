@@ -5,6 +5,7 @@ import {
   terrainSource,
 } from './surface15.js'
 import {tide49,flow49,glint49} from './currents49.js'
+import {bind50} from './finish50.js'
 import {plate49, surfaceVars49, sample49, rock49, horizon49} from './surface49.js'
 import {dryness44} from './ground37.js'
 import {materialMap42} from './material42.js'
@@ -350,6 +351,8 @@ export function geology(c, material, texture, cruise = false, skyMap) {
   if (cruise && c.time === 'Night')
     material.defines = { ...material.defines, ARC_NIGHT_FLIGHT: 1 }
   material.onBeforeCompile = (shader) => {
+    // Project cloud depth without an extra sampler on the 16-unit terrain.
+    bind50(shader,c,false)
     shader.uniforms.arcGrain = { value: grit }
     Object.assign(shader.uniforms,surfaceVars49(c,texture49))
     shader.uniforms.arcMoraine = {get value(){return texture49?.map||strataMap.map.value}}
@@ -769,6 +772,19 @@ export function geology(c, material, texture, cruise = false, skyMap) {
       surface=mix(surface,shale49*faceLight/arcParams.w,min(.83,.61*bed49*finish49));
       surface*=1.+mask49*clamp(mix(.73*soil49*finish49+.49*ridges49,ridges49,bed49)
         *(.41+.59*drySlope49)*(1.-smoothstep(9.,34.,subpixel)),-.46,.52);
+      // Stratified cuts follow height contours and split along gullies.
+      // Normal offsets follow the slope and face away from the key light.
+      if(mountain>.07 && finish49>.0){
+        float ledge50=alt+.039*st.x+.016*st.y+33.*ridge+14.*weathering;
+        float cleft50=.5+.5*cos(ledge50*.176+1.6*strata.r);
+        float seam50=pow(cleft50,7.)*(1.-smoothstep(3.,23.,subpixel));
+        float sunCut50=dot(gradient,sun50.xz);
+        float fissure50=clamp((bedE42.g-.5)*.94+sunCut50*.87+1.18*uplift-.29*seam50,-.53,.5);
+        float bedrock50=mountain*mask49*sunPower49*min(finish49,1.);
+        surface*=1.+fissure50*bedrock50;
+        surface*=mix(vec3(1.),vec3(.77,.83,.97),max(0.,-sunCut50)*bedrock50);
+      }
+      surface*=cloud50(arcSurface.xyz);
       float block49=shadeAt49*sunPower49;
       surface*=vec3(1.)-block49*vec3(1.,.92,.77);
       #ifdef FA_GEO42
@@ -812,7 +828,7 @@ export function geology(c, material, texture, cruise = false, skyMap) {
         vec3 preHaze49=gl_FragColor.rgb;
         #include <fog_fragment>
         float thinAir49=smoothstep(130.,950.,arcSurface.y);
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,preHaze49,.37*thinAir49);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,preHaze49,.50*thinAir49);
       `)
     }
     if (c.vis === 'Storm' || c.vis === 'Rain') {
@@ -869,6 +885,10 @@ export function geology(c, material, texture, cruise = false, skyMap) {
             riverScale*riverDx,riverScale*riverDy).gb-.5;
           vec2 riverSlope=(.156*resolved49*(small*flowAxis)+.108*(ripples.gb-.5))
             *tide49.w*(.42+.58*depth49);
+          vec2 eddy50=flowAxis*flowPt49;
+          vec2 turbulence50=sin(eddy50*vec2(.17,.36)+ripples.xy*4.+eddy50.yx*.094);
+          float far50=1.-smoothstep(4.,20.,span49);
+          riverSlope+=.058*turbulence50*flowAxis*far50*tide49.w;
           vec3 N=normalize(vec3(riverSlope.x,1.,riverSlope.y));
           vec3 reflected=reflect(ray,N);
           vec2 skyUV=vec2(fract(atan(reflected.z,-reflected.x)*.159155),.5+.31831*asin(clamp(abs(reflected.y),.047,.98)));
@@ -882,6 +902,10 @@ export function geology(c, material, texture, cruise = false, skyMap) {
           float shade49=clamp(outgoingLight.g*11.,.057,1.);
           vec3 stream49=mix(outgoingLight*(1.-.19*depth49),broad49,waveFresnel);
           stream49+=tint49*light49.w*beam49*shade49;
+          float foam50=smoothstep(.6,.98,turbulence50.x*turbulence50.y)*(1.-smoothstep(.0,6.,inset49));
+          stream49*=1.+.098*far50*turbulence50.y;
+          stream49+=vec3(.45,.5,.47)*foam50*far50*day50;
+          stream49*=cloud50(arcSurface.xyz);
           outgoingLight=mix(outgoingLight,stream49,waterBand*(.18+.82*wetEdge49));
         }
         #include <opaque_fragment>`,
@@ -1391,6 +1415,7 @@ function canopyMesh(c, pine) {
   const sun49 = new T.Vector3(...shadowSlopes37(c).direction)
   sun49.multiplyScalar(c.time==='Night'?.18:c.vis==='Clear'?.65:.39)
   mat.onBeforeCompile = (shader) => {
+    bind50(shader,c)
     shader.uniforms.sun49 = {value:sun49}
     shader.vertexShader = 'uniform vec3 sun49; varying float foliage49;\n'+shader.vertexShader.replace(
       '#include <uv_vertex>',
@@ -1432,6 +1457,12 @@ function canopyMesh(c, pine) {
       }
       diffuseColor *= texture2D(map,vMapUv,-.65);
       diffuseColor.rgb *= foliage49*(.71+.48*vMapUv.y)/max(.49,diffuseColor.a);
+      vec2 leaves50=vec2(vMapUv.x*4.,vMapUv.y)*1.74;
+      float width50=length(fwidth(leaves50));
+      if(ready50>.5 && width50<.16){
+        float tissue50=mineral50(vec2(0.),leaves50,width50,.127);
+        diffuseColor.rgb*=1.+.73*tissue50*(1.-smoothstep(.016,.16,width50));
+      }
     `,
     )
   }
@@ -1823,7 +1854,7 @@ export function localDetail(c, scene, material, texture, mappedFields) {
   const geo = c.geo,
     span = 1920
   const mountain = c.a.type === 'mountains'
-  if (mountain && c.vis === 'Clear') scene.fog.density = 0.000095
+  if (mountain && c.vis === 'Clear') scene.fog.density = c.geo?.range50 ? .000067 : .000095
   if (mountain && !geo.extended34) peaks(c, scene, texture)
   geology(c, material, texture)
   const cells = []

@@ -1,4 +1,5 @@
 import {streetMaterial47} from './streetLook47.js'
+import {roof50,furnish50} from './roof50.js'
 import {detailMesh47} from './detailMesh47.js'
 import {routes46,vehicle46} from './traffic46.js'
 import * as T from './three.js'
@@ -23,7 +24,27 @@ function prototype46(type){
     panel([b,y,c],[a,y,c],[a,f,c],[b,f,c],color,.84)
     panel([a,y,c],[a,y,e],[a,f,e],[a,f,c],color,.74)
     panel([b,y,e],[b,y,c],[b,f,c],[b,f,e],color,.74)
-    panel([a,y,c],[b,y,c],[b,y,e],[a,y,e],color,.35)
+    if(!['roofs','panels','tanks'].includes(type))panel([a,y,c],[b,y,c],[b,y,e],[a,y,e],color,.35)
+  }
+  // Spend the old box trunk's twelve triangles on tapered, branching
+  // wood. Embedded ends need no caps. The distant trunk uses just six.
+  function trunk50(near){
+    const bark=[.108,.07,.042],sap=[.155,.107,.064]
+    function tip(x,y,z,r,j){
+      const a=.19+j*Math.PI*2/3
+      return [x+Math.cos(a)*r,y,z+Math.sin(a)*r]
+    }
+    for(let j=0;j<3;j++){
+      const b=k=>tip(0,-.06,0,.048,k),t=k=>tip(.027,.57,-.013,.023,k)
+      panel(b(j),t(j),t(j+1),b(j+1),bark,.69+j*.14)
+    }
+    if(!near)return
+    for(const side of [-1,1]){
+      const base=v.length/3
+      for(let j=0;j<3;j++)point(...tip(.012,.228+.043*side,-.005,.028,j),bark,.79)
+      point(side*.243,.527,.126*side,sap)
+      for(let j=0;j<3;j++)idx.push(base+j,base+3,base+(j+1)%3)
+    }
   }
   function oval(x,y,z,w,h,d,leaf,n=7){
     const base=v.length/3
@@ -32,9 +53,14 @@ function prototype46(type){
     while(crown.length<base*3)crown.push(0,0,0)
     for(let i=0;i<3;i++)for(let j=0;j<n;j++){
       const angle=j*Math.PI*2/n+.31*i+base*.473
-      const f=i===2?.44:i===0?.69:1
-      const r=f*(.956+.227*Math.cos(j*89+i*19))
-      point(x+w*r*Math.cos(angle),y+h*([.12,.48,.88][i]+.064*Math.sin(j*99+i)),z+d*r*Math.sin(angle),leaf,(.39+i*.37)*(.88+.21*Math.sin(j*117.93)))
+      // A broad, irregular upper whorl keeps a distant crown from
+      // reading as a point. Offset each lobe towards its own leader.
+      const f=i===2?.68:i===0?.64:1
+      const r=f*(.946+.186*Math.cos(j*89+i*19+base))
+      const up=[.11,.52,.83][i]+.104*Math.sin(j*99+i+base*.51)
+      const drift=.12*up*Math.cos(base+4)
+      point(x+w*(r*Math.cos(angle)+drift),y+h*up,z+d*(r*Math.sin(angle)-drift),
+        leaf,(.35+i*.395)*(.88+.23*Math.sin(j*117.93+base)))
     }
     const top=v.length/3
     for(let k=base;k<top;k++)crown.push((v[k*3]-x)/w,(v[k*3+1]-y)/h,(v[k*3+2]-z)/d)
@@ -52,13 +78,14 @@ function prototype46(type){
   }
   if(type==='oak'||type==='duct'){
     const tall=type==='duct'
-    slab(0,-.06,0,.058,.62,.058,[.098,.063,.038])
-    oval(0,tall?.27:.36,0,tall?.46:.36,tall?.73:.64,tall?.44:.34,[.111,.195,.053],tall?4:6)
+    trunk50(!tall)
+    oval(.019,tall?.27:.315,-.01,tall?.493:.389,tall?.73:.685,tall?.45:.367,
+      [.132,.194,.065],tall?5:6)
     if(!tall){
-      oval(.255,.29,.09,.28,.45,.32,[.139,.221,.069],5)
-      oval(-.203,.26,-.164,.347,.47,.326,[.065,.159,.044],5)
-      oval(-.13,.278,.246,.291,.566,.316,[.123,.202,.048],4)
-      oval(.21,.406,-.181,.245,.396,.26,[.112,.176,.048],4)
+      oval(.245,.282,.118,.293,.496,.30,[.171,.232,.074],5)
+      oval(-.206,.283,-.139,.347,.559,.316,[.075,.142,.058],5)
+      oval(-.141,.31,.227,.285,.591,.299,[.144,.188,.049],4)
+      oval(.199,.342,-.165,.279,.462,.282,[.116,.175,.059],4)
       // Tilt small sprays out from the solid branches. Leaves are alpha-cut
       // in one shared draw. A missing leaf bake leaves only the solid crown.
       for(let i=0;i<8;i++){
@@ -104,20 +131,12 @@ function prototype46(type){
       slab(-.50,.265,.35*s,.019,.17,.18,[2,.034,.02])
       for(const j of [-1,1])slab(.31*j,0,s*.481,.135,.3,.09,shadow)
     }
-  }else if(type==='roofs'){
-    slab(0,0,0,1,.26,1,steel)
-    slab(-.2,.25,.02,.44,.61,.78,[.57,.57,.54])
-    slab(.195,.25,.19,.28,.38,.39,ivory)
-    slab(.195,.25,-.24,.28,.38,.39,ivory)
-    for(const z of [-.24,.19])slab(.195,.64,z,.19,.014,.29,shadow,true)
-    for(let j=0;j<4;j++)slab(-.2,.87,(j-1.5)*.16,.326,.014,.114,[.18,.22,.24],true)
-  }else if(type==='panels'){
-    for(let i=0;i<3;i++){
-      const z=.31*(i-1)
-      slab(0,.0,z,1,.24,.267,steel)
-      panel([-.47,.61,z-.126],[-.47,.25,z+.126],[.47,.25,z+.126],[.47,.61,z-.126],[.066,.134,.23],1)
-      for(let j=-2;j<=2;j++)slab(.18*j,.45,z,.018,.035,.22,ivory,true)
-    }
+  }else if(type==='roofs'||type==='panels'||type==='tanks'||type==='trellis'){
+    roof50(type,slab,panel,(a,b,c,rgb)=>{
+      const k=v.length/3
+      for(const p of [a,b,c])point(...p,rgb)
+      idx.push(k,k+1,k+2)
+    })
   }else if(type==='gallery'){
     slab(0,0,-.48,1,.16,1,ivory)
     slab(0,.16,-.94,1,.58,.09,glass)
@@ -191,8 +210,11 @@ function foliage49(instances,clock,put){
     p[k]=t.edge
     // A complementary screen-door mask for the two LODs preserves coverage.
     p[k+1]=(level+1)*t.sign
+    // Independent warm and cool stands. Preserve the same tree tint,
+    // footprint and registered height across both levels of detail.
+    const hue=(s*17.73)%1
     put(key,a[i],a[i+1],a[i+2],a[i+3],a[i+4],w*broad,a[i+6],w*(1.13-.11*s),
-        .39+.73*s,.59+.41*s,.61+.29*s)
+        .51+.49*s+.22*hue,.59+.37*s,.93-.43*hue)
   }
   function retire(eye,radius,loaded){
     expires=Infinity
@@ -240,7 +262,7 @@ export function neighbourhood46(c,scene,phone,active){
     object.name='Street · '+name
     object.frustumCulled=false;object.count=0;object.visible=false
     object.receiveShadow=true
-    object.userData.caster46=!night&&['oak','piers','roofs','gallery','cars','bridge','lamps','fins','tanks','trellis','awning'].includes(name)
+    object.userData.caster46=!night&&['oak','piers','roofs','panels','gallery','cars','bridge','lamps','fins','tanks','trellis','awning'].includes(name)
     object.castShadow=false
     object.setColorAt(0,color)
     scene.add(object)
@@ -303,7 +325,7 @@ export function neighbourhood46(c,scene,phone,active){
       if(Math.max(Math.abs(x),Math.abs(z))<9500){
         if(!local){
           const site=blockData46(scene.userData.plots46||[],m.osm.roads,m.altitude,
-            (x,z)=>Math.abs(x)<115&&z>-330&&z<c.a.len+180,[],m)
+            (x,z)=>Math.abs(x)<115&&z>-330&&z<c.a.len+180,[],m,true)
           site.trees=planted46(scene.userData.crowns46)
           delete scene.userData.crowns46
           local=cells46(site)
@@ -313,13 +335,15 @@ export function neighbourhood46(c,scene,phone,active){
       candidates.sort((a,b)=>a.dist-b.dist)
       for(const o of Object.values(instances)){
         o.count=0
-        o.castShadow=shadows&&o.userData.caster46&&(!phone||o===instances.oak||o===instances.bridge||o===instances.roofs||o===instances.cars)
+        o.castShadow=shadows&&o.userData.caster46&&(!phone||o===instances.oak||o===instances.bridge||o===instances.roofs||o===instances.cars||
+          quality>.95&&(o===instances.panels||o===instances.tanks||o===instances.trellis))
       }
       const segments=[]
       const lanesLimit=room('avenue'),treesLimit=room('duct'),largeTrees=room('oak')
       const carsLimit=room('cars'),lampsLimit=room('lamps')
-      const roofLimit=room('roofs'),galleryLimit=room('gallery'),pierLimit=room('piers')
-      const extra47=room('tanks'),shops47=room('awning'),fins47=room('fins'),pergola47=room('trellis')
+      const galleryLimit=room('gallery'),pierLimit=room('piers')
+      const furnish=furnish50(put,instances,room,c.a.country==='IN')
+      const shops47=room('awning'),fins47=room('fins')
       vegetation.begin()
       for(const {cell,a,dist} of candidates){
         const trees=a.trees
@@ -330,6 +354,11 @@ export function neighbourhood46(c,scene,phone,active){
             // approach trees have cutout branches at all ranges.
             const scale=radius*(.934+.132*trees[i+7]),r2=scale*scale
             if(range2>r2*(trees[i+8]===1 ? .29 : 1))continue
+            // Spend the close budget on visible crowns first. A guard
+            // band covers banking, shadows and the half-second dissolve.
+            const dy=trees[i+2]+.56*trees[i+6]-e[13],forward=dx*fx+dz*fz-dy*e[9]
+            if(forward< -95||Math.abs(dx*e[0]+dy*e[1]-dz*e[2])>
+              Math.max(0,forward)/camera.projectionMatrix.elements[0]+135)continue
             const close=range2<r2*.23&&instances.oak.count<largeTrees
             if(!close&&instances.duct.count>=treesLimit)continue
             vegetation.accept(close?0:1,trees,i)
@@ -356,12 +385,13 @@ export function neighbourhood46(c,scene,phone,active){
           const X=plots[i],Z=plots[i+1],top=plots[i+2],cs=plots[i+3],sn=plots[i+4],
             width=plots[i+5],high=plots[i+6],seed=plots[i+7]
           if(!plots[i+8]){
-            if(instances.roofs.count>=roofLimit)continue
             if(dist>radius*.7&&high<17)continue
-            const generator=seed<.27&&high<32&&instances.tanks.count<extra47?'tanks':
-              seed>.88&&instances.trellis.count<pergola47?'trellis':seed>.61?'panels':'roofs'
-            const scale=(generator==='tanks'?Math.min(4.8,width):width)*(.8+.24*((seed*59)%1))
-            put(generator,X,Z,top-.06,cs,sn,scale*1.24,Math.min(2.3,high*.174),scale,.74+seed*.24)
+            // Cull individual roofs near the camera. A partially visible
+            // 224 m cell can otherwise exhaust the budget behind the plane.
+            const dx=X-x,dz=Z-z,dy=top-e[13],forward=dx*fx+dz*fz-dy*e[9]
+            if(forward< -45||Math.abs(dx*e[0]-dz*e[2]+dy*e[1])>
+              Math.max(0,forward)/camera.projectionMatrix.elements[0]+70)continue
+            furnish(X,Z,top,cs,sn,width,high,seed)
           }else if(high>5&&width>6.5&&dist<radius*.7){
             if(seed>.53&&high<22&&dist<radius*.48&&instances.awning.count<shops47){
               const size=Math.min(9.8,width*(.41+.29*seed)),v=(seed-.75)*width*.74
@@ -389,7 +419,6 @@ export function neighbourhood46(c,scene,phone,active){
               }
             }
           }
-          if(instances.roofs.count>=roofLimit&&instances.piers.count>=pierLimit)break
         }
       }
       // Let the outgoing ring finish its fade even if Auto just cut range.

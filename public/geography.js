@@ -1,3 +1,4 @@
+import {readRange50,highlands50} from './range50.js'
 import {fetchTwin44,merge44} from './twin44.js'
 import {addSurvey38} from './survey38.js'
 import { extendSurvey,relief46,lattice46 } from './diversion34.js'
@@ -24,11 +25,13 @@ export async function loadSite(a) {
   versions.set(a.id,revision)
   const layer=fetchTwin44(a.id)
   const grid=elevationGrid46(a.id)
+  const ridges=readRange50(a.id)
   const request = import(`./site-${a.id}.js`)
     .then(({ default: data }) => addSurvey38(decode(data, a)))
     .then(async m=>{
-      const [data,values]=await Promise.all([layer,grid])
-      const city=relief46(m,values)
+      const [data,values,range]=await Promise.all([layer,grid,ridges])
+      const city=highlands50(range,relief46(m,values))
+      if(range)m.range50=true
       const {vertex46,...surface}=extendSurvey(a,m.altitude,m.ground,city)
       Object.assign(m,surface)
       // Pass raw node heights through the survey registration once. Snap
@@ -39,7 +42,7 @@ export async function loadSite(a) {
       }
       if(vertex46){
         m.altitude=lattice46(m.altitude)
-        m.cityTerrain46=true
+        m.cityTerrain46=!!values
       }
       if(cache.get(a.id)===request&&((revision&&!m.pack39)||(typeof document!=='undefined'&&!m.twin44)))cache.delete(a.id)
       return m

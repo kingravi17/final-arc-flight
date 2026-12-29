@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import {district48,makeDistrict48} from './district48.js'
+import {arrival50,path50} from './leh50.js'
 import {chart49,shadeChart49} from './currents49.js'
 import {register48} from './relief48.js'
 import {detail47,sample47} from './material47.js'
@@ -43,6 +44,23 @@ export function wanted45(frame,f,clip,phone,online=false){
  }
  return next.sort((a,b)=>a.priority-b.priority||a.key.localeCompare(b.key)).slice(0,phone?6:10)
 }
+// The valley entry lies on a tile boundary. Fill unused slots ahead of the
+// turn before the pilot gets there. Never displace a current tile, make a
+// connection to another origin, or request an extra tile on a metered link.
+export function approachTiles50(current,frame,f,clip,phone){
+ const budget=phone?6:10
+ if(current.length>=budget||f.z>=-4810)return current
+ const future=path50(Math.min(f.z+1940,-4650))
+ if(Math.abs(f.x-path50(f.z).x)>500)return current
+ const list=wanted45(frame,{x:future.x,z:future.z,heading:future.angle*180/Math.PI},clip,phone,false)
+ const needed=new Set(current.map(q=>q.key))
+ const queue=current.slice()
+ for(const tile of list){
+   if(!needed.has(tile.key))queue.push(tile)
+   if(queue.length===budget)break
+ }
+ return queue
+}
 function model45(buffers){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.BufferAttribute(buffers.vertices,3))
@@ -79,7 +97,7 @@ function cityGroups46(data,material){
  }
  return parent
 }
-function painted45(result,night,corners,sky){
+function painted45(result,night,corners,sky,c){
  const texture=new T.CanvasTexture(result.bitmap)
  texture.flipY=false
  texture.colorSpace=T.SRGBColorSpace
@@ -126,7 +144,7 @@ function painted45(result,night,corners,sky){
     #endif
    `)
  }
- if(mask49)shadeChart49(mat,sky,mask49)
+ if(mask49)shadeChart49(mat,sky,mask49,c)
  const roads=new T.Mesh(model45(result.street),mat)
  roads.name='Mapped streets '+result.key
  roads.renderOrder=-6
@@ -173,6 +191,7 @@ export function streaming45(c,scene,preset){
  const phone=preset==='eco'||matchMedia('(pointer:coarse)').matches||(navigator.deviceMemory||8)<=4
  const online=!!c.online45
  const frame=frame45(m),clip=polygon45(m),active=new Map(),bad=new Map()
+ const lookAhead50=arrival50(c)&&!online&&!navigator.connection?.saveData
  const relief=district48(c,phone)
  const metro=scene.userData.metro45=metroSurface45(c,frame,relief.sheet)
  const runways=[[c.a.rwy,0,0,0,c.a.len,width44(c.a)],...m.others]
@@ -205,6 +224,7 @@ export function streaming45(c,scene,preset){
    m.stream45=collision
    m.stats45=stats
    pending=wanted45(frame,f,clip,phone,online)
+   if(lookAhead50)pending=approachTiles50(pending,frame,f,clip,phone)
    for(const key of active.keys())if(!pending.some(t=>t.key===key))remove(key)
    pump()
  }
@@ -227,7 +247,7 @@ export function streaming45(c,scene,preset){
        city.receiveShadow=true
        scene.add(city)
      }
-     const ground=result.street&&result.bitmap?painted45(result,c.time==='Night',current.corners,scene.userData.waterSky49):null
+     const ground=result.street&&result.bitmap?painted45(result,c.time==='Night',current.corners,scene.userData.waterSky49,c):null
      if(ground)scene.add(ground)
      let extra,infill=0,canopies=0
      if(result.district48){
@@ -325,12 +345,17 @@ export function streaming45(c,scene,preset){
      stats.trees=v.oak.count+v.duct.count
      stats.roads3D=v.avenue.count+v.bridge.count
      stats.cars=v.cars.count
+     stats.rooftops=v.roofs.count+v.tanks.count+v.trellis.count+v.panels.count
    },
    async start(f){
+     // At the valley entry the city lies just outside the normal load
+     // radius. Move its 1536 px texture upload ahead of the timed turn.
      if(c.city45)await metro.prepare(f)
+     const mosaic=lookAhead50?metro.prepare(path50(-4700)):null
      advance(f,true)
-     if(!c.city45||stats.tiles>=4||!job)return
-     return new Promise(resolve=>{ready=resolve;timeout=setTimeout(finish,6700)})
+     if(mosaic)await mosaic
+     if((!c.city45&&!lookAhead50)||stats.tiles>=4||!job)return
+     return new Promise(resolve=>{ready=resolve;timeout=setTimeout(finish,lookAhead50?850:6700)})
    },
    dispose(){
      dead=true;finish()

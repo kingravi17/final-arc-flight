@@ -188,7 +188,8 @@ const fineSea=`
       vec3 tiny42=textureGrad(map,uv42,crosswind*waterDx/36.,crosswind*waterDy/36.).rgb;
       capillary42=(mix(tiny42.gb,tiny42.rg,packedSea)-.5)*crosswind*(.141+.197*rough49)*fine42;
     }
-    tilt+=crest42.xy+capillary42;
+    vec3 textureSwell50=currentNormal50(waterPoint49-sea42.xy*scene42.x*.46,footprint);
+    tilt+=crest42.xy+capillary42+textureSwell50.xy*min(1.27,sea42.z);
     vec3 N=normalize(vec3(tilt.x,1.,tilt.y));`
 
 const sunTrack=`
@@ -199,12 +200,13 @@ const sunTrack=`
     light42=mix(light42,vec3(.56,.78,1.),scene42.z);
     float lobe42=glint49(mirrored,solar42.xyz,rough49,sharp42);
     float crestFoam42=smoothstep(.26,.55,crest42.z-.74*dot(tilt,sea42.xy));
-    float white42=crestFoam42*smoothstep(.025,.31,cap+.003)*.64;
+    float white42=max(crestFoam42,textureSwell50.z*.64)*smoothstep(.025,.31,cap+.003)*.64;
     waterColor=mix(waterColor*(1.+.24*crest42.z),vec3(.73,.87,.93)*seaLight,white42);
     waterColor+=light42*lobe42*solar42.w*(.64+.36*sharp42);
     outgoingLight=waterColor;`
 
-function coastal42(ocean,u){
+import {bind50} from './finish50.js'
+function coastal42(ocean,u,c){
   const mat=ocean.material
   const prior=mat.onBeforeCompile, key=mat.customProgramCacheKey()
   const base=ocean.geometry
@@ -217,6 +219,7 @@ function coastal42(ocean,u){
   mat.onBeforeCompile=function(shader,renderer){
     prior.call(this,shader,renderer)
     Object.assign(shader.uniforms,u)
+    bind50(shader,c)
     shader.vertexShader=waveVertex+shader.vertexShader
       .replace('#include <begin_vertex>','#include <begin_vertex>\n'+waveTransform)
       .replace('toWave=(modelMatrix*vec4(position,1.)','toWave=(modelMatrix*vec4(transformed,1.)')
@@ -235,7 +238,7 @@ export function water42(scene,c,ocean){
   if(!c.wet&&!coast)return
   const u=weatherUniforms(c)
   const spray=c.wet&&wheelSpray(scene,u)
-  const oceanDetail=coast&&coastal42(ocean,u)
+  const oceanDetail=coast&&coastal42(ocean,u,c)
   function update(f,camera,profile,quality=1,reduced=false,hero=false){
     u.scene42.value.x=f.t??0
     u.scene42.value.y=reduced?0:quality>.76&&!hero?1:0

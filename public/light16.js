@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {moveSun50} from './finish50.js'
 import {shadowBudget42,surveyedDepth42} from './shadows42.js'
 import { solarVector } from './sky14.js'
 import { cloudCover37 } from './daylight37.js'
@@ -257,8 +258,8 @@ export function lightRig(scene, c, engine, terrain, jet, preset) {
     lamp = new T.SpotLight(0xfff2d5, 0, 210, 0.26, 0.79, 2)
     scene.add(lamp, lamp.target)
   }
-  const daylight = night ? 0.72 : low ? (c.hudson ? 2.26 : 2.45) : 2.58
-  const skyPower = night ? 1.08 : rain ? 1.92 : low ? (c.hudson ? 1.74 : 1.82) : 1.59
+  const daylight = night ? 0.72 : low ? (c.hudson ? 2.26 : 2.45) : 2.83
+  const skyPower = night ? 1.08 : rain ? 1.92 : low ? (c.hudson ? 1.74 : 1.82) : 1.43
   const cover = storm
     ? 0.68
     : rain
@@ -297,6 +298,7 @@ export function lightRig(scene, c, engine, terrain, jet, preset) {
             : night
               ? 0.15
               : c.wet ? .65 : 0.46) * (cruise ? 0.42 : 1)
+    moveSun50(c,terrain.clouds,direction,strength)
     const shade = clamp(cover + clouds * strength * 0.44)
     sun.intensity = daylight * (1 - shade)
     hemi.intensity = skyPower * (1 + 0.19 * shade)

@@ -1,6 +1,7 @@
 // One tide per sky and replay clock. No wall time, readbacks, extra normal
 // maps or per-frame scene traversal. This is simulated drift in metres, not
 // a survey of local tides. Positive Z in shader space points down approach.
+import {bind50} from './finish50.js'
 import * as T from './three.js'
 import {airportLight37} from './daylight37.js'
 const tides = new WeakMap()
@@ -83,10 +84,11 @@ export function chart49(polygons,corners){
   return mask
 }
 
-export function shadeChart49(mat,sky,mask){
+export function shadeChart49(mat,sky,mask,c={}){
   const before=mat.onBeforeCompile
   mat.onBeforeCompile=function(s,renderer){
     before.call(this,s,renderer)
+    bind50(s,c)
     Object.assign(s.uniforms,tide49(sky),{chart49:{value:mask},sky49:{value:sky}})
     s.vertexShader='varying vec3 ray49;\n'+s.vertexShader.replace('#include <begin_vertex>',
       '#include <begin_vertex>\nray49=(modelMatrix*vec4(position,1.)).xyz-cameraPosition;')
@@ -112,6 +114,8 @@ export function shadeChart49(mat,sky,mask){
         float small49=1.-smoothstep(.16,.83,px49);
         float reach49=1.-smoothstep(4.,20.,px49);
         vec2 slope49=(.018*long49*reach49+.028*swells49*scale49+.022*fine49*small49)*tide49.w;
+        vec3 spray50=currentNormal50(p49+2.*bend49,px49);
+        slope49+=spray50.xy*tide49.w*.83;
         vec3 n49=normalize(vec3(slope49.x,1.,slope49.y));
         vec3 dir49=normalize(ray49);
         vec3 bounce49=reflect(dir49,n49);
@@ -122,6 +126,8 @@ export function shadeChart49(mat,sky,mask){
         vec3 body49=outgoingLight*(1.-.16*depth49+.084*swells49.x*scale49);
         vec3 reflection49=mix(body49,textureLod(sky49,uv49,3.4).rgb,sheen49);
         reflection49+=vec3(1.,.89,.73)*flash49*light49.w*.67;
+        reflection49+=vec3(.49,.56,.58)*spray50.z*spray50.z*day50;
+        reflection49*=cloud50(ray49+cameraPosition);
         outgoingLight=mix(outgoingLight,reflection49,depth49);
       }
       #include <opaque_fragment>`)

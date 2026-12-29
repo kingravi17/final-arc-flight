@@ -10,6 +10,18 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
+## V33.14.0 · Leh valley arrival and light tracking
+
+[Fly the valley turn at Leh](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=practice-IXL) · [Inspect Hyderabad from low altitude](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-HYD)
+
+In practice, select **IXL** and **Landing**. **Valley turn · guide rings** starts about 7.9 km along the route from the threshold. Follow the green rings to the red roof, bank left at the amber cue and roll level to join final. You can hide the rings with the visual option or start on the original short final. You fly the turn yourself. This fictional practice route and landmark are unsuitable for real navigation. Ranked starts, scoring and full flight entry points are unchanged.
+
+The [Leh field notes](LEH50.md) describe the estimated home locations, added village geometry, irrigation and drainage. [Mapzen Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) supply a 61.44 km outer elevation grid around each mountain airport, meshed at coarser spacing on small screens. Each optional file contains 321 × 321 unsigned 16-bit heights on a 192 m runway-aligned grid. Run `python -B range50.py ..\terrain-cache` with the Python dependencies for `terrain46.py` to rebuild all eight grids. See [terrain attributions](public/terrain-credits.txt). Airport and city survey heights have priority. Beyond the data the ground smoothly returns to simulated relief.
+
+Open **Graphics, ATC radio & cockpit seat** to change quality. **Coated · PVC sheen** is the default finish for new players. Existing preferences take priority. This is an optical model for painted aircraft, roofs and road markings. Soil, leaves and flowing water each use their own material response. **Auto** on a phone uses two shared 1024² scenery sheets with adaptive screen resolution. Standard desktops use 2048². **UHD** on compatible desktops opts into 4096² textures and a render target up to 3840 × 2160. The browser can fall back to smaller textures. See the [Blender bake notes](BAKE50.md). The performance report on pause gives the actual rendered dimensions and recent frame times.
+
+Use `npm run build` for the regression suite. With the local server running, desktop Edge installed and Playwright Core available, run `node city45-smoke.mjs ../qa ./node_modules/playwright-core http://127.0.0.1:8080 IXL-land-phone-bank IXL-land-visual-wide IXL-land-straight HYD-phone-sample` from this directory. Add `IXL-land-native` to exercise 4K if supported. The test blocks non-GET requests, verifies the texture uploads and records real WebGL frames. Browser emulation does not measure a physical phone.
+
 ## V33.13.1 · Mountain approaches, light and currents
 
 [Try Leh on final](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=practice-IXL) · [Try a low city flight](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-SFO) · [Try the Hudson](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=hudson)

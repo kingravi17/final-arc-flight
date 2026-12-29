@@ -139,10 +139,11 @@ void main(){
    vec3 t=exterior(coord+vec2(0.,pixel.y)),b=exterior(coord-vec2(0.,pixel.y));
    vec2 slope=vec2(arcLuma(t-b),arcLuma(l-r));
    float span=max(abs(slope.x),abs(slope.y));
-   if(!onJet&&range<720.&&groundDetail47>.0){
+   if(!onJet&&range<1350.&&groundDetail47>.0){
      vec3 high47=center-.25*(l+r+t+b);
-     col+=clamp(high47,-.041,.041)*(.36*groundDetail47);
+     col+=clamp(high47,-.041,.041)*(.82*groundDetail47);
    }
+   if(onJet)col+=clamp(center-.25*(l+r+t+b),-.03,.03)*.32;
    if(span>.045){
      vec2 along=slope*(pixel*.71/span);
      vec3 edgePair=(exterior(coord-along)+exterior(coord+along))*.5;
@@ -176,7 +177,7 @@ void main(){
  if(detail>.5 && dark<.5)glare+=.065*(texture2D(air,coord+vec2(wide.x,0.)).rgb+texture2D(air,coord-vec2(wide.x,0.)).rgb+texture2D(air,coord+vec2(0.,wide.y)).rgb+texture2D(air,coord-vec2(0.,wide.y)).rgb);
  float phase=pow(max(dot(ray,solar),0.),12.);
  float fog=clamp(small.a*.59+spread.a*.1025,0.,1.)*smoothstep(32.,420.,range);
- fog*=1.-.34*smoothstep(128.,690.,world.y);
+ fog*=1.-.61*smoothstep(128.,790.,world.y);
  // Protect the visible sky and close geometry at depth discontinuities.
  fog*=mix(1.,.38,step(.999995,z));
  vec3 scattering=horizon*(.90+.31*phase)+vec3(1.,.495,.155)*phase*dusk*.28;
@@ -186,10 +187,10 @@ void main(){
  col=mix(col,haze,fog)+glare*bloom*(.4+.6*(1.-smoothstep(.58,1.,arcLuma(col))));
  // Gentle film shoulder, lifted blue shadows and warm highlights.
  float y=max(.0001,arcLuma(col));
- vec3 graded=mix(vec3(y),col,1.08-.06*storm);
+ vec3 graded=mix(vec3(y),col,1.036-.05*storm);
  graded*=mix(vec3(.968,1.01,1.064),vec3(1.065,1.024,.975),smoothstep(.018,.68,y));
  graded*=1.+.09*dusk+.075*dark;
- graded=pow(max(graded,vec3(0.)),vec3(1.037-.027*dark))*1.043;
+ graded=pow(max(graded,vec3(0.)),vec3(1.081-.066*dark))*1.065;
  vec3 excess=max(graded-.78,0.);
  graded=min(graded,vec3(.78))+.22*(1.-exp(-excess/.22));
  vec2 p=coord*2.-1.;
@@ -365,7 +366,7 @@ export function makeLens(renderer) {
       // radius, and applies contour smoothing only on visible edges.
       const handheld = !cinema && touch?.matches
       u.detail.value = cinema ? 1 : quality < 0.7 ? 0.32 : handheld ? 0.45 : 0.65
-      u.density.value = atmosphereDensity(c.vis, c.time, c.sector)
+      u.density.value = atmosphereDensity(c.vis, c.time, c.sector)*(c.geo?.range50 && c.vis==='Clear' ? .68 : 1)
       u.seconds.value = f.t || 0
       u.breeze.value.set((c.cross || 0) * 0.51444, (c.head || 0) * 0.51444)
       u.horizon.value.copy(level.scene.fog?.color || level.scene.background)
@@ -382,7 +383,7 @@ export function makeLens(renderer) {
         cam === lastCamera && view === lastView && dt > 0 && dt < 0.13
       // Avoid the 12 extra reprojection taps during fast banks on a phone.
       const stable = view === 1 || media?.matches || handheld
-      u.groundDetail47.value=!hero&&c.geo?.twin44&&c.sector!==1&&quality>=.86?(handheld?.83:1):0
+      u.groundDetail47.value=!hero&&c.geo?.twin44&&c.sector!==1&&quality>=.86?(handheld?.93:1):0
       const survey47=c.city45&&preset!=='cinema'
       u.shutter.value =
         !stable && !survey47 && smooth && !hero && !f.impact && quality > 0.7

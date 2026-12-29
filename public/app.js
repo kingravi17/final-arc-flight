@@ -136,7 +136,7 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.13.1</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.14.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   const graphics = $('#renderMode')
   if (graphics && !graphics.querySelector('[value="uhd"]') &&
       (!matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory>=8 && Math.min(screen.width,screen.height)>=720)) && (navigator.deviceMemory || 8)>4 &&
@@ -153,9 +153,9 @@ function page(html, root = false) {
     <label>City scenery<select id="online45"><option value="bundled">Included airport & city districts</option><option value="extend">Extend coverage online</option></select></label>
     <p>OpenFreeMap · © OpenMapTiles · © OpenStreetMap contributors. Online extension requests surrounding tiles from OpenFreeMap and shares your network address. <a href="credits.html">Map credits</a></p>
     <label>Surface detail<select id="erosion42"><option value="on">Erosion · PBR</option><option value="off">Simple</option></select></label>
-    <label>Texture finish<select id="finish49"><option value="natural">Natural</option><option value="coated">Coated · PVC sheen</option><option value="subtle">Soft grain</option></select></label>
-    <p>Surface detail applies to the ground. Coated adds gloss to painted surfaces. Simple turns off the extra texture layer.</p>
-    <p>Auto adapts to frame rate. High uses native desktop resolution up to 4K. UHD renders up to 3840 × 2160 and scales to your screen. Pause to see actual resolution.</p>
+    <label>Texture finish<select id="finish49"><option value="coated">Coated · PVC sheen</option><option value="natural">Natural</option><option value="subtle">Soft grain</option></select></label>
+    <p>Coated adds a PVC-like sheen to painted panels, sealed roofs and lane markings. Natural reduces gloss. Simple skips the extra texture layers.</p>
+    <p>Auto adapts to frame rate. High uses native desktop resolution up to 4K. UHD renders up to 3840 × 2160. Desktop UHD also loads 4K scenery textures with Erosion enabled. Pause to see actual resolution.</p>
     <div class="pair"><label>Pilot replies<select id="replyStyle"><option value="auto">Automatic</option><option value="manual">Manual</option><option value="off">Radio off</option></select></label>
     <label>Cockpit seat<select id="eyeHeight"><option value="normal">Normal</option><option value="high">Raised</option></select></label></div>
     <p>Manual replies use a tap or K. Raise the seat for a clearer view. Pause for radio history and captions.</p>`
@@ -517,6 +517,7 @@ function practice(departure = false, field44) {
   departure = departure === true
   const opts = (items) => items.map((x) => `<option>${x}</option>`).join('')
   page(`<h2>Free flight</h2><p>Practice · unranked</p><form><label>Flight mode<select id="operation"><option>Landing</option><option>Takeoff</option><option>Full flight</option><option>City flight · 3D</option></select></label><label id="passHeight46" hidden>Starting view<select id="cityPass46"><option>Low pass · close to rooftops</option><option>Panorama · above the skyline</option></select></label><p id="brief"></p><label>Aircraft<select id="craft">${fleetOptions()}</select></label><div id="aircraft32"></div><label>Airport<select id="airport">${ports.map((a, i) => `<option value="${i}">${a.id} · ${a.city} · RWY ${a.rwy}</option>`).join('')}</select></label>
+ <label id="valley50" hidden>Leh arrival<select id="entry50"><option value="guided">Valley turn · guide rings</option><option value="visual">Valley turn · no rings</option><option value="straight">Short final · straight in</option></select></label>
  <section id="planner" hidden><label>Destination<select id="dest"></select></label>
  <div id="planProfile"></div><div id="itinerary"></div><label>Weather source<select id="source"><option>Live · Open-Meteo</option><option>Manual weather</option></select></label><p id="sourceInfo">Current surface and upper winds along the route via Open-Meteo. Refreshes every 15 minutes. Manual conditions apply if offline. City markers use GeoNames. Elevation uses Mapzen Terrain Tiles and colors use Natural Earth.</p><label>Autopilot<select id="pilot"><option>On · takeoff through braking</option><option>Off · fly by hand</option></select></label></section>
  <label>Crosswind in kt (negative pushes left)<input id="wind" type="number" min="-25" max="25" value="0" required></label>
@@ -591,7 +592,9 @@ function practice(departure = false, field44) {
       (minutes % 60) +
       'm at 1×'
   }
-  from.onchange = to.onchange = update
+  from.onchange = () => { update(); mode.onchange() }
+  to.onchange = update
+  $('#entry50').onchange = () => mode.onchange()
   update()
   if (full) $('#seat').selectedIndex = 1
   $('#source').onchange = () => {
@@ -656,6 +659,16 @@ function practice(departure = false, field44) {
       $('#brief').textContent='Fly through the city or follow the bearing back to final. Watch for towers as you turn. This flight is unranked.'
       $('#advancedHint').textContent='Centre the stick to level the wings. Leave the thrust at its starting setting for cruise. For landing, slow down, extend the flaps and lower the gear. City buildings use OpenStreetMap outlines with estimated heights.'
     }
+    const valley = mode.selectedIndex===0 && ports[from.value].id==='IXL'
+    const entry = $('#entry50').value
+    $('#valley50').hidden = !valley
+    if(valley && entry!=='straight'){
+      const path = entry==='guided'?'Follow the rings into the valley. Amber rings mark the left turn.':'Follow the valley toward the red roof without guide rings.'
+      $('#brief').textContent = path+' Turn left just before the red roof and line up with runway '+ports[from.value].rwy+'. This is a fictional game route.'
+      const controls = sim() ? 'Use opposite stick to level the wings on final.' : 'Centre the stick to level the wings on final.'
+      const guide = entry==='guided' ? 'Missing a ring carries no penalty.' : 'Use the runway lights to line up.'
+      $('#advancedHint').textContent = 'Start about 7.9 km out. Lower the gear and check for full flaps. '+controls+' '+guide
+    }
     $('#manual').options[2].disabled = take
     if (take && $('#manual').selectedIndex === 2) $('#manual').selectedIndex = 1
     $('#gusts').options[3].disabled = take
@@ -678,6 +691,7 @@ function practice(departure = false, field44) {
       ...(sim() ? config() : {}),
       aircraft: $('#craft').selectedIndex,
       takeoff: mode.selectedIndex === 1 || mode.selectedIndex === 2,
+      ...(a.id==='IXL'&&mode.selectedIndex===0?{leh50:$('#entry50').value}:{}),
       city45: mode.selectedIndex === 3,
       cityPass46: mode.selectedIndex===3&&!$('#cityPass46').selectedIndex,
       route: mode.selectedIndex === 2 ? plan(a, ports[to.value]) : null,
@@ -711,7 +725,7 @@ async function launch(c) {
   if(!finish42)try{finish42=localStorage.getItem('arc.erosion42')}catch{}
   let finish49=$('#finish49')?.value
   if(!finish49)try{finish49=localStorage.getItem('arc.finish49')}catch{}
-  c={...c,finish49,online45:$('#online45')?.value==='extend',erosion42:finish42 ? finish42!=='off' : c.erosion42!==false}
+  c={...c,finish49:finish49||'coated',online45:$('#online45')?.value==='extend',erosion42:finish42 ? finish42!=='off' : c.erosion42!==false}
   if(!c.practice&&c.date&&custom38(c.date)&&c.seed===daily(c.date,0).seed)
     c={...c,practice:true}
   stopBriefRadio()
@@ -789,6 +803,11 @@ async function launch(c) {
   cancelAnimationFrame(camFrame)
   previewRequest++
   try {
+    let preset = 'auto'
+    try {
+      preset = localStorage.getItem('arc.renderMode') || 'auto'
+      if(preset==='uhd' && !$('#renderMode').querySelector('[value="uhd"]')) preset='auto'
+    } catch {}
     const gameModules = Promise.all([
       import('./render.js'),
       import('./controls.js'),
@@ -811,7 +830,7 @@ async function launch(c) {
       ),
       import('./surface15.js').then((m) =>
         Promise.race([
-          m.prepareTerrain?.(c) ?? m.groundReady,
+          m.prepareTerrain?.(c,preset) ?? m.groundReady,
           new Promise((resolve) => setTimeout(resolve, 410)),
         ]),
       ),
@@ -835,11 +854,6 @@ async function launch(c) {
     ])
     const modules = await gameModules
     draw = modules[0].draw
-    let preset = 'auto'
-    try {
-      preset = localStorage.getItem('arc.renderMode') || 'auto'
-      if(preset==='uhd' && !$('#renderMode').querySelector('[value="uhd"]')) preset='auto'
-    } catch {}
     loader.querySelector('span').textContent =
       'Setting up the aircraft and lights…'
     if (c.route) initRoute(c)
@@ -1229,7 +1243,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.13.1'))
+        .then(() => caches.open('final-arc-v33.14.0'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

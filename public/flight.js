@@ -1,3 +1,4 @@
+import {arrival50, axis50, enter50, entry50} from './leh50.js'
 import {low46} from './low46.js'
 import {offsets45} from './metroOffsets45.js'
 import {metro45} from './metro45.js'
@@ -117,7 +118,8 @@ function cityEntry45(c,jet){
 }
 export function start(c) {
   const jet = airframe(c)
-  return {
+  const valley = arrival50(c)
+  const state = {
     z: c.flareDrill ? -900 : -4550,
     x: c.offset ?? c.side * (c.hard ? 135 : 85),
     h: (c.flareDrill ? 1200 : 4850) * 0.0524,
@@ -159,11 +161,14 @@ export function start(c) {
         }
       : {}),
     bounce: 0,
-    ...(c.real ? initial(c) : {}),
+    ...(c.real ? initial(valley ? {...c, ...axis50(c)} : c, 0, valley ? entry50.h : undefined) : {}),
     ...(c.carrier ? carrierStart(c) : {}),
     ...(c.sortie?.initial ?? {}),
     ...(c.city45&&c.practice&&c.geo&&!c.real&&!c.takeoff?cityEntry45(c,jet):{}),
   }
+  if (!valley) return state
+  const rho = c.real ? density(c,entry50.h) : densityAt(c.a.elev*.3048+entry50.h)
+  return enter50(state, c, rho)
 }
 export function grade(c, m) {
   const { offset, sink, td, bank, stop } = m,
