@@ -10,7 +10,9 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
-## V33.11.0 · Low city passes and street lighting
+## V33.12.0 · Distant city detail and street lighting
+
+[Fly San Francisco](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-SFO) for the downtown skyline. The worker fills out distant blocks from additional mapped footprints. The game uses a lighter 3D model for each extra building and tree, while roads keep visible junctions, shadows and shoulders farther into the distance. The [Kaggle T4 and Blender rendering notes](BAKE48.md) document the new texture and its sources.
 
 [Fly Hyderabad](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-HYD) · [Start on final](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=practice-HYD)
 

@@ -1,6 +1,7 @@
 // Footprints and roof heights come from the survey. The extract contains no
 // use classification. Infer a finish, never an address or a measured feature.
 import {detail47,sample47,roof47,wall47} from './material47.js'
+import {shading48,roofs48,walls48} from './horizonLook48.js'
 import {materialMap42} from './material42.js'
 import {sheet45,incoming45} from './surface15.js'
 import * as T from './three.js'
@@ -473,6 +474,7 @@ export function mappedMaterial41(c,sky){
         return fract((t.x+t.y)*t.z);
       }
       ${close41}
+      ${shading48}
       vec3 deck41(vec3 cap,vec2 p,float plant,float aa){
         if(plant>0.){
           vec2 d=plant>1.5?vec2(3.,1.35):vec2(1.45,.8);
@@ -502,8 +504,11 @@ export function mappedMaterial41(c,sky){
       float seed=fract(id41.y);
       bool top=face41.y>.5;
       vec2 p=local41.xy;
-      float blur=clamp(.58*max(length(dFdx(p)),length(dFdy(p))),.006,3.);
-      float near41=1.-smoothstep(172.,515.,length(eye41));
+      vec2 dx48=dFdx(p),dy48=dFdy(p);
+      vec2 pixel48=abs(dx48)+abs(dy48);
+      float blur=clamp(.58*max(length(dx48),length(dy48)),.006,3.);
+      float distance48=length(eye41);
+      float near41=1.-smoothstep(172.,515.,distance48);
       float glow=1.-.93*night41;
       vec3 finish=walls41[int(floor(5.99*seed))];
       if(type==1.)finish=mix(vec3(.051,.103,.149),vec3(.193,.306,.337),seed);
@@ -563,14 +568,16 @@ export function mappedMaterial41(c,sky){
           }
         #endif
         ${roof47}
+        ${roofs48}
         finish=cap*glow;
       }else{
+        float range48=(1.-near41)*smoothstep(220.,785.,distance48);
         vec2 district=p/vec2(type==1.?2.1:3.6,3.25);
         float fd=1.-smoothstep(.38,2.1,blur);
-        float masonry45=1.-smoothstep(820.,2980.,length(eye41));
+        float masonry45=1.-smoothstep(820.,2980.,distance48);
         float light=step(.73,faHash(floor(district)+floor(seed*73.)));
         float band=grid41(district.y-.49,.28,blur*.29)*grid41(district.x-.5,.29,blur*.29);
-        vec3 distant=finish*glow*(.69+.18*seed-.37*band);
+        vec3 distant=finish*glow*(.69+.18*seed-.37*band*(1.-range48));
         #ifdef FA_PLATES45
           // Project whole windows at a scale consistent with the close
           // procedural interiors. Short or blind walls retain their cladding.
@@ -601,7 +608,7 @@ export function mappedMaterial41(c,sky){
             }
           }
         #endif
-        distant+=vec3(.69,.416,.208)*night41*(.017+fd*band*light);
+        distant+=vec3(.69,.416,.208)*night41*(.017+fd*band*light*(1.-range48));
         if(near41>.0){
           vec3 eye=normalize(eye41),ray=reflect(eye,face41);
           float fresnel=pow(1.-clamp(abs(dot(eye,face41)),0.,1.),3.);
@@ -656,25 +663,17 @@ export function mappedMaterial41(c,sky){
             distant=mix(distant,pane46*tint46*glow,coverage46*(1.-.88*night41));
           }
         #endif
-        // Resolve occupied suites as groups when single windows become
-        // subpixel. Keep their average emission as the floors merge in haze.
-        if(night41>.001 && type!=2. && id41.x>5. && local41.z>2.){
+        // Keep the crown separate from the filtered windows.
+        if(night41>.001 && type!=2. && id41.x>53. && local41.z>2.){
           float lights46=fract(seed*39.117);
           vec3 tint46=mix(vec3(1.,.57,.24),vec3(.51,.78,1.),smoothstep(.33,.8,lights46));
-          float blocks46=clamp(blur*.089,0.,1.);
-          vec2 suites46=p/vec2(type==1.?7.4:8.2,6.7);
-          float suitesOn46=faHash(floor(suites46)+floor(seed*289.));
-          float strip46=grid41(suites46.y-.47,.23,.116*blur)*grid41(suites46.x-.48,.295,.107*blur);
-          float occupied46=step(.57+.16*lights46,suitesOn46);
-          float emit46=mix(strip46*occupied46,.066,blocks46);
-          float reach46=smoothstep(.45,2.,blur)*(1.-smoothstep(3400.,5400.,length(eye41)));
-          distant+=tint46*emit46*reach46*night41*(.62+.51*lights46);
-          if(id41.x>53.&&lights46>.54){
+          if(lights46>.54){
             float lip46=1.-smoothstep(.45,1.+blur,abs(id41.x-1.35-p.y));
             distant+=tint46*lip46*night41*.53/(1.+.36*blur);
           }
         }
         ${wall47}
+        ${walls48}
         finish=distant;
       }
       diffuseColor.rgb=finish;

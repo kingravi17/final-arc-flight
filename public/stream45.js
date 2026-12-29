@@ -1,4 +1,6 @@
 import * as T from './three.js'
+import {district48,makeDistrict48} from './district48.js'
+import {register48} from './relief48.js'
 import {detail47,sample47} from './material47.js'
 import {neighbourhood46} from './streets46.js'
 import {cells46} from './blocks46.js'
@@ -98,11 +100,11 @@ function painted45(result,night){
     if(any(lessThan(vMapUv,vec2(0.))) || any(greaterThan(vMapUv,vec2(1.)))) discard;
     #include <map_fragment>
     float range47=1./gl_FragCoord.w;
-    diffuseColor.a*=1.-smoothstep(1550.,3360.,range47);
+    diffuseColor.a*=1.-smoothstep(2270.,4920.,range47);
     #ifdef FA_NEAR47
       if(available47()){
         float brightness47=dot(diffuseColor.rgb,vec3(.21,.72,.07));
-        diffuseColor.rgb*=1.-.45*smoothstep(.23,.68,brightness47)*smoothstep(.58,.95,diffuseColor.a);
+        diffuseColor.rgb*=1.-.54*smoothstep(.205,.63,brightness47)*smoothstep(.58,.95,diffuseColor.a);
         // Texture aggregate in metres. Keep the original photographed
         // features, shoreline and shadows, even at shallow viewing angles.
         vec2 p47=mat2(.072,.032,-.032,.072)*plot47;
@@ -124,6 +126,7 @@ function painted45(result,night){
  return roads
 }
 function clear45(scene,entry){
+ if(entry?.extra){scene.remove(entry.extra);entry.extra.geometry.dispose()}
  if(entry?.city){scene.remove(entry.city);for(const part of entry.city.children)part.geometry.dispose()}
  if(entry?.ground){
    const m=entry.ground.material
@@ -163,7 +166,8 @@ export function streaming45(c,scene,preset){
  const phone=preset==='eco'||matchMedia('(pointer:coarse)').matches||(navigator.deviceMemory||8)<=4
  const online=!!c.online45
  const frame=frame45(m),clip=polygon45(m),active=new Map(),bad=new Map()
- const metro=scene.userData.metro45=metroSurface45(c,frame)
+ const relief=district48(c)
+ const metro=scene.userData.metro45=metroSurface45(c,frame,relief.sheet)
  const runways=[[c.a.rwy,0,0,0,c.a.len,width44(c.a)],...m.others]
  const strip=corners45(-95,-160,95,c.a.len+100)
  const shadows=shadowSlopes37(c)
@@ -172,7 +176,7 @@ export function streaming45(c,scene,preset){
    for(const row of list)if(!(row[3]?.id||row[6]?.id))existing.push(bounds44(row[2]))
  const material=scene.getObjectByName('Mapped city '+m.id)?.material
  const shared=material||mappedMaterial41(c,scene.environment)
- const stats={count:0,roads:0,tiles:0,failed:0}
+ const stats={count:0,roads:0,tiles:0,failed:0,infill:0,canopies:0}
  const collision=rollingIndex45(active)
  const town=neighbourhood46(c,scene,phone,active)
  let revision=0,previous=0,elapsed=0,frames=0,headroom=1,recover=0
@@ -182,6 +186,7 @@ export function streaming45(c,scene,preset){
    const row=active.get(key)
    clear45(scene,row)
    active.delete(key);revision++
+   stats.infill-=row.infill;stats.canopies-=row.canopies
    stats.count-=row.count;stats.roads-=row.roads;stats.tiles=active.size
  }
  function advance(f,force=false){
@@ -217,12 +222,21 @@ export function streaming45(c,scene,preset){
      }
      const ground=result.street&&result.bitmap?painted45(result,c.time==='Night'):null
      if(ground)scene.add(ground)
-     const count=result.obstacles.length
+     let extra,infill=0,canopies=0
+     if(result.district48){
+       const d=result.district48
+       extra=makeDistrict48(d,relief.material,result.key)
+       ceiling=Math.max(ceiling,register48(d,index))
+       infill=d.metrics[0];canopies=d.metrics[1]
+       scene.add(extra)
+     }
+     const count=result.obstacles.length+infill
      const detail=result.blocks?cells46(result.blocks):null
      if(active.has(result.key))remove(result.key)
      revision++
-     active.set(result.key,{index,city,ground,ceiling,count,detail,near:current.near,roads:result.roads,water:result.water,
+     active.set(result.key,{index,city,ground,extra,infill,canopies,ceiling,count,detail,near:current.near,roads:result.roads,water:result.water,
         clip,strip,corners:current.corners,bounds:bounds44(current.corners),outer:current.outer})
+     stats.infill+=infill;stats.canopies+=canopies
      stats.count+=count
      stats.roads+=result.roads
      stats.tiles=active.size
@@ -261,7 +275,7 @@ export function streaming45(c,scene,preset){
    const map46=origin&&Math.hypot((l+r)/2-origin[0],(b+t)/2-origin[1])<6800?metro.view:null
    if(map46&&near&&phone&&preset!=='eco')options.size=1024
    const bearing=last.bearing
-   worker.postMessage({...job,city47:!!c.city45,dirX:Math.sin(bearing),dirZ:Math.cos(bearing),online,id:m.id,frame,grid,clip,strip,runways,phone,map46,lite46:!!navigator.connection?.saveData,
+   worker.postMessage({...job,relief48:preset!=='eco'&&(outer||!!c.city45),city47:!!c.city45,dirX:Math.sin(bearing),dirZ:Math.cos(bearing),online,id:m.id,frame,grid,clip,strip,runways,phone,map46,lite46:!!navigator.connection?.saveData,
      fx:last.x,fz:last.z,existing:retained,options},[grid.y.buffer])
  }
  function resume(){if(!document.hidden&&last)pump()}
@@ -292,6 +306,13 @@ export function streaming45(c,scene,preset){
        const {center,radius}=part.geometry.boundingSphere
        part.castShadow=close&&Math.hypot(f.x-center.x,f.z+center.z)<radius+610
      }
+     // Keep every solid outline and its collider even under GPU pressure.
+     // Only the optional, distant treetops can be trimmed in place.
+     for(const row of active.values())if(row.extra){
+       const {wallElements,allElements}=row.extra.userData
+       const count=detail<.75?wallElements:allElements
+       if(row.extra.geometry.drawRange.count!==count)row.extra.geometry.setDrawRange(0,count)
+     }
      const v=town.instances
      stats.trees=v.oak.count+v.duct.count
      stats.roads3D=v.avenue.count+v.bridge.count
@@ -310,6 +331,7 @@ export function streaming45(c,scene,preset){
      metro.dispose()
      delete scene.userData.metro45
      for(const key of active.keys())remove(key)
+     relief.dispose()
      if(!material)shared.dispose()
      if(m.stream45===collision){delete m.stream45;delete m.stats45}
    }

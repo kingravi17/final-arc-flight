@@ -15,13 +15,14 @@ try{
     deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'})
   await page.route('**/*',route=>route.request().method()==='GET'&&route.request().url().startsWith(origin+'/')?route.continue():route.abort())
   await page.addInitScript(()=>localStorage.setItem('arc-audio','off'))
-  const errors=[],tiles=new Set(),textures=new Set(),bakes=new Set(),close=new Set()
+  const errors=[],tiles=new Set(),textures=new Set(),bakes=new Set(),close=new Set(),distance=new Set()
   page.setDefaultTimeout(130000)
   page.on('pageerror',e=>{console.log('error',e.message);errors.push(e.message)})
   page.on('console',m=>{if(/shader error|GL_INVALID|INVALID_|context_lost/i.test(m.text())){console.log(m.text().slice(-550));errors.push(m.text().slice(0,70))}})
   page.on('response',r=>{
     const name=new URL(r.url()).pathname
     if(/v45-\d+-\d+\.bin/.test(name)&&r.ok())tiles.add(name)
+    if(name==='/distance48.webp'&&r.ok())distance.add(name)
     if(/close47(-1)?\.webp/.test(name)&&r.ok())close.add(name)
     if(/photo46(-1)?\.webp/.test(name)&&r.ok())bakes.add(name)
     if(/(ground|facades)45(-1)?\.webp/.test(name)&&r.ok())textures.add(name)
@@ -98,6 +99,7 @@ try{
   assert.equal(textures.size,code.includes('night')?1:2)
   assert.equal(bakes.size,1)
   assert.equal(close.size,1)
+  assert.equal(distance.size,1,'Kaggle and Blender distant atlas request')
   assert.equal(await page.locator('#viewport').getAttribute('data-path'),'lens')
   assert.deepEqual(errors,[])
   await page.close()

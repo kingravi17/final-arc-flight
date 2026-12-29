@@ -1,4 +1,4 @@
-const version = 'final-arc-v33.11.0'
+const version = 'final-arc-v33.12.0'
 const shell = [
   '/',
   '/index.html',
@@ -105,6 +105,7 @@ const shell = [
   '/app.webmanifest',
   '/icon192.png',
   '/icon512.png',
+  '/district48.js','/relief48.js','/linkRoads48.js','/horizonLook48.js',
   '/material47.js','/streetLook47.js','/shadow47.js','/massing47.js','/detailMesh47.js',
   '/cityTerrain46.js','/low46.js','/quarters46.js','/blocks46.js','/streets46.js','/traffic46.js','/heights46.js','/mapLayer46.js','/groves46.js','/aerial46.js',
   '/metro45.js','/metroSurface45.js','/metroOffsets45.js','/imagery45.js','/tiles45.js','/coverage45.js','/stream45.js','/streetMesh45.js',
@@ -185,6 +186,7 @@ self.addEventListener('fetch', (e) => {
   }
   const site =
     /^\/(groves|aerial|approach)46-[A-Z]{3}\.webp$/.test(u.pathname) ||
+    u.pathname==='/distance48.webp' ||
     /^\/(photo46|close47)(-1)?\.webp$/.test(u.pathname) ||
     /^\/elevation46-[A-Z]{3}\.bin$/.test(u.pathname) ||
     /^\/height46-[A-Z]{3}\.json$/.test(u.pathname) ||

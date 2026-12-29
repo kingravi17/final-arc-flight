@@ -51,7 +51,7 @@ self.onmessage=async({data:job})=>{
    const result=bake45(job,bytes)
    const transfer=[]
    if(result.bitmap)transfer.push(result.bitmap)
-   for(const group of [result.geometry,result.street,result.blocks])
+   for(const group of [result.geometry,result.street,result.blocks,result.district48])
      if(group)for(const value of Object.values(group))transfer.push(value.buffer)
    self.postMessage({key:job.key,...result},transfer)
  }catch(e){

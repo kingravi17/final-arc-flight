@@ -1,4 +1,4 @@
-# Final Arc V33.11.0 · Airport and city scenery
+# Final Arc V33.12.0 · Airport and city scenery
 
 ## Play on Windows
 
@@ -36,6 +36,12 @@ On Windows, run `npm.cmd run build` and `node low46.mjs --verify`. For an Edge s
 Suitable mapped buildings can have stepped floors, podiums, roof monitors and pitched or asymmetric rooflines. These shapes are inferred from footprint geometry and tags. Complex sites retain a simpler outline. The collision model conservatively keeps the full footprint and original maximum height, so a wing can touch the envelope above a recessed terrace. The game prioritises buildings ahead across a whole district, while reserving some detail for side views.
 
 The near tree model groups several leaf clusters around each trunk. The street shader uses the same projected shade as the pavement, sampled along each road section. In daylight, a building or canopy can shade both the verge and the street. This lightweight projection approximates the outline and does not resolve individual leaves. Raised bridges use separate lighting. A slower phone or a connection with data saving enabled may show simpler surfaces.
+
+### Distant districts
+
+The city worker takes a second pass over footprints that exceeded the primary mesh budget. It generates a single indexed mesh per district with walls and roofs for eligible convex lots and grouped treetops from the canopy data. The added structures use the original horizontal ring and height or the existing height estimate. Each joins the solid collision index and is released with its district. Recessed and sloped roofs still use their full height envelope. The second pass excludes the approach corridor, courtyard rings and overhangs. Eco mode retains the original budget. Other modes can drop distant foliage under load without removing collision surfaces.
+
+The [distant district atlas](BAKE48.md) uses a verified Kaggle Tesla T4 material job and a local Blender Cycles render. A 1024 × 1024 WebP supplies roof crops, woodland surfaces and distant shading. Buildings in the indexed mesh are distinct from the stylised surface patterns used for distant land. Blender details and colour variations are illustrative. Roads use the existing OSM lines, with projected shoulders and intersection lighting that remain visible farther out. Road centre lines can be incomplete where the open dataset ends.
 
 ### Imagery
 

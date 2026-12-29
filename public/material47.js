@@ -83,7 +83,7 @@ export const wall47=`
     #endif
     if(type==1.){
       // Unify panes into multi-floor glass bands with discontinuous fins.
-      float facing47=abs(dot(normalize(eye41),face41));
+      float facing47=min(1.,abs(dot(normalize(eye41),face41)));
       vec3 sight47=reflect(normalize(eye41),face41);
       float reflection47=.086+.38*pow(1.-facing47,3.);
       vec3 horizon47=mix(vec3(.047,.076,.096),vec3(.36,.57,.81),smoothstep(-.28,.04,sight47.y));

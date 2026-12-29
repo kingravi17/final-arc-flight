@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {ground48} from './district48.js'
 import {imagery45} from './imagery45.js'
 import {metro45} from './metro45.js'
 import {load45} from './surface15.js'
@@ -15,13 +16,13 @@ export function photoFrame45(m,frame,photo){
     north:[-frame.sin/photo.size,frame.cos/photo.size]
   }
 }
-export function metroSurface45(c,frame){
+export function metroSurface45(c,frame,farAtlas48={value:null}){
   const m=c.geo,photo=imagery45[m.id]
   const view=photo&&photoFrame45(m,frame,photo)
   const {origin,east,north}=view||{origin:[0,0],east:[0,0],north:[0,0]}
   const tone=c.time==='Night'?[.044,.069,.135]:['Dusk','Dawn'].includes(c.time)?[.94,.60,.49]:[.90,.93,.98]
   const uniforms={
-    mosaic45:{value:null},mosaicWeight45:{value:0},soil45:{value:null},grainWeight45:{value:0},
+    farAtlas48,mosaic45:{value:null},mosaicWeight45:{value:0},soil45:{value:null},grainWeight45:{value:0},
     center45:{value:origin},east45:{value:east},north45:{value:north},tone45:{value:tone}
   }
   let dead=false,loading=false,ready
@@ -58,7 +59,7 @@ export function metroSurface45(c,frame){
       s.vertexShader='varying vec2 terrain45;\n'+s.vertexShader.replace(
         '#include <begin_vertex>', '#include <begin_vertex>\n terrain45=vec2(position.x,-position.z);')
       s.fragmentShader=`varying vec2 terrain45;
-        uniform sampler2D mosaic45, soil45;
+        uniform sampler2D mosaic45, soil45, farAtlas48;
         uniform float mosaicWeight45,grainWeight45;
         uniform vec2 center45,east45,north45;
         uniform vec3 tone45;
@@ -87,6 +88,7 @@ export function metroSurface45(c,frame){
             float soilRelief47=dot(detail45,vec3(.25,.6,.15))-.2;
             rgb45*=1.+clamp(soilRelief47*1.51,-.245,.3)*close45;
           }
+          ${ground48}
           diffuseColor.rgb=mix(diffuseColor.rgb,rgb45,weight45);
         }`)
     }

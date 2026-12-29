@@ -204,6 +204,7 @@ export function prepareTerrain(c) {
     jobs.push(load45('facades45'),load45('photo46'))
     // This refinement can arrive during flight on a slow connection.
     load45('close47')
+    if(!c.overflight&&!c.camera44&&sourceTier45())terrainSource('distance48')
   }
   if (c?.time !== 'Night') jobs.push(terraces25(),
     onLand?load45('ground45').then(img=>img||scrub26()):scrub26())

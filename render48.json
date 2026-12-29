@@ -1,0 +1,37 @@
+{
+  "version": "48.1",
+  "geometry_sha256": "dc03f0b3a5c6c3388db66c68b523f7824f062efe47e470bf6d0ef8abc47a8896",
+  "source": {
+    "version": "47.1",
+    "device": "cuda:0",
+    "gpu": true,
+    "source_size": 2048,
+    "device_name": "Tesla T4",
+    "files": {
+      "fields47.webp": "9aaed98c57a1f1a23f83110d36572837d0e2e45cee8f75b492c00a6f265630fe",
+      "relief47.webp": "54334270ff640c025a8745e961997a39e5c8b4c74ef24f2643e72addad52bf6c"
+    },
+    "elapsed": 7.81,
+    "source_sha256": "cc32a4b68d3063a71daef8471fa7a73377f41458ec2078792b794f86def4246d",
+    "kernel_version": 1
+  },
+  "blender": "4.5.6 LTS",
+  "engine": "CYCLES",
+  "threads": 2,
+  "samples": 9,
+  "cycles_seconds": 24.42,
+  "denoiser": "OPENIMAGEDENOISE",
+  "objects": {
+    "Terraces, pitched clay roofs, tanks and alleyways": 11269,
+    "Office district, glass roof lights and courtyard pool": 19798,
+    "Industrial skylight bays, loading apron and container terminal": 8261,
+    "Woodland, scattered trees and grass clearings": 36297
+  },
+  "image": {
+    "file": "distance48.webp",
+    "size": 1024,
+    "bytes": 262254,
+    "quality": 86,
+    "sha256": "159691669f453e6b580f206aa7fd56753302222e1acd42888eb71b54d1d208cf"
+  }
+}

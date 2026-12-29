@@ -3241,7 +3241,8 @@ export function streets(c, surface, texture, contacts,runways) {
   }
   const districtReady28={value:0}
   const district28=elevation(surface,c.overflight?Promise.resolve(null):
-    prepareDistrict28().then(image=>{
+    Promise.all([prepareDistrict28(),c.geo?.photo38||c.time==='Night'||c.carrier||
+      c.hudson||globalThis.navigator?.connection?.saveData?null:terrainSource('distance48')]).then(([image,detail])=>{
       if(!image||!active27)return null
       const which=region28(c)
       const tile=document.createElement('canvas'),w=image.width/2
@@ -3249,6 +3250,22 @@ export function streets(c, surface, texture, contacts,runways) {
       const g=tile.getContext('2d')
       if(!g)return null
       g.drawImage(image,(which%2)*w,Math.floor(which/2)*w,w,w,0,0,w,w)
+      // Build one district swatch for the airport's existing land mask.
+      // No extra shader sample and no overlay on surveyed aerial imagery.
+      if(detail?.naturalWidth===1024){
+        const key48=c.a.len%71
+        for(let j=0;j<3;j++)for(let i=0;i<3;i++){
+          const phase=(key48+5*i+13*j)%11
+          const k=(phase<5?which:phase%3)
+          const a=(k%2)*512,b=k===2?512:0
+          g.save()
+          g.translate((i+.5)*w/3,(j+.5)*w/3)
+          g.rotate(Math.PI*.5*(phase%4))
+          g.globalAlpha=.32+.024*phase
+          g.drawImage(detail,a,b,512,512,-w/6,-w/6,w/3,w/3)
+          g.restore()
+        }
+      }
       districtReady28.value=1
       return tile
     }).catch(()=>null))

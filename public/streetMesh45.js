@@ -7,6 +7,7 @@ import {decode45} from './tiles45.js'
 import {contains44,bounds44} from './twin44.js'
 import {runwayClearance} from './collision41.js'
 import {city38} from './scene38.js'
+import {relief48} from './relief48.js'
 import {paint45} from './tilePaint45.js'
 
 export function floor45(grid,x,z){
@@ -43,7 +44,7 @@ function streets(grid,corners){
  }
  return {vertices,uv,indices}
 }
-export function selectBuildings45(data,request){
+export function selectBuildings45(data,request,backdrop){
  const {clip,phone,near,existing,strip}=request
  const filtered=[]
  // Include exact source rings once. The local airport crop takes precedence.
@@ -82,20 +83,23 @@ export function selectBuildings45(data,request){
  if(filtered.length>limit)filtered.sort((a,b)=>b[0]-a[0])
  let left=phone?(near?11200:4500):(near?31500:11500)
  const kept=[]
- for(let i=0;i<filtered.length&&kept.length<limit;i++){
+ let i=0
+ for(;i<filtered.length&&kept.length<limit;i++){
    const row=filtered[i][1]
    const count=(row[2].length+row[6].holes.reduce((sum,p)=>sum+p.length,0))/2
-   if(count>left)continue
+   if(count>left){backdrop?.push(row);continue}
    left-=count
    kept.push(row)
  }
+ if(backdrop)for(;i<filtered.length;i++)backdrop.push(filtered[i][1])
  return kept
 }
 export function bake45(input,buffer){
  const {tx,ty,frame,grid,corners,clip,strip,runways,options}=input
  const data=decode45(buffer,frame,tx,ty)
  const updates=applyHeights46(data,input.heights46,input.key)
- const rows=selectBuildings45(data,input)
+ const backdrop=input.relief48?[]:null
+ const rows=selectBuildings45(data,input,backdrop)
  const obstacles=[]
  const site={id:input.id,focus47:input.city47&&input.near?[input.fx,input.fz,input.dirX,input.dirZ]:null,
    detailBudget45:input.near?(input.phone?5400:10800):650,detail38:{buildings:rows},altitude:(x,z)=>floor45(grid,x,z)}
@@ -114,8 +118,12 @@ export function bake45(input,buffer){
  data.strip45=strip
  const exclude=(x,z)=>clip&&contains44(clip,x,z)||contains44(strip,x,z)
  const height=site.altitude
+ const extra=backdrop&&relief48(input,backdrop,height,runwayClearance(runways),exclude)
+ if(extra)data.buildings.push(...extra.rows)
  const crowns=treeSites46(input,input.canopy46,height,exclude)
- const blocks=blockData46(city?.records||[],data.roads,height,exclude,crowns)
+ const basis=city?.records||[]
+ const blocks=blockData46(extra?basis.concat(extra.records):basis,data.roads,height,exclude,crowns)
+ const district48=extra?.finish(blocks.trees)
  data.crowns46=blocks.trees
  if(input.near){
    const sampler=options.night?null:shadowSampler47(data.buildings,blocks.trees,options,corners)
@@ -127,5 +135,5 @@ export function bake45(input,buffer){
  try{bitmap=paint45(data,corners,options)}catch{}
  const street=bitmap?streets(grid,corners):null
  const water=data.land.filter(row=>row[0]==='water').map(row=>[row[1],row[3]])
- return {geometry,street,bitmap,obstacles,water,blocks,updates,roads:data.roads.length}
+ return {geometry,street,bitmap,obstacles,water,blocks,updates,roads:data.roads.length,district48}
 }

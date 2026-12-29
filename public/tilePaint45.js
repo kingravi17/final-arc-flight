@@ -2,6 +2,7 @@
 // offset. An ImageBitmap arrives upright, with UV (0,0) at the NW corner.
 import {layPhoto46} from './mapLayer46.js'
 import {groundShadow47} from './shadow47.js'
+import {drawLinks48} from './linkRoads48.js'
 const clamp=(x,a,b)=>Math.max(a,Math.min(b,x))
 const mix=(a,b,v)=>a+(b-a)*v
 function hash(x,z,seed){
@@ -153,7 +154,7 @@ function paving47(g,buildings,light,seed,photo){
   g.globalAlpha=1
 }
 
-function fields(g,n,b,land,dry,light,seed,outer,photo){
+function fields(g,n,b,land,dry,light,seed,outer,photo,options){
   const groups=new Map()
   for(const row of land){
     const name=material(row[0])
@@ -187,15 +188,27 @@ function fields(g,n,b,land,dry,light,seed,outer,photo){
     g.clip()
     g.resetTransform()
     if(name==='forest'){
-      // Small paired highlights and shadows break up wide forest polygons.
-      for(let j=0;j<2;j++){
-        g.fillStyle=tint(rgb,light,j?1.32:.54)
-        g.globalAlpha=photo?.25:.53
+      // Outside the measured canopy crop, keep small groups of foliage
+      // inside actual woodland polygons. Vary the groups by tile, with the
+      // same solar azimuth as nearby trees and building shadows.
+      const localSeed=seed^Math.imul(Math.round(b.x),3817)^Math.imul(Math.round(b.z),5393)
+      const sx=options.shadowX||0,sz=options.shadowZ||0
+      const dx=b.matrix[0]*sx+b.matrix[2]*sz,dy=b.matrix[1]*sx+b.matrix[3]*sz
+      const k=.64/(Math.hypot(dx,dy)||1)
+      const count=n<640?1250:2100
+      for(let j=0;j<(options.night?1:2);j++){
+        g.fillStyle=tint(rgb,light,j?1.37:.53)
+        g.globalAlpha=photo?.27:.49
         g.beginPath()
-        for(let i=0;i<2300;i++){
-          const x=n*hash(i,17,seed),y=n*hash(i,9,seed)
-          const w=1+hash(i,13,seed)*4
-          g.rect(x-j,y-j,w,w)
+        for(let i=0;i<count;i++){
+          const r=clamp((3.1+hash(i,13,localSeed)*6)/b.mpp,.74,5.6)
+          const x=n*hash(i,17,localSeed)-j*dx*k*r,y=n*hash(i,9,localSeed)-j*dy*k*r
+          const w=r*(j?.71:1.1),h=r*(.64+hash(i,6,localSeed)*.39)
+          g.moveTo(x-w,y)
+          g.lineTo(x-w*.23,y-h);g.lineTo(x+w*.86,y-h*.48)
+          g.lineTo(x+w*.75,y+h*.7);g.lineTo(x-w*.43,y+h)
+          g.closePath()
+          if((i&127)===127){g.fill();g.beginPath()}
         }
         g.fill()
       }
@@ -219,43 +232,6 @@ function fields(g,n,b,land,dry,light,seed,outer,photo){
     g.restore()
   }
 }
-function roads(g,rows,mpp,night,dusk,light,ortho){
-  const groups=new Map()
-  for(const [w,p] of rows){
-    if(!Number.isFinite(w)||w<1||p.length<4)continue
-    const key=Math.round(clamp(w,3,20))
-    if(!groups.has(key))groups.set(key,[])
-    groups.get(key).push(p)
-  }
-  g.lineJoin='bevel';g.lineCap='butt'
-  for(const w of [...groups.keys()].sort((a,b)=>a-b)){
-    g.beginPath()
-    for(const p of groups.get(w))path(g,p,0,0,false)
-    // Mapped narrow tracks retain earthy margins, with kerb and shoulder
-    // strips on wider roads. The centreline positions are unchanged.
-    if(!ortho&&w>=4&&mpp<3.7){
-      g.lineWidth=w+Math.max(w>=8?5.9:4.5,mpp*1.55)
-      g.strokeStyle=tint(w>=6?[172,165,150]:[158,143,111],light)
-      g.globalAlpha=w>=8?.78:.61;g.stroke()
-    }
-    g.lineWidth=w+Math.max(1.1,mpp*.72)
-    g.strokeStyle=tint(w>=9?[74,75,70]:[87,86,78],light)
-    g.globalAlpha=.84;g.stroke()
-    g.lineWidth=w;g.globalAlpha=ortho?.62:.94
-    g.strokeStyle=tint(w===3?[148,131,105]:w<=5?[128,123,115]:w<=9?[104,103,101]:[82,83,85],light)
-    g.stroke()
-    if(w>=8){
-      g.strokeStyle=night?'#ffc783':dusk?'#ffd79c':'#e2dfd0'
-      g.globalAlpha=night ? .78 : dusk ? .62 : .52
-      g.lineWidth=Math.max(w>=12 ? .8 : .38,mpp*.38)
-      if(w<12||night)g.setLineDash(night?[4,17]:[5,8])
-      g.stroke()
-      g.setLineDash([]);g.globalAlpha=1
-    }
-  }
-  g.globalAlpha=1
-}
-
 
 export function paint45(data,corners,options={}){
   if(typeof OffscreenCanvas==='undefined'||!OffscreenCanvas.prototype.transferToImageBitmap)return null
@@ -276,28 +252,13 @@ export function paint45(data,corners,options={}){
   if(!night)layPhoto46(g,n,options,corners)
   g.setTransform(...b.matrix)
   if(outer&&!ortho&&!night&&n>=768)paving47(g,buildings,light,seed,options.photo)
-  fields(g,n,b,land,dry,light,seed,outer&&!ortho,options.photo||ortho)
+  fields(g,n,b,land,dry,light,seed,outer&&!ortho,options.photo||ortho,options)
   const trees=data.crowns46
-  if(trees?.length){
-    // Keep vegetation footprints as the detailed crowns leave view.
-    // Their projected shadows are shared with the street light samples.
-    for(let k=1;k<3;k++){
-      g.fillStyle=tint(k===1?[43,65,33]:[97,116,61],light)
-      g.globalAlpha=k===1?.73:.44
-      g.beginPath()
-      for(let i=0;i<trees.length;i+=9){
-        const r=trees[i+5]*(k===2?.32:.57)
-        const dx=k===2?-r*.35:0,dz=k===2?r*.37:0
-        if(!Number.isFinite(dx+dz))continue
-        const x=trees[i]+dx,z=trees[i+1]+dz
-        g.moveTo(x+r,z);g.arc(x,z,r,0,Math.PI*2)
-        if(!(i%576)){g.fill();g.beginPath()}
-      }
-      g.fill()
-    }
-    g.globalAlpha=1
+  if(lanes.length||trees?.length){
+    const street=g.getImageData(0,0,n,n)
+    drawLinks48(street,b,lanes,trees,options,ortho)
+    g.putImageData(street,0,0)
   }
-  roads(g,lanes,b.mpp,night,dusk,light,ortho)
   groundShadow47(g,buildings,trees,options,corners)
   if(data.exclusion45?.length||data.strip45?.length){
     g.globalCompositeOperation='destination-out'
