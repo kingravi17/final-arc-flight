@@ -1,4 +1,4 @@
-const version = 'final-arc-v33.16.0'
+const version = 'final-arc-v33.17.0'
 const shell = [
   '/',
   '/index.html',
@@ -106,7 +106,7 @@ const shell = [
   '/icon192.png',
   '/icon512.png',
   '/aircraft51.js','/architecture51.js','/geography51.js',
-  '/surface49.js','/currents49.js','/finish50.js','/range50.js','/roof50.js','/leh50.js','/lehScene50.js','/lehLots50.js',
+  '/surface49.js','/currents49.js','/finish50.js','/nature53.js','/range50.js','/roof50.js','/leh50.js','/lehScene50.js','/lehLots50.js',
   '/district48.js','/relief48.js','/linkRoads48.js','/horizonLook48.js',
   '/material47.js','/streetLook47.js','/shadow47.js','/massing47.js','/detailMesh47.js',
   '/cityTerrain46.js','/low46.js','/quarters46.js','/blocks46.js','/streets46.js','/traffic46.js','/heights46.js','/mapLayer46.js','/groves46.js','/aerial46.js',
@@ -190,6 +190,7 @@ self.addEventListener('fetch', (e) => {
     /^\/(groves|aerial|approach)46-[A-Z]{3}\.webp$/.test(u.pathname) ||
     u.pathname==='/distance48.webp' ||
     /^\/(photo46|close47|land49|land50|life50|alloy51)(-1)?\.webp$/.test(u.pathname) ||
+    /^\/nature53(-1|-4)?\.webp$/.test(u.pathname) ||
     /^\/facade52(-1|-4)?\.webp$/.test(u.pathname) ||
     /^\/(land50|life50|alloy51)-4\.webp$/.test(u.pathname) ||
     /^\/range50-[A-Z]{3}\.bin$/.test(u.pathname) ||

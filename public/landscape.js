@@ -1492,6 +1492,10 @@ export function landscape(
         a.type === 'island' || a.id === 'MLE' || a.id === 'SXM',
       )
   ocean.position.y = -Math.max(2, a.elev * 0.3048 + 2)
+  // Draw the water plane behind the land. The depth buffer then rejects
+  // hidden waves and specular lighting underneath mountains and inland cities.
+  // The shoreline cutouts still reveal the same ocean at the same elevation.
+  ocean.renderOrder = 12
   ocean.rotation.x = -Math.PI / 2
   scene.add(ocean)
   // Inland rivers are shaded directly in the land-cover mesh. A second, coarser

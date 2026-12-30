@@ -5,7 +5,7 @@ import {
   terrainSource,
 } from './surface15.js'
 import {tide49,flow49,glint49} from './currents49.js'
-import {bind50} from './finish50.js'
+import {bind50,finish53} from './finish50.js'
 import {plate49, surfaceVars49, sample49, rock49, horizon49} from './surface49.js'
 import {dryness44} from './ground37.js'
 import {materialMap42} from './material42.js'
@@ -287,6 +287,7 @@ export function groundFinish42(c, material, runway = false, load = materialMap42
   return material
 }
 
+import {bindNature53} from './nature53.js'
 import {mappedDetail51} from './geography51.js'
 
 let grainImage
@@ -355,6 +356,7 @@ export function geology(c, material, texture, cruise = false, skyMap) {
   material.onBeforeCompile = (shader) => {
     // Project cloud depth without an extra sampler on the 16-unit terrain.
     bind50(shader,c,false)
+    if(!cruise && material.defines?.FA_PHOTO38 && c.erosion42!==false)bindNature53(shader,c)
     shader.uniforms.arcGrain = { value: grit }
     Object.assign(shader.uniforms,surfaceVars49(c,texture49))
     shader.uniforms.arcMoraine = {get value(){return texture49?.map||strataMap.map.value}}
@@ -1399,7 +1401,15 @@ function canopyMesh(c, pine) {
   q([0, -0.5, -0.5], [0, -0.5, 0.5], [0, 0.5, -0.5], [0, 0.5, 0.5], 1)
   const a = pine ? 0.28 : 0.425,
     h = pine ? -0.21 : 0.088
-  q([-a, h, -a], [a, h, -a], [-a, h, a], [a, h, a], 3)
+  // Pitch the overhead view down towards uneven shoulders so that a
+  // bank shows the raised crown between the two cutout side profiles.
+  const shoulders53=[[-a,h-.025,-a],[a,h,-a],[a,h+.037,a],[-a,h-.01,a]]
+  const tips53=[[.752,0],[.998,0],[.998,1],[.752,1]]
+  for(let i=0;i<4;i++){
+    const k=(i+1)&3
+    p.push(...shoulders53[i],...shoulders53[k],.017,pine?.318:.368,-.024)
+    uv.push(...tips53[i],...tips53[k],.875,.5)
+  }
   g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
   // Two-sided cards with baked lighting avoid pitch-dependent black leaves.
@@ -1421,10 +1431,13 @@ function canopyMesh(c, pine) {
   mat.onBeforeCompile = (shader) => {
     bind50(shader,c)
     shader.uniforms.sun49 = {value:sun49}
-    shader.vertexShader = 'uniform vec3 sun49; varying float foliage49;\n'+shader.vertexShader.replace(
+    shader.uniforms.evergreen53={value:Number(pine)}
+    shader.vertexShader = 'uniform vec3 sun49; varying float foliage49; varying vec2 shift53;\n'+shader.vertexShader.replace(
       '#include <uv_vertex>',
       `#include <uv_vertex>
+      shift53=vec2(0.);
       #ifdef USE_INSTANCING
+      shift53=fract(instanceMatrix[3].xz*vec2(.31417,.19731));
       if (vMapUv.x<.75) {
         float base=floor(vMapUv.x*4.);
         // The second side always gets a different crown, including trees
@@ -1450,7 +1463,7 @@ function canopyMesh(c, pine) {
         foliage49=1.;
       #endif`
     )
-    shader.fragmentShader = 'varying float foliage49;\n'+shader.fragmentShader.replace(
+    shader.fragmentShader = 'varying float foliage49; varying vec2 shift53; uniform float evergreen53;\n'+shader.fragmentShader.replace(
       '#include <map_fragment>',
       `// Streamed stands use opacity only as an ordered coverage mask.
       // Retain opaque depth and the original alpha-tested leaf silhouette.
@@ -1463,12 +1476,18 @@ function canopyMesh(c, pine) {
       diffuseColor.rgb *= foliage49*(.71+.48*vMapUv.y)/max(.49,diffuseColor.a);
       vec2 leaves50=vec2(vMapUv.x*4.,vMapUv.y)*1.74;
       float width50=length(fwidth(leaves50));
-      if(ready50>.5 && width50<.16){
+      if(amount53<1.&&ready50>.5&&width50<.16){
         float tissue50=mineral50(vec2(0.),leaves50,width50,.127);
-        diffuseColor.rgb*=1.+.73*tissue50*(1.-smoothstep(.016,.16,width50));
+        diffuseColor.rgb*=1.+.73*tissue50*(1.-smoothstep(.016,.16,width50))*(1.-amount53);
+      }
+      if(diffuseColor.a>=.295 && width50<.38){
+        float leafMass53=vMapUv.x>.75?1.:smoothstep(.13,.42,vMapUv.y);
+        diffuseColor.rgb=foliage53(diffuseColor.rgb,leaves50*.5747+shift53,width50*.5747,
+                                    evergreen53,leafMass53*.83);
       }
     `,
     )
+    finish53(shader,c,true,false)
   }
   return [g, mat]
 }

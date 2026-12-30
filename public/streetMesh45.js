@@ -21,7 +21,40 @@ export function floor45(grid,x,z){
    (l<r?y[p]*(1-r)+y[p+w]*(r-l)+y[p+1+w]*l:
      y[p]*(1-l)+y[p+1]*(l-r)+y[p+1+w]*r)
 }
-function streets(grid,corners){
+// Street paint follows the airport lattice, which is aligned to the
+// runway. The texture itself covers a smaller, north-up district. Cull
+// only faces fully on one side of a texture edge. Triangles crossing an
+// edge keep their original order, UVs, heights and shader clipping, even
+// when none of their vertices falls inside the district.
+export function compactStreet53(vertices,uv,indices){
+ const remap=new Uint16Array(vertices.length/3)
+ const lo=-1/1024,hi=1-lo
+ let n=0
+ for(let i=0;i<indices.length;i+=3){
+   const a=indices[i],b=indices[i+1],c=indices[i+2]
+   const u=a*2,v=b*2,w=c*2
+   if(uv[u]<lo&&uv[v]<lo&&uv[w]<lo||
+      uv[u]>hi&&uv[v]>hi&&uv[w]>hi||
+      uv[u+1]<lo&&uv[v+1]<lo&&uv[w+1]<lo||
+      uv[u+1]>hi&&uv[v+1]>hi&&uv[w+1]>hi)continue
+   indices[n++]=a;indices[n++]=b;indices[n++]=c
+   remap[a]=remap[b]=remap[c]=1
+ }
+ if(n===indices.length)return {vertices,uv,indices}
+ let k=0
+ for(let i=0;i<remap.length;i++)if(remap[i]){
+   remap[i]=k
+   vertices[k*3]=vertices[i*3]
+   vertices[k*3+1]=vertices[i*3+1]
+   vertices[k*3+2]=vertices[i*3+2]
+   uv[k*2]=uv[i*2];uv[k*2+1]=uv[i*2+1]
+   k++
+ }
+ for(let i=0;i<n;i++)indices[i]=remap[indices[i]]
+ // Slice before transfer so the receiving thread releases unused padding.
+ return {vertices:vertices.slice(0,k*3),uv:uv.slice(0,k*2),indices:indices.slice(0,n)}
+}
+export function streets(grid,corners){
  const {step,i,j,w,d,y,outer}=grid
  const vertices=new Float32Array(w*d*3),uv=new Float32Array(w*d*2)
  const indices=new Uint16Array(6*(w-1)*(d-1))
@@ -42,7 +75,7 @@ function streets(grid,corners){
      indices[n++]=k;indices[n++]=k+1+w;indices[n++]=k+w
    }
  }
- return {vertices,uv,indices}
+ return compactStreet53(vertices,uv,indices)
 }
 export function selectBuildings45(data,request,backdrop){
  const {clip,phone,near,existing,strip}=request
@@ -110,7 +143,7 @@ export function bake45(input,buffer){
    uv:shape.attributes.uv.array,normals:shape.attributes.normal.array,
    metrics:shape.attributes.metric41.array
  }:null
- if(geometry)quarters46(geometry,shape.userData.ranges42,corners)
+ if(geometry)quarters46(geometry,shape.userData.ranges42,corners,input.precise53)
  const drawn=new Map(city?.records.map(r=>[r[2],r[1]]))
  data.buildings=rows.filter(row=>drawn.has(row[2]))
  for(const row of data.buildings)row[1]=drawn.get(row[2])

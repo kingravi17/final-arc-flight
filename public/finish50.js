@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {bindNature53} from './nature53.js'
 import {sheet45, load45,sheetName50} from './surface15.js'
 import {airportLight37} from './daylight37.js'
 
@@ -113,8 +114,52 @@ export function bind50(shader,c,texture=true){
   shader.fragmentShader=cast50+(texture?grain50:'')+shader.fragmentShader
 }
 
+// Keep the colour of each local species, trunk and branch shadow. Relief
+// fades back to the original cover when a cluster projects to a few pixels.
+// The atlas stores lit colour, so remove its measured linear mean before
+// applying the local sun. No second leaf layer, depth pass or alpha blend.
+const foliageSource53=`
+vec3 foliage53(vec3 base,vec2 at53,float pixel53,float pine53,float weight53) {
+  float gain53=amount53*weight53*(1.-smoothstep(.075,.225,pixel53));
+  if(gain53<=.002)return base;
+  vec3 twig53=patch53(at53,vec2(pine53,1.),pixel53);
+  float mean53=mix(.067,.049,pine53);
+  float lum53=dot(twig53,vec3(.213,.715,.072));
+  float leaf53=clamp((lum53-mean53)/(mean53+.017),-.76,1.32);
+  vec3 tone53=clamp((twig53-lum53)*1.08,vec3(-.089),vec3(.083));
+  return base*(1.+gain53*(vec3(leaf53)+tone53));
+}
+`
+
+// Wall masks stay fixed to the building, including when a street tile
+// retires and returns. Keep reflective glazing and luminous interiors clean.
+const patinaSource53=`
+vec3 patina53(vec3 base,vec2 position53,float metres53,float seed53,float weight53) {
+  float gain53=amount53*weight53*(1.-smoothstep(.38,1.35,metres53));
+  if(gain53<=.002)return base;
+  vec2 lot53=fract(seed53*vec2(43.617,27.146));
+  vec2 axes53=position53*vec2(lot53.x>.5?-1.:1.,1.);
+  float scale53=1./(6.2+lot53.y*6.);
+  vec3 relief53=patch53(axes53*scale53+lot53,vec2(1.,0.),metres53*scale53);
+  float grey53=dot(relief53,vec3(.213,.715,.072));
+  vec3 grain53=clamp((mix(vec3(grey53),relief53,.28)-.252)*3.25,vec3(-.68),vec3(.98));
+  // Small differences in mineral staining survive the loss of mortar lines.
+  vec3 oxide53=mix(vec3(-.047,.005,.048),vec3(.117,.008,-.102),lot53.x);
+  return base*(1.+gain53*(grain53+oxide53));
+}
+`
+export function finish53(s,c,leaves,walls){
+  s.fragmentShader=(leaves?foliageSource53:'')+(walls?patinaSource53:'')+s.fragmentShader
+  bindNature53(s,c)
+}
+
 export const facade50=`
   // Sun glints, parapet valleys and weather stain, all in measured metres.
+  // Hand the existing plaster sample over to the new material. Preserve
+  // the separate metal and glass surfaces plus their own reflectivity.
+  float fade53=(type==1.||type>=5.||(top&&(type==2.||type==4.)))?0.:
+                 1.-smoothstep(670.,1400.,distance48);
+  float old53=1.-amount53*fade53;
   if(ready50>.5&&distance48<2280.){
     float sharp50=1.-smoothstep(.52,2.64,blur);
     float high50=1.-smoothstep(.14,1.3,blur);
@@ -122,7 +167,7 @@ export const facade50=`
     if(top){
       float metal50=float(type==4.||type==2.);
       vec2 axis50=(seed>.5?p.yx:p)+origin50;
-      float grit50=mineral50(vec2(metal50,1.),axis50/18.,blur/12.,mix(.45,.108,metal50));
+      float grit50=old53>.001?old53*mineral50(vec2(metal50,1.),axis50/18.,blur/12.,mix(.45,.108,metal50)):0.;
       float seam50=abs(fract(axis50.x/1.12)-.5);
       float cap50=(1.-smoothstep(.009,.034+blur,seam50))*.033/(.04+blur);
       finish*=1.+sharp50*clamp(grit50*.61-.36*cap50,-.38,.36);
@@ -130,7 +175,7 @@ export const facade50=`
       float rim50=pow(max(0.,dot(r50,sun50)),42.);
       finish+=vec3(.25,.197,.135)*rim50*day50*metal50*gain50*(.84+.24*grit50);
     }else{
-      float streak50=mineral50(vec2(0.,1.),(p+origin50)/vec2(11.6,15.7),blur/9.,.45);
+      float streak50=old53>.001?old53*mineral50(vec2(0.,1.),(p+origin50)/vec2(11.6,15.7),blur/9.,.45):0.;
       float foot50=1.-smoothstep(.03,2.43,p.y);
       float floor50=1.-smoothstep(.03,.31+blur,abs(fract((p.y+.1)/3.17)-.5)*3.);
       float bay50=fract(p.x/(type==1.?1.64:2.84));

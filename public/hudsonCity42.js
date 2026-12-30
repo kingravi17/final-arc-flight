@@ -3,6 +3,7 @@
 // +Z points upriver, -X is Manhattan. Randomness stays local to this scene.
 import * as T from './three.js'
 import {facade} from './skyline.js'
+import {finish53} from './finish50.js'
 import {erosionMaterial42,glazing42} from './erosion42.js'
 import {materialMap42} from './material42.js'
 
@@ -198,12 +199,23 @@ export function hudsonCity42(scene,c){
   const trees=new T.MeshLambertMaterial({map:leafMap,alphaTest:.29,side:T.DoubleSide})
   trees.name='Riverbank trees · four broadleaf crowns'
   trees.onBeforeCompile=s=>{
+    // The park crowns use their own silhouette atlas and autumn tints.
+    // Only add leaf relief to the opaque regions retained by that cutout.
+    s.fragmentShader=s.fragmentShader.replace('#include <alphatest_fragment>',`
+      #include <alphatest_fragment>
+      #ifdef USE_MAP
+        vec2 branch53=vMapUv*2.46;
+        float width53=length(fwidth(branch53));
+        diffuseColor.rgb=foliage53(diffuseColor.rgb,branch53,width53,0.,.62);
+      #endif
+    `)
     // Rounded normals light both sides. The reverse face of a leaf
     // transmits more sky light than an opaque surface.
     s.fragmentShader=s.fragmentShader.replace('#include <normal_fragment_begin>',`
       #include <normal_fragment_begin>
       if(!gl_FrontFacing)normal*=-1.;
     `)
+    finish53(s,c,true,false)
   }
   const lit=new T.MeshBasicMaterial()
   const city=new T.Group()

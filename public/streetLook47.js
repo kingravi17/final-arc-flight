@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import {detail47,sample47} from './material47.js'
-import {bind50} from './finish50.js'
+import {bind50,finish53} from './finish50.js'
 import {finish49,plate49,sample49} from './surface49.js'
 import {airportLight37} from './daylight37.js'
 
@@ -54,13 +54,15 @@ const canopy47=`
     #endif
   }else if(cluster47.y>.0){
     float nearLeaf=1.-smoothstep(255.,595.,1./gl_FragCoord.w);
-    float leaf=sin(uvStreet.x*26.+uvStreet.y*27.)*cos(uvStreet.z*21.-uvStreet.y*11.);
-    diffuseColor.rgb*=1.+.21*nearLeaf*leaf;
-    if(ready50>.5 && nearLeaf>.01){
-      vec2 plantUV50=cluster47.xz*.62+vec2(.23,-.87)*cluster47.y;
-      float spread50=length(fwidth(plantUV50));
-      float pigment50=mineral50(vec2(0.),plantUV50,spread50,.127);
-      diffuseColor.rgb*=1.+.68*nearLeaf*pigment50;
+    vec2 plantUV50=cluster47.xz*.62+vec2(.23,-.87)*cluster47.y;
+    float spread50=length(fwidth(plantUV50));
+    if(amount53<1.&&nearLeaf>.01){
+      float leaf=sin(uvStreet.x*26.+uvStreet.y*27.)*cos(uvStreet.z*21.-uvStreet.y*11.);
+      diffuseColor.rgb*=1.+.21*nearLeaf*leaf*(1.-amount53);
+      if(ready50>.5){
+        float pigment50=mineral50(vec2(0.),plantUV50,spread50,.127);
+        diffuseColor.rgb*=1.+.68*nearLeaf*pigment50*(1.-amount53);
+      }
     }
     #ifdef FA_NEAR47
       if(available47()&&nearLeaf>.01){
@@ -72,9 +74,11 @@ const canopy47=`
         if(green47<.007*nearLeaf*edge47 && edge47>.1 && nearLeaf>.23)discard;
         float scatter47=clamp(green47*6.2,.23,1.92);
         vec3 leaves47=diffuseColor.rgb*scatter47+tex47*.31;
-        diffuseColor.rgb=mix(diffuseColor.rgb,leaves47,nearLeaf*.91);
+        diffuseColor.rgb=mix(diffuseColor.rgb,leaves47,nearLeaf*(.91-.54*amount53));
       }
     #endif
+    diffuseColor.rgb=foliage53(diffuseColor.rgb,plantUV50+species53.xy,spread50,species53.z,
+                                .88*(1.-smoothstep(510.,1120.,1./gl_FragCoord.w)));
   }
 `
 const asphalt47=`
@@ -175,13 +179,16 @@ export function streetMaterial47(type,c,clock49={value:1}){
       s.uniforms.finishStreet49={value:finish49(c)*(c.time==='Night'?.10:1)}
       s.uniforms.wet47={value:c.wet?1:0}
     }
-    const prefix='varying vec3 uvStreet; varying vec4 lamp46;\n'+(tree?'varying vec3 cluster47;\n':'')+(lane?
+    const prefix='varying vec3 uvStreet; varying vec4 lamp46;\n'+(tree?'varying vec3 cluster47; varying vec3 species53;\n':'')+(lane?
       'varying vec3 roadShade47; varying vec2 roadGap47; varying vec3 roadWorld47; varying vec2 roadSize47;\n':'')
     s.vertexShader=(tree?'attribute vec3 crown47; attribute vec2 phase49; uniform float canopyTime49;\n':'')+prefix+s.vertexShader.replace('#include <color_vertex>',`#include <color_vertex>
       uvStreet=position;
       lamp46=vec4(0.,0.,0.,1.);
       ${tree?`
         cluster47=crown47;
+        // Stable across swaps between full and medium tree geometry.
+        vec2 rooted53=fract(instanceMatrix[3].xz*vec2(.31417,.19731));
+        species53=vec3(rooted53,step(.81,rooted53.y));
         float opacity49=smoothstep(0.,1.,(canopyTime49-phase49.x)*sign(phase49.y));
         lamp46.a=abs(phase49.y)>1.5?-opacity49:opacity49;
       `:''}
@@ -207,7 +214,11 @@ export function streetMaterial47(type,c,clock49={value:1}){
       float seed49=fract(instanceColor.r*11.426);
       float branch49=fract(instanceColor.r*25.21);
       float top49=smoothstep(.18,.9,position.y);
-      transformed.xz*=1.+(seed49-.5)*(.22-.35*top49);
+      // Keep the spray attached to the same branch on a tapered crown.
+      float taper53=mix(1.,1.-.47*top49*top49,species53.z);
+      float side53=dot(position.xz,species53.xy-.5);
+      transformed.xz*=(1.+(seed49-.5)*(.22-.35*top49))*taper53;
+      transformed.xz+=top49*side53*vec2(.138,-.074);
       transformed.xz+=vec2(seed49-.5,branch49-.5)*(.19*top49);
       transformed.y+=.11*(branch49-.5)*position.x*top49;
     `)
@@ -219,6 +230,7 @@ export function streetMaterial47(type,c,clock49={value:1}){
         totalEmissiveRadiance+=lamp46.rgb;
         ${lane?'totalEmissiveRadiance+=duskReflect47;':''}
         ${lit&&lane?'totalEmissiveRadiance+=lampPool47*vec3(.18,.088,.024);':''}`)
+    if(tree)finish53(s,c,true,false)
   }
   return mat
 }

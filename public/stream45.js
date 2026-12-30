@@ -47,14 +47,21 @@ export function wanted45(frame,f,clip,phone,online=false){
 // The valley entry lies on a tile boundary. Fill unused slots ahead of the
 // turn before the pilot gets there. Never displace a current tile, make a
 // connection to another origin, or request an extra tile on a metered link.
-export function approachTiles50(current,frame,f,clip,phone){
+export function approachTiles50(current,frame,f,clip,phone,primeNear=false){
  const budget=phone?6:10
  if(current.length>=budget||f.z>=-4810)return current
- const future=path50(Math.min(f.z+1940,-4650))
+ // The initial view is 2660 runway metres from the bend. A shorter
+ // look-ahead postpones the sixth tile until just after the first gate.
+ const future=path50(Math.min(f.z+2700,-4650))
  if(Math.abs(f.x-path50(f.z).x)>500)return current
  const list=wanted45(frame,{x:future.x,z:future.z,heading:future.angle*180/Math.PI},clip,phone,false)
  const needed=new Set(current.map(q=>q.key))
- const queue=current.slice()
+ // Build sections on the known turn at their final resolution just once.
+ // Without this the same tile is fetched, baked and uploaded twice in
+ // the first 20 seconds, replacing a live model during the approach.
+ const queue=primeNear?current.map(tile=>
+   !tile.near&&list.some(q=>q.key===tile.key&&q.near)?{...tile,near:true}:tile
+ ):current.slice()
  for(const tile of list){
    if(!needed.has(tile.key))queue.push(tile)
    if(queue.length===budget)break
@@ -227,7 +234,7 @@ export function streaming45(c,scene,preset,engine){
  const collision=rollingIndex45(active)
  const town=neighbourhood46(c,scene,phone,active)
  let revision=0,previous=0,elapsed=0,frames=0,headroom=1,recover=0
- let worker,dead=false,job,pending=[],last,ready,timeout
+ let worker,dead=false,job,pending=[],last,ready,timeout,warmTarget53=4
  const finish=()=>{ready?.();ready=null;clearTimeout(timeout)}
  function remove(key){
    const row=active.get(key)
@@ -245,7 +252,12 @@ export function streaming45(c,scene,preset,engine){
    m.stream45=collision
    m.stats45=stats
    pending=wanted45(frame,f,clip,phone,online)
-   if(lookAhead50)pending=approachTiles50(pending,frame,f,clip,phone)
+   if(lookAhead50){
+     // Keep the near requests queued if the cursor moves while a
+     // slow worker is still baking the initial approach.
+     pending=approachTiles50(pending,frame,f,clip,phone,true)
+     if(force&&!inFlight)warmTarget53=pending.length
+   }
    for(const key of active.keys())if(!pending.some(t=>t.key===key))remove(key)
    pump()
  }
@@ -283,7 +295,7 @@ export function streaming45(c,scene,preset,engine){
    }
    if(!work.posted){
      job=null
-     setTimeout(pump,12)
+     setTimeout(pump,inFlight?12:0)
    }
  }
  function receive({data:result}){
@@ -328,8 +340,14 @@ export function streaming45(c,scene,preset,engine){
      yield
      // A bitmap upload can be expensive on mobile. The renderer will
      // normally do this in the same draw as all the building buffers.
-     // Split it over two frames for the current and forward tiles only.
-     if(inFlight&&row.ground&&(current.near||current.priority<2600)&&typeof engine?.initTexture==='function'){
+     // Stage forward tiles separately and include off-screen sections of
+     // the planned bend before it scrolls into view. At startup the same
+     // yield returns control to the loading screen between GPU uploads.
+     const warm=lookAhead50||current.near||current.priority<2600
+     if(row.ground&&warm&&typeof engine?.initTexture==='function'){
+       // If the startup deadline expired during a worker job, isolate
+       // large uploads from both CPU assembly and visible geometry.
+       if(inFlight)yield 'frame'
        try{
          if(!engine.getContext?.()?.isContextLost?.())engine.initTexture(row.ground.material.map)
        }catch{
@@ -350,7 +368,7 @@ export function streaming45(c,scene,preset,engine){
      stats.count+=count
      stats.roads+=result.roads
      stats.tiles=active.size
-     if(stats.tiles>=4)finish()
+     if(stats.tiles>=warmTarget53)finish()
    }finally{
      if(!committed)clear45(scene,row)
      if(!row.ground)result.bitmap?.close?.()
@@ -387,7 +405,7 @@ export function streaming45(c,scene,preset,engine){
    const map46=origin&&Math.hypot((l+r)/2-origin[0],(b+t)/2-origin[1])<6800?metro.view:null
    if(map46&&near&&phone&&preset!=='eco')options.size=1024
    const bearing=last.bearing
-   worker.postMessage({...job,packed52:true,relief48:preset!=='eco'&&(outer||!!c.city45),city47:!!c.city45,dirX:Math.sin(bearing),dirZ:Math.cos(bearing),online,id:m.id,frame,grid,clip,strip,runways,phone,map46,lite46:!!navigator.connection?.saveData,
+   worker.postMessage({...job,precise53:!!depth52,packed52:true,relief48:preset!=='eco'&&(outer||!!c.city45),city47:!!c.city45,dirX:Math.sin(bearing),dirZ:Math.cos(bearing),online,id:m.id,frame,grid,clip,strip,runways,phone,map46,lite46:!!navigator.connection?.saveData,
      fx:last.x,fz:last.z,existing:retained,options},[grid.y.buffer])
    work.posted=true
  }
@@ -446,7 +464,10 @@ export function streaming45(c,scene,preset,engine){
      const mosaic=lookAhead50?metro.prepare(path50(-4700)):null
      advance(f,true)
      if(mosaic)await mosaic
-     if((!c.city45&&!lookAhead50)||stats.tiles>=4||!job)return
+     // job can be empty during the hand-off between two consecutive
+     // districts. Use the pending list to distinguish that from completion.
+     if((!c.city45&&!lookAhead50)||stats.tiles>=warmTarget53||dead||
+        !pending.some(t=>!active.has(t.key)&&!(bad.get(t.key)>Date.now())))return
      return new Promise(resolve=>{ready=resolve;timeout=setTimeout(finish,lookAhead50?850:6700)})
    },
    dispose(){

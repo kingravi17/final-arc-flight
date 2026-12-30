@@ -1,5 +1,40 @@
 import { clamp } from './flight.js'
 import { speeds } from './fleet.js'
+// General instruments run before mission-specific guidance. Commit only
+// the last value for each field, once the flight's priority rules have run.
+// This also prevents repeated construction of an unseen PAPI strip beneath
+// a valley, city, go-around or emergency cue.
+export function hudFields53(elements) {
+  const fields = Object.create(null)
+  const updates = []
+  for (const element of elements) fields[element.id] = {element}
+  function set(id, text, lights = false) {
+    const row = fields[id]
+    if (!row.pending) {
+      row.pending = true
+      updates.push(row)
+    }
+    row.text = text
+    row.lights = lights
+  }
+  set.flush = () => {
+    for (let i = 0; i < updates.length; i++) {
+      const row = updates[i]
+      row.pending = false
+      if (row.text === row.previous && row.lights === row.wasLights) continue
+      const el = row.element
+      if (row.lights) el.innerHTML = row.text
+      else if (row.wasLights === false && el.firstChild?.nodeType === 3)
+        el.firstChild.data = row.text
+      else el.textContent = row.text
+      row.previous = row.text
+      row.wasLights = row.lights
+    }
+    updates.length = 0
+  }
+  return set
+}
+
 const ft = 1 / 0.3048
 const round = Math.round
 const number = (n) => round(n).toLocaleString('en-US')

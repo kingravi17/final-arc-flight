@@ -3,8 +3,12 @@ import * as T from './three.js'
 // Split the city index into spatial draw ranges in the worker. Each range
 // reuses the vertex buffers. The renderer culls it independently against the
 // eye and shadow frusta. Physics retains the full, uninterrupted footprint set.
-export function quarters46(geometry,ranges,corners){
-  const n=ranges.length>8*920?3:ranges.length>8*155?2:1
+export function quarters46(geometry,ranges,corners,precise53=false){
+  // Dense native city tiles have both a depth and a colour pass. A
+  // tighter section also lets the independent sun camera reject the
+  // offscreen blocks that cannot possibly reach the 182 m shadow map.
+  const n=precise53&&ranges.length>8*2400?5:precise53&&ranges.length>8*920?4:
+    ranges.length>8*920?3:ranges.length>8*155?2:1
   partition46(geometry,ranges,corners,n)
 }
 function partition46(geometry,ranges,corners,n,offsets){

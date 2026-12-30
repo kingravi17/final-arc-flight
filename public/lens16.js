@@ -122,7 +122,10 @@ void main(){
  vec3 col=center;
  // Hardware derivatives identify colour boundaries without another read.
  // Retain all contour samples on the aircraft and on high quality modes.
+ #ifndef FA_CONVOLVED52
  float localContrast=fwidth(arcLuma(center));
+ #endif
+ #ifndef FA_SURVEY53
  float falloff=smoothstep(0.,1.,abs(range-focus)/max(range,1.));
  float blur=lens*falloff;
  // Reproject opaque geometry into the preceding frame. A tight clipping
@@ -152,10 +155,15 @@ void main(){
    }
    col/=total;
  }
+ #endif
  // A short filter along the contour keeps wing and fin diagonals clean.
  // The long-range background already has a depth-aware blur in Cinema.
  bool onJet=dot(world-aircraft,world-aircraft)<784.;
+ #ifdef FA_CONVOLVED52
+ if(onJet){
+ #else
  if((detail<.9 && blur<.32 && (detail>.5 || localContrast>.026))||onJet){
+ #endif
    vec3 l=exterior(coord-vec2(pixel.x,0.)),r=exterior(coord+vec2(pixel.x,0.));
    vec3 t=exterior(coord+vec2(0.,pixel.y)),b=exterior(coord-vec2(0.,pixel.y));
    vec2 slope=vec2(arcLuma(t-b),arcLuma(l-r));
@@ -327,7 +335,8 @@ export function makeLens(renderer) {
   const haze = stage(scatter),
     cameraFX = stage(finish),
     convolution = stage(convolution52),
-    nativeFX = stage('#define FA_CONVOLVED52 1\n'+finish)
+    nativeFX = stage('#define FA_CONVOLVED52 1\n'+finish),
+    surveyFX = stage('#define FA_CONVOLVED52 1\n#define FA_SURVEY53 1\n'+finish)
   convolution.uniforms={air52:v(null),hazePixel:uniforms.hazePixel,
     detail:uniforms.detail,dark:uniforms.dark}
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), haze)
@@ -435,7 +444,7 @@ export function makeLens(renderer) {
           pending.push(renderer.compileAsync(scene,camera))
           renderer.setRenderTarget(presentation(4,4).target)
         }
-        quad.material = halo?nativeFX:cameraFX
+        quad.material = halo?(level.survey53?surveyFX:nativeFX):cameraFX
         pending.push(renderer.compileAsync(scene, camera))
         if(halo){
           quad.material=convolution
@@ -516,9 +525,18 @@ export function makeLens(renderer) {
         previous = fog?.density
       if (fog && c.sector !== 1)
         fog.density *= c.vis === 'Fog' ? 0.89 : u.storm.value ? 0.71 : 0.83
+      // An opaque, camera-centred dome covers every sky pixel. Keep
+      // the world depth clear but don't write the background twice.
+      const clear53=renderer.autoClearColor
+      const dome53=level.terrain?.sky
+      if(dome53?.visible && dome53.parent===level.scene &&
+         !dome53.material.transparent && dome53.position.equals(cam.position) &&
+         cam.far>dome53.geometry.parameters.radius)
+        renderer.autoClearColor=false
       try {
         renderer.render(level.scene, cam)
       } finally {
+        renderer.autoClearColor=clear53
         if (fog) fog.density = previous
       }
       u.coreL42.value.w=u.coreR42.value.w=0
@@ -536,7 +554,7 @@ export function makeLens(renderer) {
         renderer.setRenderTarget(halo)
         cover52()
       }
-      quad.material = halo?nativeFX:cameraFX
+      quad.material = halo?(level.survey53?surveyFX:nativeFX):cameraFX
       const screen51 = preset === 'balanced' ? presentation(w,h) : null
       renderer.setRenderTarget(screen51?.target??null)
       cover52()

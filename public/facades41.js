@@ -1,6 +1,6 @@
 // Footprints and roof heights come from the survey. The extract contains no
 // use classification. Infer a finish, never an address or a measured feature.
-import {bind50,facade50} from './finish50.js'
+import {bind50,facade50,finish53} from './finish50.js'
 import {detail47,sample47,roof47,wall47} from './material47.js'
 import {shading48,roofs48,walls48} from './horizonLook48.js'
 import {materialMap42} from './material42.js'
@@ -112,7 +112,11 @@ export function plot41(id,x,z,area,high,ring,budget,urban=false){
 export const bakedPlates52=`
 #ifdef FA_PLATES45
 uniform sampler2D fronts45;
+#ifdef FA_BAKED53
+const float bake52=1.;
+#else
 uniform float bake52;
+#endif
 bool valid45(){return bake52<0.;}
 vec3 swatch45(vec2 uv,vec2 quadrant,float pixels){
   float side=float(textureSize(fronts45,0).x)*.5;
@@ -575,6 +579,12 @@ export function mappedMaterial41(c,sky){
   if(front46)material.defines={...material.defines,FA_PHOTO46:1}
   const fronts45=plates45(c)
   if(fronts45)material.defines={...material.defines,FA_PLATES45:1}
+  // With a complete Cycles sheet the old window atlas is never selected.
+  // Give the compiler that invariant before it allocates registers. A
+  // pending sheet still uses the live fade and the offline fallback path.
+  if(fronts45&&layers52.get(fronts45)?.value===1)
+    material.defines={...material.defines,FA_BAKED53:1}
+  if(c.time==='Day')material.defines={...material.defines,FA_DAY53:1}
   material.onBeforeCompile=s=>{
     bind50(s,c)
     if(sky)s.uniforms.sky41={value:sky}
@@ -608,7 +618,11 @@ export function mappedMaterial41(c,sky){
       uniform vec3 walls41[6];
       uniform vec3 roofs41[4];
       uniform vec3 sun41;
+      #ifdef FA_DAY53
+      const float night41=0.;
+      #else
       uniform float night41;
+      #endif
       float faHash(vec2 p){
         vec3 t=fract(vec3(p.xyx)*vec3(.1031,.1099,.13787));
         t+=dot(t,t.yzx+19.19);
@@ -839,8 +853,15 @@ export function mappedMaterial41(c,sky){
         }
       }
       #endif
+      // Keep the magnified patch and stain detail on opaque masonry. On
+      // painted service roofs, vary the weathering without obscuring vents.
+      if(fade53>.001){
+        float face53=top?.66:(.42+.41*(1.-smoothstep(.48,3.41,p.y)));
+        finish=patina53(finish,p,blur,seed,face53*fade53*(1.-.89*night41));
+      }
       diffuseColor.rgb=finish;
     `)
+    finish53(s,c,false,true)
   }
   return material
 }

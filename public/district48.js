@@ -1,5 +1,6 @@
 import * as T from './three.js'
 import {terrainSource} from './surface15.js'
+import {finish53} from './finish50.js'
 
 // One texture for all building batches and the ground, with no frame-blocking
 // upload and no dependency on the network for the silhouettes or collisions.
@@ -34,10 +35,13 @@ export function district48(c,phone=false){
    s.uniforms.farAtlas48=sheet
    s.uniforms.night48=night
    s.uniforms.grove49=grove49
-   const decl='uniform float grove49; varying float density49; varying vec2 plot48;\n'
+   const decl='uniform float grove49; varying float density49; varying float block53; varying vec2 plot48;\n'
    s.vertexShader=decl+s.vertexShader.replace('#include <begin_vertex>',`
       #include <begin_vertex>
       plot48=uv;
+      // Subtract the facade height to recover the constant elevation of
+      // this footprint, even on the sloping roofs. Never hash a view ray.
+      block53=fract((position.y-uv.y)*.75563);
       density49=1.;
       if(uv.x>1.5){
         // Let the larger clustered models emerge as the camera moves in.
@@ -52,12 +56,15 @@ export function district48(c,phone=false){
        // Row contrast integrates back to a stable average when floors
        // project to less than a pixel. UV distances are in real metres.
        vec2 metres48=vec2(-plot48.x-1.,plot48.y);
-       vec2 bays48=metres48*vec2(.344,.316);
+       vec2 bays48=metres48*mix(vec2(.244,.269),vec2(.507,.356),block53);
+       float scale53=max(fwidth(metres48.x),fwidth(metres48.y));
+       if(scale53<1.35)diffuseColor.rgb=patina53(diffuseColor.rgb,metres48,scale53,block53,
+                                                 .57*(1.-night48));
        vec2 d48=clamp(fwidth(bays48),.01,1.1);
        vec2 edge48=abs(fract(bays48)-.5);
        vec2 border48=1.-smoothstep(vec2(.29,.25)-d48*.42,vec2(.29,.25)+d48*.42,edge48);
        float fades48=1.-smoothstep(.39,1.05,max(d48.x,d48.y));
-       float pane48=mix(.31,border48.x*border48.y,fades48);
+       float pane48=mix(.31,border48.x*border48.y,fades48)*(.69+.31*block53);
        vec3 glass48=vec3(.044,.086,.12)*(.68+.21*sin(metres48.y*.38));
        diffuseColor.rgb=mix(diffuseColor.rgb,glass48*(1.-night48*.88),pane48*.83);
        diffuseColor.rgb*=.55+.45*smoothstep(-.6,1.25,metres48.y);
@@ -80,9 +87,15 @@ export function district48(c,phone=false){
          // Gentle contrast for small roofs and thin leaf shadows.
          paint48=mix(paint48,ink48,leafy48?.79:.88);
        }
+       if(leafy48){
+         // The seven-sided crowns span one UV disk of radius .105.
+         float pixel53=length(fwidth(st48))*4.3;
+         paint48=foliage53(paint48,st48*4.3,pixel53,0.,.71);
+       }
        diffuseColor.rgb*=paint48*(leafy48?1.09:1.27);
      }
    `)
+   finish53(s,c,true,true)
  }
  return {sheet,material,fade49,dispose(){
    dead=true

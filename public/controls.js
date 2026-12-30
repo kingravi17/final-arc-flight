@@ -4,7 +4,7 @@ import { carrierCue, deckLesson, deckMissions28 } from './carrier.js'
 import { stickAxis, keyResponse } from './academy20.js'
 import { climbReadout } from './medals.js'
 import { flightComms } from './comms.js'
-import { pauseFlight, windLabel, lessonCue, approachInputs } from './assist.js'
+import { pauseFlight, windLabel, lessonCue, approachInputs, hudFields53 } from './assist.js'
 import { flareCue } from './flare17.js'
 import { crewDisplay } from './pilots.js'
 import {selectSystem} from './reserve33.js'
@@ -51,15 +51,7 @@ function buildHUD(c) {
   <div class="gauge altitude">FT AGL<b id="airAgl"></b><span id="airVs"></span></div>
   <div id="airPerf" hidden></div>`
   hud.classList.toggle('lesson17', !!c.guided)
-  const fields = {}
-  for (const el of hud.querySelectorAll('[id]')) fields[el.id] = el
-  return (id, text, lights = false) => {
-    const el = fields[id]
-    if (el.lastText === text) return
-    if (lights) el.innerHTML = text
-    else el.textContent = text
-    el.lastText = text
-  }
+  return hudFields53(hud.querySelectorAll('[id]'))
 }
 const lightsText = Array.from(
   { length: 5 },
@@ -1327,8 +1319,10 @@ export function fly(c, exit, finish, journal, held = {}) {
     paintControls(input)
   }
   function paintBrake(pressed) {
-    brake.hidden = c.hudson || (drop ? !!f.package26 : !!c.carrier || !(f.ground || f.rolling))
-    brake.setAttribute('aria-pressed', String(!!pressed))
+    const hidden = !!c.hudson || (drop ? !!f.package26 : !!c.carrier || !(f.ground || f.rolling))
+    if (brake.hidden !== hidden) brake.hidden = hidden
+    const state = String(!!pressed)
+    if (brake.getAttribute('aria-pressed') !== state) brake.setAttribute('aria-pressed', state)
     if (brake.hidden) return
     // Show force buildup from the wheel model, never a timer that suggests
     // the player can release after a fixed delay. Let go to release pressure.
@@ -1361,7 +1355,8 @@ export function fly(c, exit, finish, journal, held = {}) {
     $('#power').classList.toggle('powerLoss', engineFault || !!c.sortie?.powerOut)
     const idle = f.ground && (f.ap || !manualPower) && !c.real && (!c.carrier || f.wire)
     const engine = $('#engineLevel')
-    $('#power b').textContent = lever + '%'
+    const display = $('#power b'), level = lever + '%'
+    if (display.textContent !== level) display.textContent = level
     engine.classList.toggle('split32',engineFault)
     engine.classList.toggle('synced', !c.sortie?.powerOut && !engineFault && !idle && actual === lever)
     const fuel=$('#fuel34')
@@ -1375,7 +1370,8 @@ export function fly(c, exit, finish, journal, held = {}) {
         fuel.style.top=lever>50?'auto':'7%'
       }
     }
-    engine.textContent = f.fuelOut ? 'FUEL OUT' : engineFault ? (f.rightOut32 ? 'L '+actual+'% · R 0' : 'L 0 · R '+actual+'%') : c.sortie?.powerOut ? 'ENG OFF' : idle ? 'AUTO IDLE' : 'ENG ' + actual + '%'
+    const readout = f.fuelOut ? 'FUEL OUT' : engineFault ? (f.rightOut32 ? 'L '+actual+'% · R 0' : 'L 0 · R '+actual+'%') : c.sortie?.powerOut ? 'ENG OFF' : idle ? 'AUTO IDLE' : 'ENG ' + actual + '%'
+    if (engine.textContent !== readout) engine.textContent = readout
     engine.style.setProperty('--engine', actual + '%')
   }
   function frame(t) {
@@ -1564,6 +1560,7 @@ export function fly(c, exit, finish, journal, held = {}) {
       if (!c.carrier) panel(f, c, view === 1)
       instruments(input)
       guidance34(input)
+      set.flush()
       lastHUD = hudTime
     }
     if (

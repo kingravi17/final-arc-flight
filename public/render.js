@@ -1,4 +1,5 @@
 import {horizonMesh50} from './range50.js'
+import {prepareNature53,warmNature53} from './nature53.js'
 import {dressVillage50,prepareLife50,glaze50} from './finish50.js'
 import {valley49} from './surface49.js'
 import {advanceTide49} from './currents49.js'
@@ -362,6 +363,7 @@ function build(c, key, preset) {
     fringe: c.hudson ? null : followTerrain(T, scene, c, valley49),
     districts: c.camera44 || c.overflight ? null : streaming45(c,scene,preset,engine),
     valley50: valleyGates50(T,scene,c),
+    survey53: !!c.city45,
     optics: surfaceOptics(terrain, jet, c, profile),
     rig: lightRig(scene, c, engine, terrain, jet, preset),
     mist: c.wet && c.sector !== 1 ? sprayTexture() : null,
@@ -443,6 +445,7 @@ export function settleFrame(gl, nextFrame = requestAnimationFrame) {
 export async function prepareFlight(c, f, preset, notify) {
   terrainMaps.materialTier50(c,preset)
   prepareLife50(c)
+  prepareNature53(c)
   if(c.hudson && disabled)throw Error('WebGL 2 required')
   if (c.carrier) {
     if (disabled) throw Error('WebGL 2 required')
@@ -520,6 +523,7 @@ export async function prepareFlight(c, f, preset, notify) {
     // before any flight time or inputs can accrue. Let the GPU consume it.
     const world = document.getElementById('world')
     if (world && !disabled && !engine.getContext().isContextLost()) {
+      warmNature53(engine,c)
       const sampler = meter(preset)
       draw(
         world, c, f, c.pilotView ? 1 : 0, 0, 0, false,

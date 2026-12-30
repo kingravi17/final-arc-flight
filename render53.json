@@ -1,0 +1,50 @@
+{
+  "version": "53.1",
+  "preview": false,
+  "source": {
+    "version": "53.1",
+    "source_size": 2048,
+    "device": "cuda:0",
+    "gpu": true,
+    "device_name": "Tesla T4",
+    "files": {
+      "naturepaint53.webp": "19535c4f1c79546b0ab132ff8acc80706e2323f3831a852eb58d4aef8825c0f0",
+      "naturedata53.webp": "590ef8c81c4859abdb90223d7fc60fcc9953aa20b941d73a5fcbc9481b6a58f0",
+      "naturelit53.webp": "f2c91f705115949f675a125ccf51f6230b69251c46a0cf08fb3028beb5da45ff"
+    },
+    "cycles": "4.5.6 Cycles CUDA / 4352 / 665856 quads / 6 samples",
+    "elapsed": 57.55,
+    "source_sha256": "f5cb396ac6fa8c5875b66ef659f8101aad872488fd67a4048c57bc558aed0498",
+    "kernel_version": 1
+  },
+  "panels": [
+    "deciduous",
+    "conifers",
+    "meadow",
+    "masonry"
+  ],
+  "packer_sha256": "db0a61cc6d884a321b1c2f211fe18fbf48ff4b504cbb7ad1ee7af963a7afae5d",
+  "outputs": [
+    {
+      "file": "nature53-4.webp",
+      "size": 4096,
+      "bytes": 3148546,
+      "quality": 87,
+      "sha256": "221d6cd97e1ecbf5828ad6d9662afc9e0085c5cda1b188a98828cb540e92fcf8"
+    },
+    {
+      "file": "nature53.webp",
+      "size": 2048,
+      "bytes": 924844,
+      "quality": 87,
+      "sha256": "0675df87abaaa5a9f0b6920edc7a5c1e0254ad66cdb6defc2e8df85d014b4205"
+    },
+    {
+      "file": "nature53-1.webp",
+      "size": 1024,
+      "bytes": 219218,
+      "quality": 84,
+      "sha256": "c028206ebc8bba8a185c91a76188e2fe27b0b52e396a393aa52a24560dc94662"
+    }
+  ]
+}

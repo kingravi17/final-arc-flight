@@ -1,3 +1,4 @@
+import {finish53} from './finish50.js'
 import { landRaster44 } from './ground37.js'
 import { region28, drawLanes28 } from './district28.js'
 import { prepareDistrict28 } from './surface15.js'
@@ -321,8 +322,8 @@ export function facade(c, detailed = false, sky = null, source52=c) {
       vec2 plane=vec2(faWall.z,faPoint.y-faSize.z);
       float glass=float(abs(family-1.)<.1);
       float shed=float(abs(family-2.)<.1);
+      vec2 pixel52=fwidth(mix(plane,faPoint.xz,faWall.x));
       #ifdef FA_PLATES45
-        vec2 pixel52=fwidth(mix(plane,faPoint.xz,faWall.x));
         float fade52=1.-smoothstep(1420.,3020.,1./max(.000001,gl_FragCoord.w));
       #endif
       #ifdef FA_CITY21
@@ -945,8 +946,20 @@ export function facade(c, detailed = false, sky = null, source52=c) {
         }
         #endif
       #endif
+      // Respect reflective panes and bright concourse panels. The wall
+      // coordinate is in metres below the eave, so weathering follows the
+      // facade through the runway, enroute and waterfront camera systems.
+      if(family<6.5 && glass<.5 && gl_FragCoord.w>.00071428){
+        vec2 coords53=mix(plane,faPoint.xz,faWall.x);
+        float grade53=mix(.44,.66,faWall.x)*(1.-.89*faLight)*(1.-smoothstep(670.,1400.,1./gl_FragCoord.w));
+        #ifdef FA_AIRPORT
+          grade53*=faWall.x;
+        #endif
+        diffuseColor.rgb=patina53(diffuseColor.rgb,coords53,.58*max(pixel52.x,pixel52.y),seed,grade53);
+      }
       `,
       )
+    finish53(shader,source52,false,true)
   }
   if(mat.isMeshStandardMaterial&&!c.hudson){
     const build=mat.onBeforeCompile
@@ -3004,8 +3017,12 @@ export function streets(c, surface, texture, contacts,runways) {
     dry = desert.has(c.a.id),
     trop = tropical.has(c.a.id)
   const gardens = ['INN', 'ZRH', 'PBH', 'KTM'].includes(c.a.id)
-  const size = c.overflight || (navigator.deviceMemory || 8) < 5 ? 1024 : 1536
-  const use27=usesParcels27(c)
+  // A daylight survey already supplies every plot in the map shader.
+  // Keep the same seeded parcel boundaries for CPU placement, without
+  // rasterising an atlas or allocating a canopy brush no draw will read.
+  const registered53=!!(c.geo?.photo38 && !night && c.erosion42!==false)
+  const size = registered53 ? 1 : c.overflight || (navigator.deviceMemory || 8) < 5 ? 1024 : 1536
+  const use27=!registered53&&usesParcels27(c)
   const art27=use27 && parcelImage27()
   const gulf27=!!(art27 && !night && ['DOH','DXB'].includes(c.a.id))
   const seed27=cityKit(c.a.id).seed
@@ -3018,7 +3035,7 @@ export function streets(c, surface, texture, contacts,runways) {
           const w = 1024,
             h = 1024
           g.scale(size / w, size / h)
-          const crown = foliageStamp(dry, night)
+          const crown = registered53 ? null : foliageStamp(dry, night)
           const r = random(c.a.len * 593),
             estate = random(c.a.len * 417),
             layout = random(c.a.len * 881)
@@ -3079,6 +3096,7 @@ export function streets(c, surface, texture, contacts,runways) {
                 layout() < (gardens ? 0.035 : crowded ? 0.049 : 0.105) &&
                 dx > 72
               streets.push({ y, dy, parking, a,b })
+              if(registered53){y+=dy;continue}
               const left = x + a,
                 span = dx - a - b,
                 depth = dy - 9
@@ -3254,6 +3272,7 @@ export function streets(c, surface, texture, contacts,runways) {
               y += dy
             }
           }
+          if(registered53)return
           if(art27) paintParcels27(g,art27)
           drawLanes28(g,parcels,seed27,dry,night,crown)
         })
@@ -3279,7 +3298,7 @@ export function streets(c, surface, texture, contacts,runways) {
     })
   }
   const districtReady28={value:0}
-  const district28=elevation(surface,c.overflight?Promise.resolve(null):
+  const district28=elevation(surface,registered53||c.overflight?Promise.resolve(null):
     Promise.all([prepareDistrict28(),c.geo?.photo38||c.time==='Night'||c.carrier||
       c.hudson||globalThis.navigator?.connection?.saveData?null:terrainSource('distance48')]).then(([image,detail])=>{
       if(!image||!active27)return null
@@ -3314,7 +3333,7 @@ export function streets(c, surface, texture, contacts,runways) {
   atlas.anisotropy = 4
   let classes
   // Dubai and Doha use the unused pasture sampler for low rooftops.
-  const fields = gulf27?roofField27(art27,seed27):ruralTile(texture)
+  const fields = registered53?atlas:gulf27?roofField27(art27,seed27):ruralTile(texture)
   if(['DEL','BOM'].includes(c.a.id))surface.defines={...surface.defines,FA_LANES27:1}
   if(gulf27)surface.defines={...surface.defines,FA_CREEK27:1}
   // Separate the shader cache entry from fallback airports, including a
@@ -3328,7 +3347,7 @@ export function streets(c, surface, texture, contacts,runways) {
   fields.anisotropy = 2
   // A transparent placeholder keeps the original brush and terrain
   // visible when the optional atlas is unavailable or still decoding.
-  const canopy20 = night ? null : elevation(surface, 'woodland20')
+  const canopy20 = night || registered53 ? null : elevation(surface, 'woodland20')
   // Reuse the two low-altitude shrub samples. Adding one more terrain
   // sampler would exceed the 16-unit limit on several Android devices.
   const ground45 = !night && !c.hudson && (sheet45('ground45')||incoming45('ground45'))
@@ -3386,7 +3405,12 @@ export function streets(c, surface, texture, contacts,runways) {
       float river=smoothstep(.29,.41,classes.r)*smoothstep(.67,1.,diffuseColor.a);
       vec2 localUV=vec2(gridCity.x,-gridCity.y+1024.)/vec2(5120.,8192.);
       float coverage=1.-smoothstep(.454,.499,max(abs(localUV.x),abs(localUV.y)));
-      vec4 contact37=texture2D(cityContact,.5+localUV,-.65);
+      // Outside the approach crop the paint weight is exactly zero.
+      // Take both gradients before branching. exp2(-.65) preserves the
+      // previous mip bias for runway markings and projected shadows.
+      vec2 footprintX53=dFdx(localUV)*.63728031,footprintY53=dFdy(localUV)*.63728031;
+      vec4 contact37=vec4(0.);
+      if(coverage>0.)contact37=textureGrad(cityContact,.5+localUV,footprintX53,footprintY53);
       vec3 streetInfo=contact37.rgb*coverage;
       float fieldMask37=smoothstep(.04,.58,1.-contact37.a)*coverage*offRunway*(1.-river);
       float roadside=smoothstep(.018,.146,streetInfo.r)*(1.-river);
@@ -3625,7 +3649,7 @@ export function streets(c, surface, texture, contacts,runways) {
     atlas.dispose()
     contacts.dispose()
     classes?.dispose()
-    fields.dispose()
+    if(fields!==atlas)fields.dispose()
   })
   // Use the same parcel boundaries and axes on the CPU and GPU. Move
   // procedural buildings inward by the road width plus a small setback.

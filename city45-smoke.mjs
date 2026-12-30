@@ -19,7 +19,7 @@ try{
   await page.route('**/*',route=>route.request().method()==='GET'&&route.request().url().startsWith(origin+'/')?route.continue():route.abort())
   await page.addInitScript(()=>{
     localStorage.setItem('arc-audio','off')
-    window.upload49=[];window.life50=[];window.alloy51=[];window.facade52=[]
+    window.upload49=[];window.life50=[];window.alloy51=[];window.facade52=[];window.nature53=[]
     const gl=WebGL2RenderingContext.prototype
     for(const method of ['texSubImage2D','texImage2D']){
       const upload=gl[method]
@@ -28,6 +28,7 @@ try{
         if(/\/land50(-1|-4)?\.webp$/.test(img?.src))window.upload49.push(img.naturalWidth)
         if(/\/life50(-1|-4)?\.webp$/.test(img?.src))window.life50.push(img.naturalWidth)
         if(/\/alloy51(-1|-4)?\.webp$/.test(img?.src))window.alloy51.push(img.naturalWidth)
+        if(/\/nature53(-1|-4)?\.webp$/.test(img?.src))window.nature53.push(img.naturalWidth)
         if(/\/facade52(-1|-4)?\.webp$/.test(img?.src))window.facade52.push(img.naturalWidth)
         return upload.apply(this,args)
       }
@@ -37,7 +38,7 @@ try{
   const errors=[],tiles=new Set(),textures=new Set(),bakes=new Set(),close=new Set(),distance=new Set()
   page.setDefaultTimeout(130000)
   page.on('pageerror',e=>{console.log('error',e.message);errors.push(e.message)})
-  page.on('console',m=>{if(/Flight loading/.test(m.text()))console.log(m.text().slice(0,400));if(/shader error|GL_INVALID|INVALID_|context_lost/i.test(m.text())){console.log(m.text().slice(-550));errors.push(m.text().slice(0,70))}})
+  page.on('console',m=>{if(/Flight loading/.test(m.text()))console.log(m.text().slice(0,400));if(/shader error|GL_INVALID|INVALID_|context_lost/i.test(m.text())){console.log(m.text().slice(0,900));errors.push(m.text().slice(0,70))}})
   page.on('response',r=>{
     const name=new URL(r.url()).pathname
     if(/v45-\d+-\d+\.bin/.test(name)&&r.ok())tiles.add(name)
@@ -185,6 +186,9 @@ try{
   assert.ok(textures.has('/facade52'+(mobile?'-1':facadeTier===4096?'-4':'')+'.webp'))
   if(faces.length)assert.ok(faces.includes(facadeTier))
   if(!landing||id==='IXL')assert.ok(faces.length,'facade texture did not reach GPU')
+  const nature=await page.evaluate(()=>window.nature53)
+  console.log(code,'Nature uploads',nature)
+  assert.ok(nature.includes(facadeTier),'matching nature texture did not reach GPU')
   const alloys=await page.evaluate(()=>window.alloy51)
   console.log(code,'Alloy uploads',alloys)
   if(!code.includes('legacy'))assert.ok(alloys.includes(mobile?1024:(native||adaptive)?4096:2048))

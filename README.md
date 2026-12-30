@@ -10,6 +10,16 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
+## V33.17.0 · Tree crowns, land cover and city rendering
+
+The [Kaggle and Blender surface build](BAKE53.md) supplies two tree canopies, mixed grass and earth, and weathered masonry. For a closer look, try [Leh](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=practice-IXL) or [Hyderabad city flight](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-HYD). In graphics settings choose **Native 4K · Fixed** on a capable desktop and **Auto** on phones. Pause to inspect frame timing and the actual dimensions.
+
+The game projects ground detail in metres and keeps it clear of taxiways, pavement and water. Fine detail fades with distance. The aircraft can pass over the tops of tree crowns without seeing the old gap between upright cutouts. Wall and roof weathering vary per plot. The material sheet loads once per tier and the original shading remains available without it. The sheet adds surface detail to places where those surfaces exist. Carrier flights keep marine materials. The buildings and vegetation are approximations for gameplay.
+
+The renderer skips water hidden by land, avoids drawing a second background behind a complete sky dome, and specialises the city camera shader at native resolution. Mapped daylight fields no longer need the fallback neighbourhood painting canvas. The HUD commits one final update per field. The Leh entry requests the next tiles before the turn. Slow connections can still deliver tiles during flight. Texture upload and scene attachment then run on separate frames. Score and collision rules are unchanged.
+
+The browser test commands below verify scene size, texture uploads and completed render submissions. A touch-sized browser on a PC uses its host GPU. Physical phone testing is still required to establish performance on that phone.
+
 ## V33.16.0 · City detail and native 4K rendering
 
 A [new Blender Cycles bake on Kaggle](BAKE52.md) supplies reflective office glazing, inset windows, precast walls and service roofs. The renderer chooses a 1024, 2048 or 4096 pixel sheet for the device. Airports, neighbourhoods, the Hudson skyline and the carrier use the new materials where applicable. These are reusable surface details. The game does not have a photographic survey of every building.

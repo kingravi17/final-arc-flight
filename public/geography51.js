@@ -61,10 +61,26 @@ export const mappedDetail51 = `
         float close51 = (1.-smoothstep(6.,22.,subpixel))*(1.-eroded51)*soil51;
         vec3 soilColour51=material51;
         float detail51=blade51*fine51;
-        if(finish49>.001){
+        // Aerial colour stays tied to the original field. The blade and
+        // shrub clusters use metres, independent of screen or airport size.
+        // Warp the repeat by the underlying contour, never by camera position.
+        float canopy53=smoothstep(.45,.83,classes.a);
+        float live53=max(grass51,canopy53);
+        float green53=0.;
+        float field53=amount53*(1.-paving38)*(1.-smoothstep(1.55,6.8,subpixel));
+        float gravel53=0.;
+        if(field53<1. && finish49>.001){
           vec3 dirt51=surface49(arcMoraine,vec2(1.,0.),(uv51+9.*bankRough)/58.,subpixel/58.);
-          detail51+=clamp((mono49(dirt51)-.1813)*2.65,-.31,.33)*finish49;
+          gravel53=clamp((mono49(dirt51)-.1813)*2.65,-.31,.33);
         }
+        if(field53>0.){
+          vec2 grass53=uv51+(bankRough-.5)*9.3+(macro51.rg-.5)*21.+(edgeWarp-.5)*38.;
+          vec3 turf53=patch53(grass53/54.,vec2(0.),subpixel/54.);
+          float fiber53=clamp((mono49(turf53)-.125)*3.47,-.43,.43);
+          green53=clamp((turf53.g-turf53.r)*6.,-.38,.44);
+          gravel53=mix(gravel53,fiber53,field53);
+        }
+        detail51+=gravel53*finish49;
         #ifdef FA_GROUND45
         if(ready45>.5){
           float field51=step(.44,agri);
@@ -73,14 +89,16 @@ export const mappedDetail51 = `
           detail51+=clamp((mono49(parcel51)-mix(.179,.146,field51))*2.3,-.33,.34);
         }
         #endif
-        float cut51=sin(.43*st.x+.74*sin(st.y*.013)+1.6*bankRough.r);
         float mow51=(1.-offRunway)*grass51*(1.-smoothstep(.87,3.3,subpixel));
-        detail51+=.081*cut51*mow51;
+        if(mow51>0.)detail51+=.081*sin(.43*st.x+.74*sin(st.y*.013)+1.6*bankRough.r)*mow51;
         // Reduce the footprint of 10 m white roof pixels spilling onto grass.
         float bleed51=neutral38*smoothstep(.24,.56,max38)*(1.-paving38);
         soilColour51=mix(soilColour51,vec3(.16,.127,.09)*contact51,.58*bleed51);
         vec3 pasture51=mix(vec3(.103,.157,.053),vec3(.195,.146,.063),dry51);
         soilColour51=mix(soilColour51,pasture51*contact51,.21*grass51*(1.-paving38));
+        float irrigated53=field53*live53;
+        soilColour51*=1.+vec3(-.47,.66,-.61)*green53*irrigated53;
+        soilColour51*=1.-.19*canopy53*field53;
         material51=mix(material51,soilColour51*(1.+clamp(detail51,-.45,.53)),close51);
         heightE42+=.055*close51*fine51*detail51;
       }
