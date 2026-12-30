@@ -4,34 +4,72 @@ import {bind50,facade50} from './finish50.js'
 import {detail47,sample47,roof47,wall47} from './material47.js'
 import {shading48,roofs48,walls48} from './horizonLook48.js'
 import {materialMap42} from './material42.js'
-import {sheet45,incoming45} from './surface15.js'
+import {sheet45,incoming45,sheetName50} from './surface15.js'
 import * as T from './three.js'
 import {cityKit, parcelKey} from './district23.js'
 import {airportLight37} from './daylight37.js'
 
-// A district and all neighbouring streamed districts share one GPU
-// texture. Materials own no copy, and releasing a tile cannot break others.
-let faceTexture45
+// All streamed districts, terminals and the tower share the same decoded
+// plate and GPU allocation. A negative mix selects the old offline layout.
+// Decode may finish after takeoff. Ease in the new relief on the existing
+// meshes, without a shader recompile, geometry swap or second sampler.
+const layers52=new WeakMap()
+export function bindPlates52(s,texture){
+  if(!texture)return
+  s.uniforms.fronts45={value:texture}
+  s.uniforms.bake52=layers52.get(texture)
+}
+let current52
 export function plates45(c){
-  if(c?.hudson||c?.carrier)return null
-  const img=sheet45('facades45'), job=incoming45('facades45')
-  if(!img&&!job)return null
-  if(!faceTexture45){
-    // A slow connection may outlive the preflight budget. Retain
-    // the procedural surface until the decoded texture is ready to bind.
-    const initial=img||document.createElement('canvas')
-    if(!img)initial.width=initial.height=1
-    const texture=faceTexture45=new T.CanvasTexture(initial)
-    texture.name='facades45'
-    texture.colorSpace=T.SRGBColorSpace
-    if(!img)job.then(image=>{
-      if(!image){if(faceTexture45===texture)faceTexture45=null;return}
+  const requested=sheetName50(c,'facade52')
+  const name=[requested,'facade52','facades45'].find(k=>sheet45(k)||incoming45(k))
+  if(!name||((c?.hudson||c?.carrier)&&name==='facades45'))return null
+  if(current52?.name===name)return current52.texture
+  const img=sheet45(name),job=incoming45(name)
+  const initial=img||document.createElement('canvas')
+  if(!img)initial.width=initial.height=1
+  const texture=new T.CanvasTexture(initial)
+  texture.name=name
+  texture.colorSpace=T.SRGBColorSpace
+  const slot={name,texture}
+  let gain=img?(name==='facades45'?-1:1):0, start
+  layers52.set(texture,{get value(){
+    if(start===undefined)return gain
+    const t=Math.min(1,(performance.now()-start)/540)
+    gain=t*t*(3-2*t)
+    if(t>=1)start=undefined
+    return gain
+  }})
+  // Dispose the high-resolution copy when switching to a lower preset.
+  // Leave the decoded source in the existing terrain cache.
+  current52?.texture.dispose()
+  current52=slot
+  if(!img){
+    function install(image){
+      if(current52!==slot)return
+      if(!image){
+        // A manifest with older cached art can still be played offline.
+        if(slot.name!=='facades45'){
+          const backup=sheet45('facades45'),pending=incoming45('facades45')
+          if(backup||pending){
+            texture.name=slot.name='facades45'
+            if(backup)install(backup)
+            else pending.then(install)
+            return
+          }
+        }
+        current52=null
+        return
+      }
       texture.dispose()
       texture.image=image
       texture.needsUpdate=true
-    })
+      if(slot.name==='facades45')gain=-1
+      else start=performance.now()
+    }
+    job.then(install)
   }
-  return faceTexture45
+  return texture
 }
 
 export function plot41(id,x,z,area,high,ring,budget,urban=false){
@@ -66,24 +104,78 @@ export function plot41(id,x,z,area,high,ring,budget,urban=false){
   return {style:type+seed,cs,sn,plant}
 }
 
+// A single, linear-light detail pass. Coordinates use physical roof metres or
+// the *same* bay and floor counts as the modelled window recesses. The whole
+// building gets a deterministic bay offset, never a camera-dependent crop.
+// DOM images are flipped in Y by WebGL. The Blender quadrants are curtain
+// wall / stucco over warehouse / roof. Old offline art has a separate layout.
+export const bakedPlates52=`
+#ifdef FA_PLATES45
+uniform sampler2D fronts45;
+uniform float bake52;
+bool valid45(){return bake52<0.;}
+vec3 swatch45(vec2 uv,vec2 quadrant,float pixels){
+  float side=float(textureSize(fronts45,0).x)*.5;
+  float lod=clamp(log2(max(1.,pixels*side)),0.,max(0.,log2(side)-3.));
+  float margin=.57*exp2(ceil(lod))/side;
+  return textureLod(fronts45,(clamp(fract(uv),vec2(margin),vec2(1.-margin))+quadrant)*.5,lod).rgb;
+}
+vec3 imprint52(vec3 base,vec2 cells,vec2 size52,float stock,float seed,float night,float strength){
+  bool roof=stock==3.,glass=stock==1.,cargo=stock==2.;
+  vec2 rate=roof?vec2(1./(16.+4.*fract(seed*89.371))):vec2(1./6.,.25);
+  vec2 footprint=size52*rate;
+  float pixels=.61*max(footprint.x,footprint.y);
+  float weight=bake52*strength*(1.-smoothstep(.05,.204,pixels));
+  if(weight<.002)return base;
+  vec2 shift=fract(seed*vec2(234.51,71.31));
+  vec2 st=roof&&shift.y>.5?cells.yx:cells;
+  if(shift.x>.5)st.x=-st.x;
+  vec2 uv=st*rate+(roof?shift:floor(shift*vec2(6.,4.))*rate);
+  if(roof){
+    // Mirror the vent groups per tile, so long decks do not repeat
+    // one alignment. Keep the mip footprint continuous at folds.
+    vec2 tile=floor(uv);
+    vec2 flip=step(vec2(.5),fract(tile*vec2(.618034,.414214)+shift));
+    uv=mix(uv,-uv,flip);
+  }
+  vec2 corner=roof?vec2(1.,0.):glass?vec2(0.,1.):cargo?vec2(0.):vec2(1.);
+  vec3 color=swatch45(uv,corner,pixels);
+  // Preserve the underlying climate palette, local sun, reflected sky,
+  // procedural shadows, shop lighting and emissive interiors. The Cycles
+  // bake carries material colour, reveals, cast shadows and micro-contrast.
+  float grey=dot(color,vec3(.2126,.7152,.0722));
+  float mean=roof?.2356:glass?.2051:cargo?.2773:.3405;
+  vec3 relief=clamp(mix(vec3(grey),color,glass?.55:.42)/mean,vec3(.22),vec3(2.21));
+  float lit=night*smoothstep(.025,.21,max(base.r,max(base.g,base.b)));
+  vec3 exposed=base*relief;
+  // Maintain visible bevels in dark paint without a constant night glow.
+  exposed+=max(vec3(0.),color-mean)*.126*(1.-night);
+  return mix(base,exposed,weight*(1.-.78*lit));
+}
+// Same pitch as front41 and the analytic skyline filter. Keep loading
+// bays clear below the lintel and leave the skirts buried under terrain.
+vec3 cladding52(vec3 base,vec2 p,vec2 size52,vec2 span,float stock,float seed,float night,float strength){
+  if(bake52<=0.||strength<=.001||span.x<=1.4||span.y<=1.5||p.y<0.||p.y>span.y)return base;
+  float course=fract(seed*19.033);
+  float gap=stock==1.?1.61+.81*course:stock==2.?7.25+2.6*course:3.2+1.41*course;
+  float level=stock==1.?3.62+.61*course:3.+.35*course;
+  vec2 rate=max(vec2(1.),floor(span/vec2(gap,level)+vec2(.5,.41)))/span;
+  if(stock==2.)strength*=mix(.16,1.,smoothstep(3.7,5.4,p.y));
+  return imprint52(base,p*rate,size52*rate,stock,seed,night,strength);
+}
+#else
+const float bake52=0.;
+#endif
+`
+
 // The shared sampler is the same weather dome visible in flight. No extra
 // render pass, reflection target, downloaded texture or time-based shimmer.
 export const close41=`
 #ifdef SKY41
 uniform sampler2D sky41;
 #endif
+${bakedPlates52}
 #ifdef FA_PLATES45
-uniform sampler2D fronts45;
-bool valid45(){return textureSize(fronts45,0).x>1;}
-// Use the local bay grid and the unwrapped footprint in tile units.
-// The texture's upper row contains curtain wall and concrete. The lower
-// row contains office windows and roof panels. WebGL flips DOM images in Y.
-vec3 swatch45(vec2 uv,vec2 quadrant,float pixels){
-  float side=float(textureSize(fronts45,0).x)*.5;
-  float lod=clamp(log2(max(1.,pixels*side)),0.,log2(side)-3.);
-  float margin=.57*exp2(ceil(lod))/side;
-  return textureLod(fronts45,(clamp(fract(uv),vec2(margin),vec2(1.-margin))+quadrant)*.5,lod).rgb;
-}
 vec3 panes45(vec2 cells,float seed,float blur,float glazed){
   vec2 offset=floor(fract(seed*vec2(234.51,71.31))*vec2(6.,4.));
   return swatch45((cells+offset)/vec2(6.,4.),vec2(0.,glazed),blur*.138);
@@ -489,7 +581,7 @@ export function mappedMaterial41(c,sky){
     if(atlas)s.uniforms.materials42={value:atlas}
     if(close)s.uniforms.plates47={value:close}
     if(front46)s.uniforms.detail46={value:front46}
-    if(fronts45)s.uniforms.fronts45={value:fronts45}
+    bindPlates52(s,fronts45)
     s.uniforms.walls41={value:kit.walls.map(rgb=>new T.Color(rgb))}
     s.uniforms.roofs41={value:kit.roofs.map(rgb=>new T.Color(rgb))}
     s.uniforms.sun41={value:new T.Vector3(...airportLight37(c).direction)}
@@ -586,7 +678,7 @@ export function mappedMaterial41(c,sky){
         }
         #ifdef FA_PLATES45
           cap=roof45(cap,p,type,seed,blur);
-          if(type==2.&&valid45()){
+          if(type==2.&&(valid45()||bake52>0.)){
             // Wide panels retain a readable change in pitch after the
             // sub-metre seams and raised skylights have left the near LOD.
             float span45=mix(13.,24.,fract(seed*42.19));
@@ -609,10 +701,10 @@ export function mappedMaterial41(c,sky){
           #ifdef FA_NEAR47
             if(type!=2.&&available47()&&fract(seed*79.34)>.36)plant46=false;
           #endif
-          if(plant46&&type!=4.&&blur<2.75&&textureSize(detail46,0).x>500){
+          if(bake52<1.&&plant46&&type!=4.&&blur<2.75&&textureSize(detail46,0).x>500){
             vec2 roofUV46=(p+vec2(fract(seed*91.),fract(seed*47.))*10.)/(19.+10.*seed);
             vec3 tile46=baked46(roofUV46,vec2(1.,0.),blur*.061);
-            float mask46=(1.-smoothstep(.61,2.75,blur))*(type==2.?.32:.66);
+            float mask46=(1.-max(0.,bake52))*(1.-smoothstep(.61,2.75,blur))*(type==2.?.32:.66);
             cap=mix(cap,tile46*(cap*1.55+vec3(.49)),mask46);
           }
         #endif
@@ -699,7 +791,7 @@ export function mappedMaterial41(c,sky){
           distant=mix(distant,glass45,.95-.59*near41);
         }
         #ifdef FA_PHOTO46
-          if(type!=2.&&local41.z>2.8&&blur<2.4&&textureSize(detail46,0).x>500){
+          if(bake52<1.&&type!=2.&&local41.z>2.8&&blur<2.4&&textureSize(detail46,0).x>500){
             bool office46=type==1.&&(id41.x>46.||seed>.18);
             vec2 size46=vec2(local41.z,id41.x);
             vec2 spacing46=office46?vec2(3.6,4.):vec2(3.2,3.2);
@@ -708,7 +800,7 @@ export function mappedMaterial41(c,sky){
             uv46=(uv46+vec2(floor(seed*6.),floor(fract(seed*87.)*4.)))/vec2(6.,4.);
             vec3 pane46=baked46(uv46,office46?vec2(0.,1.):vec2(1.),blur*.089);
             vec3 tint46=office46?vec3(.48)+finish*1.35:vec3(.45)+.96*finish;
-            float coverage46=(1.-smoothstep(.43,2.4,blur))*(.62-.2*near41);
+            float coverage46=(1.-max(0.,bake52))*(1.-smoothstep(.43,2.4,blur))*(.62-.2*near41);
             distant=mix(distant,pane46*tint46*glow,coverage46*(1.-.88*night41));
           }
         #endif
@@ -727,6 +819,26 @@ export function mappedMaterial41(c,sky){
       }
       ${facade50}
       ${bays51}
+      #ifdef FA_PLATES45
+      if(bake52>0.&&type<5.&&distance48<3020.){
+        float range52=1.-smoothstep(1420.,3020.,distance48);
+        #ifdef FA_NEAR47
+          // Retain an alternate near-field service deck or residential
+          // elevation on selected lots rather than layering two window grids.
+          bool local52=top?type!=2.:type!=1.&&type!=2.&&id41.x<39.;
+          if(local52&&fract(seed*79.34)>.79&&available47())
+            range52*=smoothstep(330.,1040.,distance48);
+        #endif
+        if(top){
+          // Painted pitched roofs retain their tile or slate detail.
+          if(type!=4.)finish=imprint52(finish,p,pixel48,3.,seed,night41,range52*(type==2.?.85:.71));
+        }else{
+          float strength52=type==1.?.74:type==3.?.51:.83;
+          finish=cladding52(finish,p,pixel48,vec2(local41.z,id41.x),type>2.?0.:type,
+                            seed,night41,strength52*range52);
+        }
+      }
+      #endif
       diffuseColor.rgb=finish;
     `)
   }

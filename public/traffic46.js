@@ -5,8 +5,14 @@ function endpoint(a,i,s){
   return Math.round((a[i]+d*a[i+3])*2)+','+Math.round((a[i+1]+d*a[i+4])*2)+','+Math.round(a[i+2]+d*a[i+7])
 }
 export function routes46(roads,limit){
+  const task=routesSteps52(roads,limit)
+  for(;;){const r=task.next();if(r.done)return r.value}
+}
+export function* routesSteps52(roads,limit){
+  let count=0
   const starts=new Map(),ends=new Map()
   for(const road of roads){
+    if(!(++count&63))yield
     const [a,i]=road
     const slope=road[2]||0
     road[2]=endpoint(a,i,-1);road[3]=endpoint(a,i,1);road[4]=slope
@@ -20,6 +26,7 @@ export function routes46(roads,limit){
     return Math.abs(a[i+6]-b[j+6])<3&&a[i+3]*b[j+3]+a[i+4]*b[j+4]>.89
   }
   for(const lane of roads){
+    if(!(++count&63))yield
     if(used.has(lane))continue
     const path=[lane]
     used.add(lane)

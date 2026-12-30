@@ -2,7 +2,8 @@ import {station51,frontage51} from './architecture51.js'
 import {lehScene50} from './lehScene50.js'
 import {composite38} from './survey38.js'
 import {city38} from './scene38.js'
-import {mappedMaterial41} from './facades41.js'
+import {airportSections52} from './quarters46.js'
+import {mappedMaterial41,plates45,bakedPlates52,bindPlates52} from './facades41.js'
 import { shadowSlopes37 } from './daylight37.js'
 import { addSigns37, boards37, fieldGuard37, mappedGround44, dryness44, hallFace37, paintFields37, plotMask37, roadVehicle37 } from './ground37.js'
 import { populate28 } from './district28.js'
@@ -203,7 +204,7 @@ function terminalEdges(
 // Geometry and per-face UVs all share one material. A failed or late atlas
 // fetch leaves the original vertex colours and built-in panel shadows intact.
 // Window emission is restricted to the curtain walls, away from rooftop glass.
-function airfieldMaterial(night,skyMap) {
+function airfieldMaterial(night,skyMap,config52) {
   const material = new T.MeshPhongMaterial({
     vertexColors: true,
     side: T.DoubleSide,
@@ -228,10 +229,17 @@ function airfieldMaterial(night,skyMap) {
     atlas.image = image
     atlas.needsUpdate = true
   })
+  const plate52=config52&&plates45(config52)
   if (night) material.defines = { ARC_RAMP_NIGHT: 1 }
+  if (plate52) material.defines = {...material.defines,FA_PLATES45:1}
   if (skyMap) material.defines = { ...material.defines, ARC_RAMP_SKY41: 1 }
   material.onBeforeCompile = (shader) => {
     if (skyMap) shader.uniforms.sky41 = { value:skyMap }
+    if(plate52){
+      bindPlates52(shader,plate52)
+      shader.uniforms.hallNight52={value:night?1:0}
+      shader.fragmentShader=bakedPlates52+'uniform float hallNight52;\n'+shader.fragmentShader
+    }
     shader.vertexShader='varying vec3 roofSpace41;\n'+shader.vertexShader.replace(
       '#include <begin_vertex>', '#include <begin_vertex>\nroofSpace41=position;')
     shader.fragmentShader='varying vec3 roofSpace41;\nuniform sampler2D sky41;\n'+shader.fragmentShader
@@ -269,6 +277,18 @@ function airfieldMaterial(night,skyMap) {
        vec3 normal41=inverseTransformDirection(normalize(vNormal),viewMatrix);
        float detail41=near41*smoothstep(.61,.93,normal41.y)*(1.-smoothstep(.05,.23,max(blur41.x,blur41.y)));
        diffuseColor.rgb*=1.-.26*detail41*max(joint41.x,joint41.y);
+       #ifdef FA_PLATES45
+       // Extend the measured material across split roof polygons and
+       // the glazed apron ribbons. Keep the bay numbers and trims intact.
+       vec2 crop52=(fract(vMapUv*4.)-.016)/.968*vec2(6.,4.);
+       vec2 plane52=normal41.y>.61?roofSpace41.xz:crop52;
+       vec2 blur52=fwidth(plane52);
+       if(bake52>0.&&coating>.01&&(normal41.y>.61||glazing>.01)){
+         float stock52=normal41.y>.61?3.:1.;
+         float strength52=stock52==3.?.79:.57*glazing;
+         diffuseColor.rgb=imprint52(diffuseColor.rgb,plane52,blur52,stock52,.671,hallNight52,strength52);
+       }
+       #endif
        #ifdef ARC_RAMP_NIGHT
          totalEmissiveRadiance += glazing*(.026+.44*smoothstep(.23,.62,enamel.r))*vec3(1.,.72,.39);
        #endif`,
@@ -305,7 +325,7 @@ export function terminalDesign(station, style) {
   return { levels: roofSections[form], form, kit,
     spacing: 50 + (key >>> 26) % 32, accent: (key & 1) ? kit.accent : kit.roofs[(key >>> 8) & 3] }
 }
-export function hangarBays(night, station, skyMap) {
+export function hangarBays(night, station, skyMap,config52) {
   const local = station && cityKit(station)
   const positions = [],
     colours = [],
@@ -1022,7 +1042,7 @@ export function hangarBays(night, station, skyMap) {
     g.setAttribute('uv', new T.Float32BufferAttribute(uvs, 2))
     g.setIndex(indices)
     g.computeVertexNormals()
-    return new T.Mesh(g, airfieldMaterial(night,skyMap))
+    return new T.Mesh(g, airfieldMaterial(night,skyMap,config52))
   }
   return { add, concourse, mesh, terminalRoof, terminalVault }
 }
@@ -1272,7 +1292,9 @@ export function landscape(
   })
   const surface = new T.MeshLambertMaterial({
     map: terrainMap,
-    alphaTest: 0.43,
+    // Inland coverage is always 192/255 or higher. Only coastal
+    // masks need fragment discard, so keep early depth tests elsewhere.
+    alphaTest: sea ? 0.43 : 0,
     side: T.DoubleSide,
   })
   // The mapped river uses the same sky as the open water.
@@ -1725,7 +1747,7 @@ export function landscape(
       }
   }
   const shells = [], halls37 = []
-  const ramp = hangarBays(night, a.id, skyMap)
+  const ramp = hangarBays(night, a.id, skyMap,c)
   const servicePads = []
   const edgeLimit = boxes.length + (c.overflight ? 0 : 1560)
   const structures = obstacles()
@@ -1874,7 +1896,7 @@ export function landscape(
     const b = m.altitude(tx, tz),
       h = surveyedTower ? Math.max(15,surveyedTower.h-20) : a.len > 3000 ? 47 : 26
     if(surveyedTower)inspector?.set(surveyedTower.p,null)
-    scene.add(controlTower(tx, b, -tz, h, night, a.id))
+    scene.add(controlTower(tx, b, -tz, h, night, a.id,c))
     towerBounds.push(
       [tx, tz, b, 11, h, 11, 0xbec2bd],
       [tx, tz, b + h, 21, 3, 21, 0x626b70],
@@ -2002,9 +2024,9 @@ export function landscape(
   if((!c.overflight||m.twin44)&&m.detail38){
     mapped38=city38(m,safe,structures,occupied)
     if(mapped38){
-      const model=new T.Mesh(mapped38.mesh,mappedMaterial41(c,skyMap))
-      model.name='Mapped city '+a.id
-      scene.add(model)
+      const sections=airportSections52(mapped38.mesh,mappedMaterial41(c,skyMap))
+      sections[0].name='Mapped city '+a.id
+      for(const model of sections)scene.add(model)
       scene.userData.mapped38=mapped38.records.length
       scene.userData.plots46=mapped38.records
       if(inspector)for(const [,high,p] of mapped38.records)inspector.set(p,high)
@@ -2834,7 +2856,9 @@ function airportPatch(c, scene, surface, texture, skyMap) {
   const height = (x, z) => geo.altitude(x, -z)
   height.shade49=horizon49(c)
   const ground = patchGrid(0, 0, 15360, 160, false, height, true)
-  scene.add(new T.Mesh(ground, surface))
+  const inlet52=new T.Mesh(ground,surface)
+  inlet52.renderOrder=8
+  scene.add(inlet52)
 
   // Four border strips. Both edges of each strip refer to the same grid
   // samples at every corner. Gradually tuck the last row under the cruise DEM.

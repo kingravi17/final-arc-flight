@@ -127,15 +127,12 @@ uniform int steps42;
 vec2 eddyUV42(vec2 p){
   return vec2(p.x,(1.5+85.*fract(p.y))/88.);
 }
+// Fully resident RG voxels. One native trilinear lookup interpolates
+// the same eight density and optical-depth neighbours without atlas seams.
+uniform highp sampler3D density52;
 vec2 sample42(vec3 p){
-  // Bilinear interpolation never strays across adjacent atlas tiles.
-  vec3 voxel=(p+.5)*vec3(27.,21.,31.);
-  float s=floor(voxel.z);
-  vec2 a=vec2(mod(s,8.),floor(s*.125));
-  vec2 b=vec2(mod(s+1.,8.),floor((s+1.)*.125));
-  vec2 texel=(voxel.xy+.5)/vec2(224.,88.);
-  vec2 uv=vec2(.125,.25);
-  return mix(texture2D(volume42,texel+a*uv).rg,texture2D(volume42,texel+b*uv).rg,fract(voxel.z));
+  return texture(density52, (p+.5)*vec3(27./28.,21./22.,31./32.)+
+    vec3(.5/28.,.5/22.,.5/32.)).rg;
 }
 void main(){
   // March only the portion of the eye ray inside this ellipsoid.
@@ -160,6 +157,8 @@ void main(){
   float st=(end-begin)/float(steps42);
   // Anchor ray offsets in the volume so they follow the bank through turns.
   float jitter=texture2D(volume42,eddyUV42(nearest.xz*1.4+nearest.y*vec2(.61,-.38))).b;
+  vec3 stepRay=ray*st;
+  float densityStep=tau*st;
   vec3 at=vEye+ray*(begin+st*(.395+.21*jitter));
   float pass=1.;
   vec3 scatter=vec3(0.);
@@ -182,14 +181,14 @@ void main(){
       float edge=1.-smoothstep(.068,.59,volume.r);
       float eddy=small-.5+.72*roll;
       float vapor=volume.r*max(0.,1.+.22*eddy+edge*(2.71*eddy-.077));
-      float alpha=1.-exp(-vapor*tau*st);
+      float alpha=1.-exp(-vapor*densityStep);
       float sunPass=clamp(volume.g*(1.+.39*eddy),.014,1.);
       vec3 ambient=sky42*(.69+.47*p.y+.19*roll+.19*sunPass+.076*edge);
       vec3 direct=light42*glow*sunPass*(.95+rim*edge);
       scatter+=pass*alpha*(ambient+direct);
       pass*=1.-alpha;
     }
-    at+=ray*st;
+    at+=stepRay;
   }
   if(pass>.999)discard;
   vec3 col=scatter/max(.001,1.-pass);
@@ -202,6 +201,28 @@ void main(){
 
 // Retries at the same field can reuse the atmospheric calculation. Retain
 // only one CPU field so route changes cannot accumulate texture buffers.
+// Use the WebGL2 volume upload supported by the bundled renderer.
+// The compact Three build exports DataTexture but omits Data3DTexture.
+// Keep the eddy noise atlas and the 3D density field owned by one layer.
+export function cloudVolume52(bytes){
+  const voxels=new Uint8Array(X*Y*Z*2)
+  for(let z=0;z<Z;z++)for(let y=0;y<Y;y++){
+    let k=4*(X*(z&7)+width*(y+(z>>3)*Y))
+    let dst=2*X*(y+Y*z)
+    for(let x=0;x<X;x++,k+=4){
+      voxels[dst++]=bytes[k]
+      voxels[dst++]=bytes[k+1]
+    }
+  }
+  const image=new T.DataTexture(voxels,X,Y,T.RGFormat)
+  image.image.depth=Z
+  image.isDataTexture=false
+  image.isData3DTexture=true
+  image.wrapR=image.wrapT
+  image.minFilter=image.magFilter=T.LinearFilter
+  image.needsUpdate=true
+  return image
+}
 let lastBake
 export function cloudField42(c,scene,texture){
   const seed=((c.a?.len??306)+45)^Math.imul(c.seed|0,1597334677)
@@ -234,7 +255,10 @@ export function cloudField42(c,scene,texture){
     volume.flipY=volume.generateMipmaps=false
     volume.anisotropy=1
     volume.magFilter=volume.minFilter=T.LinearFilter
+    const field=cloudVolume52(lastBake.profiles[index].data)
+    volume.addEventListener('dispose',()=>field.dispose())
     const uniforms={
+      density52:{value:field},
       volume42:{value:volume},sun42:{value:new T.Vector3(...sun)},
       sky42:{value:color(0x172335,0x596473,0x674963,0x93a8c1)},
       light42:{value:color(0x38506b,0x909bab,0xf69966,0xfff9f2)},

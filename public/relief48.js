@@ -163,6 +163,11 @@ export function relief48(input,candidates,height,safe,exclude){
 }
 
 export function register48(data,index){
+ const task=registerSteps52(data,index)
+ for(;;){const r=task.next();if(r.done)return r.value}
+}
+export function* registerSteps52(data,index){
+ let count=0
  const a=data.solid
  let ceiling=-Infinity
  for(let j=0;j<a.length;){
@@ -170,6 +175,7 @@ export function register48(data,index){
    index.add((l+r)/2,(b+t)/2,r-l+1,t-b+1,high,0,a.subarray(j,j+n*2),low)
    ceiling=Math.max(ceiling,high)
    j+=2*n
+   if(!(++count&63))yield
  }
  return ceiling
 }

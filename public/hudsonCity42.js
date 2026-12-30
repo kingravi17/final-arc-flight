@@ -149,7 +149,9 @@ export function hudsonCity42(scene,c){
   const rand=random(0x48554453),pick=a=>a[Math.floor(rand()*a.length)]
   const night=c.time==='Night',twilight=night||c.time==='Dusk'||c.time==='Dawn'
   const context={...c,hudson:true,sector:0,a:{...c.a,id:'JFK'}}
-  const material=facade(context,true,scene.userData.hudsonSky42)
+  // The New York palette has its own context. Preserve the original
+  // flight object as the key for the preflight 1K, 2K or 4K plate cache.
+  const material=facade(context,true,scene.userData.hudsonSky42,c)
   const detailed=c.erosion42!==false
   if(material.isMeshStandardMaterial){
     const before=material.onBeforeCompile

@@ -8,7 +8,7 @@
   body{background:#0b1929;color:white;font:17px system-ui;padding:12vw 7vw}
   main{max-width:460px;margin:auto}a{color:#6ee2d4}
 </style>
-<main><h1>Final Arc · V33.15.0</h1><p id="msg">Updating the game…</p><p><a href="/">Open Final Arc</a></p></main>
+<main><h1>Final Arc · V33.16.0</h1><p id="msg">Updating the game…</p><p><a href="/">Open Final Arc</a></p></main>
 <script type="module">
   const mission = new URLSearchParams(location.search).get('mission')
   const target = /^(city|practice)-[A-Z]{3}$/.test(mission) ? '/#'+mission : ['hudson','carrier','crosswind','storm','wave','turn','scan','drop','glide','emergency','gear','engine','brakes','reserve','flaps','tower','reject','energy','qualify','outlook','leaders','names','countries'].includes(mission) ? '/#' + mission : '/'
@@ -25,7 +25,7 @@
         channel.port1.onmessage = e => resolve(e.data)
         sw.controller.postMessage('version',[channel.port2])
       }), delay(400)])
-      return v==='final-arc-v33.15.0'
+      return v==='final-arc-v33.16.0'
     } finally {
       channel.port1.close()
     }

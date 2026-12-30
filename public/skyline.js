@@ -9,7 +9,7 @@ import {streets49} from './surface49.js'
 import {airportLight37} from './daylight37.js'
 import {materialMap42} from './material42.js'
 import {glazing42} from './erosion42.js'
-import {close41,plates45} from './facades41.js'
+import {close41,plates45,bakedPlates52,bindPlates52} from './facades41.js'
 import {registerDetails} from './collision41.js'
 import { random } from './flight.js'
 
@@ -153,7 +153,7 @@ function elevation(material, name) {
   })
   return map
 }
-export function facade(c, detailed = false, sky = null) {
+export function facade(c, detailed = false, sky = null, source52=c) {
   const id = c.a.id,
     night = c.time === 'Night',
     warm = /Dusk|Dawn/.test(c.time)
@@ -186,13 +186,13 @@ export function facade(c, detailed = false, sky = null) {
   if (sky) mat.defines = {...mat.defines, SKY41: 1}
   if (c.sector===1 && !detailed) mat.defines = {...mat.defines, FA_ROUTE42:1}
   const atlas=materialMap42('facade')
-  const fronts45=plates45(c)
+  const fronts45=plates45(source52)
   if(fronts45)mat.defines={...mat.defines,FA_PLATES45:1}
   if (atlas) mat.defines = {...mat.defines, FA_MATERIAL42:1}
   mat.onBeforeCompile = (shader) => {
     if (sky) shader.uniforms.sky41 = {value:sky}
     if (atlas) shader.uniforms.materials42 = {value:atlas}
-    if (fronts45) shader.uniforms.fronts45 = {value:fronts45}
+    bindPlates52(shader,fronts45)
     if (streetscape) shader.uniforms.faPlate = { value: streetscape }
     if (maps) {
       shader.uniforms.faResidential = { value: maps[0] }
@@ -321,6 +321,10 @@ export function facade(c, detailed = false, sky = null) {
       vec2 plane=vec2(faWall.z,faPoint.y-faSize.z);
       float glass=float(abs(family-1.)<.1);
       float shed=float(abs(family-2.)<.1);
+      #ifdef FA_PLATES45
+        vec2 pixel52=fwidth(mix(plane,faPoint.xz,faWall.x));
+        float fade52=1.-smoothstep(1420.,3020.,1./max(.000001,gl_FragCoord.w));
+      #endif
       #ifdef FA_CITY21
       // A facade tile spans ten structural bays and twelve storeys. Filter
       // the unwrapped coordinates, so the atlas boundary cannot flash on a bank.
@@ -818,6 +822,17 @@ export function facade(c, detailed = false, sky = null) {
       if(nearHall>.0 && faWall.x<.5 && band<.99)
         steel=surface42(steel,plane,vec2(0.),max(blur.x,blur.y),.53*nearHall);
       wall=mix(steel*(1.-.948*faLight),concourse,band);
+      #ifdef FA_PLATES45
+      if(bake52>0.&&faWall.x<.5&&fade52>.001){
+        // Five panes between the hall piers. Keep the baked mullions
+        // and window recesses locked to the sky and interior parallax.
+        float bays52=hall>.5?5.:3.;
+        vec2 grid52=vec2(bayX*bays52,(1.25-fromRoof)/storey);
+        vec2 rate52=vec2(bays52/moduleWidth,1./storey);
+        float scale52=hall>.5?.82*band:.63*(1.-door*.84)*(1.-fascia);
+        wall=imprint52(wall,grid52,pixel52*rate52,hall>.5?1.:2.,seed,faLight,scale52*fade52);
+      }
+      #endif
 
       // Alternate pale roof membranes and blue-grey metal sheds. The
       // skylight runs include a flashing rim and individual crossbars.
@@ -871,6 +886,7 @@ export function facade(c, detailed = false, sky = null) {
       if(faWall.x>.5 && family!=8.){
         #ifdef FA_AIRPORT
           cap=roof45(cap,roofAxis,2.,seed,roofBlur42);
+          cap=imprint52(cap,roofAxis,pixel52,3.,seed,faLight,.79*fade52);
         #else
           cap=roof45(cap,faPoint.xz,home>.5?4.:shed>.5?2.:0.,seed,roofBlur42);
         #endif
@@ -906,6 +922,28 @@ export function facade(c, detailed = false, sky = null) {
               seed,faMirror,faSpec.x,pow(max(faSpec.y,0.),73.),faLight,aa41,frame42.xy);
           diffuseColor.rgb=mix(diffuseColor.rgb,closeWall,focus41);
         }
+        #ifdef FA_PLATES45
+        // Same physical grid as nearby glass, masonry and industrial
+        // elevations. Respect gabled houses, route skirts and landmarks.
+        if(bake52>0. && fade52>.001 && (family<6.5 || abs(family-9.)<.1)){
+          bool pitched52=family>3.9&&family<6.1;
+          if(faWall.x>.5){
+            if(!pitched52)diffuseColor.rgb=imprint52(diffuseColor.rgb,faPoint.xz,pixel52,3.,seed,faLight,.67*fade52);
+          }else{
+            float eave52=faSize.z;
+            if(pitched52)eave52*=abs(family-5.)<.1?.668:.722;
+            float skirt52=0.;
+            #ifdef FA_ROUTE42
+            skirt52=100.;
+            #endif
+            vec2 point52=vec2(faWall.z+.5*frame42.z,faPoint.y-skirt52);
+            vec2 extent52=vec2(frame42.z,eave52-skirt52);
+            float stock52=glass>.5?1.:shed>.5?2.:0.;
+            diffuseColor.rgb=cladding52(diffuseColor.rgb,point52,pixel52,extent52,stock52,
+                                         seed,faLight,(.53+.28*focus41)*fade52);
+          }
+        }
+        #endif
       #endif
       `,
       )
@@ -3283,6 +3321,7 @@ export function streets(c, surface, texture, contacts,runways) {
   // reload after an optional photo becomes available.
   if(c.geo?.photo38){
     surface.defines={...surface.defines,FA_PHOTO38:1}
+    if(!night && c.erosion42!==false)surface.defines.FA_REGISTERED52=1
     if(!globalThis.matchMedia?.('(pointer:coarse)')?.matches)surface.defines.FA_SHARP44=1
   }
   fields.wrapS = fields.wrapT = T.RepeatWrapping
@@ -3333,6 +3372,33 @@ export function streets(c, surface, texture, contacts,runways) {
       vec4 sites27=texture2D(landClasses,vec2(.5)+vec2(1.,-1.)*gridCity/15360.);
       vec4 classes=sites27;
       vec2 lots=citySpace;
+      #ifdef FA_REGISTERED52
+      // A surveyed daytime pixel already contains the field shape, plot
+      // colour and building footprints. Only reconstruct masks and real
+      // street paint. Keep the full procedural lot and emissive path for
+      // night, uncovered terrain and the remote parts of a route.
+      float endDistance=max(gridCity.y,-stripLength-gridCity.y);
+      float offRunway=max(smoothstep(99.,157.,abs(gridCity.x)),smoothstep(157.,228.,endDistance));
+      float inland=smoothstep(0.,.021,diffuseColor.r-diffuseColor.b);
+      float agri=offRunway*(1.-arcArid)*inland*smoothstep(.04,.59,classes.g);
+      float safeWater44=max(smoothstep(32.,44.,abs(gridCity.x)),smoothstep(4.,18.,endDistance));
+      classes.r*=safeWater44;
+      float river=smoothstep(.29,.41,classes.r)*smoothstep(.67,1.,diffuseColor.a);
+      vec2 localUV=vec2(gridCity.x,-gridCity.y+1024.)/vec2(5120.,8192.);
+      float coverage=1.-smoothstep(.454,.499,max(abs(localUV.x),abs(localUV.y)));
+      vec4 contact37=texture2D(cityContact,.5+localUV,-.65);
+      vec3 streetInfo=contact37.rgb*coverage;
+      float fieldMask37=smoothstep(.04,.58,1.-contact37.a)*coverage*offRunway*(1.-river);
+      float roadside=smoothstep(.018,.146,streetInfo.r)*(1.-river);
+      float built52=offRunway*(1.-roadside)*(1.-smoothstep(.055,.28,sites27.r));
+      cityMask=max(cityMask*smoothstep(.035,.52,classes.b),.9*smoothstep(.042,.52,sites27.b))
+         *built52*(1.-fieldMask37);
+      vec3 vergeGrass=mix(vec3(.128,.161,.061),vec3(.264,.214,.123),arcArid);
+      float vergeMask=(1.-offRunway)*(1.-smoothstep(.095,.304,classes.r));
+      diffuseColor.rgb=mix(diffuseColor.rgb,vergeGrass*(.75+.52*bankRough.r),vergeMask*.82);
+      vec3 fineField=fieldAlbedo37*(.79+.47*bankRough.g);
+      float grit=texture2D(arcGrain,lots*.0257).b;
+      #else
       // Crop strips follow different parcels in neighbouring catchments.
       vec2 watershed=texture2D(arcGrain,gridCity*.00017).rg;
       vec2 farms=mat2(.942,-.335,.335,.942)*(lots+68.*watershed+24.*edgeWarp)/1200.;
@@ -3468,6 +3534,7 @@ export function streets(c, surface, texture, contacts,runways) {
       vec3 district=block*mix(shade,vec3(1.),cityAxis.z)*(.48+.49*edgeWarp.r+.56*grit);
       district*=mix(patina25,vec3(.91+.27*grain25.b),cityAxis.z);
       diffuseColor.rgb=mix(diffuseColor.rgb,district,.89*cityMask);
+      #endif
       #ifdef FA_PHOTO38
       // Neutral, non-water pixels within the airport are often parking
       // lots or concrete gaps between mapped apron polygons. Reuse the
@@ -3612,7 +3679,8 @@ export function streets(c, surface, texture, contacts,runways) {
 }
 
 // The tower cab, sunshade, glazing and mast are batched into one mesh.
-export function controlTower(x, y, z, h, night, id = '') {
+export function controlTower(x, y, z, h, night, id = '', c) {
+  const plate52=c&&plates45(c)
   const pieces = []
   function part(
     floor,
@@ -3629,6 +3697,18 @@ export function controlTower(x, y, z, h, night, id = '') {
     const p = new T.CylinderGeometry(r1, r0, height, n),
       c = new T.Color(col)
     const rgb = new Float32Array(p.attributes.position.count * 3)
+    // Reuse the cylinder UVs. Each facet of the observation cab spans
+    // one or two panes. Caps, aerials and structural fins stay untextured.
+    if(plate52){
+      const glass52=col===glass||(modern&&r0>2.5&&height>7)
+      const floors52=height>7?Math.round(height/3.4):1
+      const window52=height>7?n:n<14?n*2:n
+      const {uv,normal}=p.attributes
+      for(let k=0;k<uv.count;k++){
+        if(glass52&&Math.abs(normal.getY(k))<.75)uv.setXY(k,uv.getX(k)*window52,uv.getY(k)*floors52)
+        else uv.setXY(k,-1,-1)
+      }
+    }
     // Bake sky tint into the upper glazing and the shaded apron reflection
     // near the sill. The normal still carries the moving specular highlight.
     for (let j = 0; j < rgb.length; j += 3) {
@@ -3786,5 +3866,19 @@ export function controlTower(x, y, z, h, night, id = '') {
   )
   pieces.forEach((g) => g.dispose())
   tower.position.set(x, y, z)
+  if(plate52){
+    tower.material.defines={FA_PLATES45:1}
+    tower.material.onBeforeCompile=s=>{
+      bindPlates52(s,plate52)
+      s.uniforms.cabLight52={value:night?1:0}
+      const io='varying vec2 cab52;\n'
+      s.vertexShader=io+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ncab52=uv;')
+      s.fragmentShader=io+bakedPlates52+'uniform float cabLight52;\n'+s.fragmentShader.replace(
+        '#include <color_fragment>',`
+        #include <color_fragment>
+        vec2 footprint52=fwidth(cab52);
+        if(cab52.x>=0.)diffuseColor.rgb=imprint52(diffuseColor.rgb,cab52,footprint52,1.,.586,cabLight52,.84);`)
+    }
+  }
   return tower
 }

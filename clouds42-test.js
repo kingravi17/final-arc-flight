@@ -93,7 +93,22 @@ test('Turbulence wraps continuously and adds no view rays or texture fetches on 
     assert.equal(m.map.wrapS,T.RepeatWrapping)
     assert.equal(m.map.wrapT,T.RepeatWrapping)
     assert.equal(m.uniforms.steps42.value,5)
-    assert.equal((m.fragmentShader.match(/texture2D\(/g)||[]).length,5)
+    assert.equal((m.fragmentShader.match(/texture2D\(/g)||[]).length,3)
+    assert.equal((m.fragmentShader.match(/texture\(density52,/g)||[]).length,1)
+    const field=m.uniforms.density52.value
+    assert.ok(field.isData3DTexture)
+    assert.equal(field.minFilter,T.LinearFilter)
+    assert.equal(field.magFilter,T.LinearFilter)
+    const {width,height,depth,data}=field.image
+    assert.deepEqual([width,height,depth],[28,22,32])
+    // Verify the two channels at every voxel centre, including slice
+    // boundaries where interpolating the old atlas could leak into a neighbour.
+    for(let z=0;z<depth;z++)for(let y=0;y<height;y++)for(let x=0;x<width;x++){
+      const dst=2*(x+width*(y+height*z))
+      const src=4*(x+width*(z%8)+224*(y+height*Math.floor(z/8)))
+      assert.equal(data[dst],bytes[src])
+      assert.equal(data[dst+1],bytes[src+1])
+    }
     assert.equal((m.fragmentShader.match(/for\(/g)||[]).length,1)
     let seam=0
     for(let y=0;y<88;y++){

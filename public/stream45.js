@@ -1,18 +1,18 @@
 import * as T from './three.js'
-import {district48,makeDistrict48} from './district48.js'
+import {district48,makeDistrict48,sphere52} from './district48.js'
 import {arrival50,path50} from './leh50.js'
 import {chart49,shadeChart49} from './currents49.js'
-import {register48} from './relief48.js'
+import {registerSteps52} from './relief48.js'
 import {detail47,sample47} from './material47.js'
 import {neighbourhood46} from './streets46.js'
-import {cells46} from './blocks46.js'
+import {blocks52,index52} from './blocks46.js'
 import {frame45,tile45,boundsTile45} from './tiles45.js'
 import {bounds44,contains44} from './twin44.js'
 import {coverage45} from './coverage45.js'
 import {obstacles} from './collision41.js'
 import {shadowSlopes37} from './daylight37.js'
 import {metroSurface45} from './metroSurface45.js'
-import {surface45} from './lattice45.js'
+import {surfaceSteps52} from './lattice45.js'
 import {mappedMaterial41} from './facades41.js'
 import {width44} from './runways44.js'
 
@@ -65,14 +65,15 @@ function model45(buffers){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.BufferAttribute(buffers.vertices,3))
  g.setAttribute('uv',new T.BufferAttribute(buffers.uv,2))
- if(buffers.normals)g.setAttribute('normal',new T.BufferAttribute(buffers.normals,3))
+ if(buffers.normals)g.setAttribute('normal',new T.BufferAttribute(buffers.normals,3,buffers.normals instanceof Int16Array))
  if(buffers.metrics)g.setAttribute('metric41',new T.BufferAttribute(buffers.metrics,3))
  g.setIndex(new T.BufferAttribute(buffers.indices,1))
- if(!buffers.sections)g.computeBoundingSphere()
+ if(buffers.sphere52)sphere52(g,buffers)
+ else if(!buffers.sections)g.computeBoundingSphere()
  return g
 }
 let bounds46
-function cityGroups46(data,material){
+function cityGroups46(data,material,depth52){
  if(!bounds46){
    const box=new T.BoxGeometry(1,1,1)
    box.computeBoundingSphere()
@@ -93,6 +94,14 @@ function cityGroups46(data,material){
    const part=new T.Mesh(g,material)
    part.receiveShadow=true
    part.castShadow=true
+   if(depth52){
+     // The same front faces and transform write depth before any costly
+     // facade shading. Reuse the exact draw range, even at district seams.
+     const occluder=new T.Mesh(g,depth52)
+     occluder.renderOrder=-15
+     occluder.name='Facade depth'
+     part.add(occluder)
+   }
    parent.add(part)
  }
  return parent
@@ -122,8 +131,9 @@ function painted45(result,night,corners,sky,c){
    s.vertexShader=decl+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nplot47=position.xz;')
    s.fragmentShader=decl+sample47+s.fragmentShader.replace('#include <map_fragment>',`
     if(any(lessThan(vMapUv,vec2(0.))) || any(greaterThan(vMapUv,vec2(1.)))) discard;
-    #include <map_fragment>
     float range47=1./gl_FragCoord.w;
+    if(range47>=4920.)discard;
+    #include <map_fragment>
     diffuseColor.a*=1.-smoothstep(2270.,4920.,range47);
     #ifdef FA_NEAR47
       if(available47()){
@@ -185,7 +195,15 @@ export function rollingIndex45(active){
    },
  }
 }
-export function streaming45(c,scene,preset){
+export function run52(iterator,deadline){
+ do{
+   const step=iterator.next()
+   if(step.done)return true
+   if(step.value==='frame')return false
+ }while(performance.now()<deadline)
+ return false
+}
+export function streaming45(c,scene,preset,engine){
  const m=c.geo
  if(!m?.twin44||c.carrier||c.hudson||c.sector===1||typeof Worker==='undefined')return null
  const phone=preset==='eco'||matchMedia('(pointer:coarse)').matches||(navigator.deviceMemory||8)<=4
@@ -202,6 +220,9 @@ export function streaming45(c,scene,preset){
    for(const row of list)if(!(row[3]?.id||row[6]?.id))existing.push(bounds44(row[2]))
  const material=scene.getObjectByName('Mapped city '+m.id)?.material
  const shared=material||mappedMaterial41(c,scene.environment)
+ // At native 4K, hidden wall fragments cost more than resubmitting the
+ // existing indices. Keep the single-pass path on small/tiled GPUs.
+ const depth52=!phone&&preset==='uhd'?new T.MeshBasicMaterial({colorWrite:false,fog:false}):null
  const stats={count:0,roads:0,tiles:0,failed:0,infill:0,canopies:0}
  const collision=rollingIndex45(active)
  const town=neighbourhood46(c,scene,phone,active)
@@ -228,53 +249,112 @@ export function streaming45(c,scene,preset){
    for(const key of active.keys())if(!pending.some(t=>t.key===key))remove(key)
    pump()
  }
+ // A tile stays private until all colliders and visual resources are ready.
+ // During the loading screen use timers, then share one CPU budget with
+ // street instances inside the existing render tick. No extra animation loop.
+ let task=null,timer=null,inFlight=false
+ function activate(next){
+   task=next
+   wake()
+ }
+ function wake(){
+   if(!inFlight&&!dead&&task&&timer===null&&!document.hidden)timer=setTimeout(()=>{
+     timer=null
+     if(!inFlight)advanceTask(performance.now()+4)
+   },0)
+ }
+ function advanceTask(deadline){
+   if(dead||!task||document.hidden)return
+   const work=task
+   let error,done
+   try{
+     if(!pending.some(t=>t.key===job.key)){
+       work.task.return()
+       done=true
+     }else done=run52(work.task,deadline)
+   }catch(e){error=e;done=true}
+   if(!done){wake();return}
+   task=null
+   if(error){
+     stats.failed++
+     bad.set(job.key,Date.now()+30000)
+     if(bad.size>48)bad.delete(bad.keys().next().value)
+     console.warn('Unable to render map district',error)
+   }
+   if(!work.posted){
+     job=null
+     setTimeout(pump,12)
+   }
+ }
  function receive({data:result}){
    const current=job
-   job=null
-   if(!current||dead||result.key!==current.key||!pending.some(t=>t.key===result.key)){
+   if(!current||dead||result.key!==current.key||task){
      result.bitmap?.close?.()
-   }else if(result.error){
-     bad.set(result.key,Date.now()+30000)
-     if(bad.size>48)bad.delete(bad.keys().next().value)
-     stats.failed++
-   }else try{
+     return
+   }
+   const work={task:install(result,current)}
+   // A generator cancelled before its first next() cannot run finally.
+   // Enter the cleanup scope now, then leave all CPU work to the scheduler.
+   work.task.next()
+   activate(work)
+ }
+ function* install(result,current){
+   const row={}
+   let committed=false
+   try{
+     yield
+     if(result.error)throw Error(result.error)
      const index=obstacles()
-     let ceiling=-Infinity
-     for(const params of result.obstacles){index.add(...params);ceiling=Math.max(ceiling,params[4])}
-     const city=result.geometry?cityGroups46(result.geometry,shared):null
-     if(city){
-       city.name='OpenStreetMap '+result.key
-       city.receiveShadow=true
-       scene.add(city)
-     }
-     const ground=result.street&&result.bitmap?painted45(result,c.time==='Night',current.corners,scene.userData.waterSky49,c):null
-     if(ground)scene.add(ground)
-     let extra,infill=0,canopies=0
+     let ceiling=yield* index52(result,index)
+     let infill=0,canopies=0
      if(result.district48){
        const d=result.district48
-       extra=makeDistrict48(d,relief.material,result.key)
-       ceiling=Math.max(ceiling,register48(d,index))
+       ceiling=Math.max(ceiling,yield* registerSteps52(d,index))
        infill=d.metrics[0];canopies=d.metrics[1]
-       scene.add(extra)
+       row.extra=makeDistrict48(d,relief.material,result.key)
      }
-     const count=result.obstacles.length+infill
-     const detail=result.blocks?cells46(result.blocks):null
+     yield
+     const count=(result.count52??result.obstacles.length)+infill
+     const detail=blocks52(result)
+     yield
+     if(result.geometry){
+       row.city=cityGroups46(result.geometry,shared,depth52)
+       row.city.name='OpenStreetMap '+result.key
+       row.city.receiveShadow=true
+     }
+     yield
+     if(result.street&&result.bitmap)
+       row.ground=painted45(result,c.time==='Night',current.corners,scene.userData.waterSky49,c)
+     yield
+     // A bitmap upload can be expensive on mobile. The renderer will
+     // normally do this in the same draw as all the building buffers.
+     // Split it over two frames for the current and forward tiles only.
+     if(inFlight&&row.ground&&(current.near||current.priority<2600)&&typeof engine?.initTexture==='function'){
+       try{
+         if(!engine.getContext?.()?.isContextLost?.())engine.initTexture(row.ground.material.map)
+       }catch{
+         // Embedded contexts can decline the early upload. Retry at draw.
+         row.ground.material.map.needsUpdate=true
+       }
+       yield 'frame'
+     }
      if(active.has(result.key))remove(result.key)
+     if(row.city)scene.add(row.city)
+     if(row.ground)scene.add(row.ground)
+     if(row.extra)scene.add(row.extra)
      revision++
-     active.set(result.key,{index,city,ground,extra,infill,canopies,ceiling,count,detail,near:current.near,roads:result.roads,water:result.water,
+     active.set(result.key,{...row,index,infill,canopies,ceiling,count,detail,near:current.near,roads:result.roads,water:result.water,
         clip,strip,corners:current.corners,bounds:bounds44(current.corners),outer:current.outer})
+     committed=true
      stats.infill+=infill;stats.canopies+=canopies
      stats.count+=count
      stats.roads+=result.roads
      stats.tiles=active.size
      if(stats.tiles>=4)finish()
-   }catch(error){
-     result.bitmap?.close?.()
-     stats.failed++
-     bad.set(result.key,Date.now()+30000)
-     console.warn('Unable to render map district',error)
+   }finally{
+     if(!committed)clear45(scene,row)
+     if(!row.ground)result.bitmap?.close?.()
    }
-   if(!dead)setTimeout(pump,12)
  }
  function pump(){
    if(dead||job||document.hidden)return
@@ -287,12 +367,17 @@ export function streaming45(c,scene,preset){
        worker.onerror=()=>{stats.failed++;worker.terminate();dead=true;finish()}
      }catch{stats.failed++;dead=true;finish();return}
    }
+   const work={}
+   work.task=prepare(work)
+   activate(work)
+ }
+ function* prepare(work){
    const {corners,near}=job
    const [l,b,r,t]=bounds44(corners)
    const route=!!c.route?.sample&&c.route.length>41000
    const limit=route?15360:7680
    const outer=job.outer=l>=limit||r<=-limit||b>=limit||t<=-limit
-   const grid=surface45(m,corners,outer,route)
+   const grid=yield* surfaceSteps52(m,corners,outer,route)
    const options={night:c.time==='Night',dusk:c.time==='Dusk'||c.time==='Dawn',phone,outer,photo:outer&&metro.beneath(corners),
     seed:c.a.len,shadowX:shadows.east,shadowZ:shadows.forward,
     dry:c.a.type==='desert'?1:['HYD','AMD','SAN','JAI','LAX','SFO'].includes(c.a.id)?.75:.25,
@@ -302,10 +387,11 @@ export function streaming45(c,scene,preset){
    const map46=origin&&Math.hypot((l+r)/2-origin[0],(b+t)/2-origin[1])<6800?metro.view:null
    if(map46&&near&&phone&&preset!=='eco')options.size=1024
    const bearing=last.bearing
-   worker.postMessage({...job,relief48:preset!=='eco'&&(outer||!!c.city45),city47:!!c.city45,dirX:Math.sin(bearing),dirZ:Math.cos(bearing),online,id:m.id,frame,grid,clip,strip,runways,phone,map46,lite46:!!navigator.connection?.saveData,
+   worker.postMessage({...job,packed52:true,relief48:preset!=='eco'&&(outer||!!c.city45),city47:!!c.city45,dirX:Math.sin(bearing),dirZ:Math.cos(bearing),online,id:m.id,frame,grid,clip,strip,runways,phone,map46,lite46:!!navigator.connection?.saveData,
      fx:last.x,fz:last.z,existing:retained,options},[grid.y.buffer])
+   work.posted=true
  }
- function resume(){if(!document.hidden&&last)pump()}
+ function resume(){if(!document.hidden&&last){wake();pump()}}
  document.addEventListener('visibilitychange',resume)
  return {
    advance,stats,
@@ -327,7 +413,10 @@ export function streaming45(c,scene,preset){
        }
      }
      const detail=Math.min(quality,headroom)
-     town.refresh(f,camera,detail,revision)
+     const deadline=performance.now()+(phone?.95:1.06)
+     if(task)advanceTask(deadline-.39)
+     town.refresh(f,camera,detail,revision,inFlight?deadline:Infinity)
+     inFlight=true
      const close=(f.clearance??f.h)<410 && detail>.76 && c.time!=='Night'
      for(const row of active.values())if(row.city)for(const part of row.city.children){
        const {center,radius}=part.geometry.boundingSphere
@@ -348,6 +437,9 @@ export function streaming45(c,scene,preset){
      stats.rooftops=v.roofs.count+v.tanks.count+v.trellis.count+v.panels.count
    },
    async start(f){
+     inFlight=false
+     wake()
+     town.prepare()
      // At the valley entry the city lies just outside the normal load
      // radius. Move its 1536 px texture upload ahead of the timed turn.
      if(c.city45)await metro.prepare(f)
@@ -359,12 +451,14 @@ export function streaming45(c,scene,preset){
    },
    dispose(){
      dead=true;finish()
+     clearTimeout(timer);task?.task.return();task=null
      document.removeEventListener('visibilitychange',resume)
      worker?.terminate()
      metro.dispose()
      delete scene.userData.metro45
      for(const key of active.keys())remove(key)
      relief.dispose()
+     depth52?.dispose()
      if(!material)shared.dispose()
      if(m.stream45===collision){delete m.stream45;delete m.stats45}
    }

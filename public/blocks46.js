@@ -19,6 +19,120 @@ export function cells46(layers){
   }
   return {cells:result,arrays:layers}
 }
+
+// Move exactly the same cells and footprint rings to the render thread as
+// transferable arrays. Preserve the source order and double precision of
+// each wall and courtyard. Thousands of individually cloned arrays used to
+// pause steering before the message handler could even start.
+export function pack52(result){
+  const rows=result.obstacles
+  let length=rows.length*9
+  for(const row of rows){
+    length+=row[6].length
+    if(row[8])for(const hole of row[8])length+=1+hole.length
+  }
+  const walls=new Float64Array(length)
+  let k=0
+  for(const row of rows){
+    for(let j=0;j<6;j++)walls[k++]=row[j]
+    walls[k++]=row[7]
+    walls[k++]=row[6].length
+    walls[k++]=row[8]?.length||0
+    walls.set(row[6],k);k+=row[6].length
+    if(row[8])for(const hole of row[8]){
+      walls[k++]=hole.length;walls.set(hole,k);k+=hole.length
+    }
+  }
+  const {cells}=cells46(result.blocks)
+  const {trees,roads,plots}=result.blocks
+  const table=new Int32Array(cells.size*5+(trees.length+roads.length+plots.length)/9)
+  k=0
+  for(const c of cells.values()){
+    table[k++]=c.x;table[k++]=c.z
+    for(const offsets of [c.trees,c.roads,c.plots]){
+      table[k++]=offsets.length
+      table.set(offsets,k);k+=offsets.length
+    }
+  }
+  result.obstacles=null
+  result.count52=rows.length
+  result.pack52={walls,table}
+  // Normalize signed shorts in WebGL. Each normal component retains
+  // 15 bits of precision. Geometry coordinates and roof heights stay intact.
+  const g=result.geometry
+  if(g){
+    const src=g.normals,packed=new Int16Array(src.length)
+    for(let i=0;i<src.length;i++)packed[i]=Math.round(Math.min(1,Math.max(-1,src[i]))*32767)
+    g.normals=packed
+    if(g.vertices.length<=65535*3&&g.indices instanceof Uint32Array)
+      g.indices=new Uint16Array(g.indices)
+  }
+  // Three.js otherwise scans all of the vertices twice on the first
+  // visible frame. Match its bounding sphere to retain the same culling.
+  for(const data of [result.street,result.district48])if(data?.vertices.length){
+    const p=data.vertices
+    let x=Infinity,y=Infinity,z=Infinity,X=-Infinity,Y=-Infinity,Z=-Infinity
+    for(let j=0;j<p.length;j+=3){
+      x=Math.min(x,p[j]);X=Math.max(X,p[j])
+      y=Math.min(y,p[j+1]);Y=Math.max(Y,p[j+1])
+      z=Math.min(z,p[j+2]);Z=Math.max(Z,p[j+2])
+    }
+    x=(x+X)/2;y=(y+Y)/2;z=(z+Z)/2
+    let d=0
+    for(let i=0;i<p.length;i+=3){
+      const a=p[i]-x,b=p[i+1]-y,c=p[i+2]-z
+      d=Math.max(d,a*a+b*b+c*c)
+    }
+    data.sphere52=Float64Array.of(x,y,z,Math.sqrt(d))
+  }
+}
+
+export function* index52(result,index){
+  let ceiling=-Infinity
+  if(!result.pack52){
+    let i=0
+    for(const p of result.obstacles){
+      index.add(...p)
+      ceiling=Math.max(ceiling,p[4])
+      if(!(++i&63))yield
+    }
+    return ceiling
+  }
+  const a=result.pack52.walls
+  for(let j=0,i=0;j<a.length;){
+    const p=j,n=a[p+7],count=a[p+8]
+    const ring=a.subarray(p+9,p+9+n)
+    j=p+9+n
+    let holes
+    if(count){
+      holes=[]
+      for(let k=0;k<count;k++){
+        const m=a[j++]
+        holes.push(a.subarray(j,j+m));j+=m
+      }
+    }
+    index.add(a[p],a[p+1],a[p+2],a[p+3],a[p+4],a[p+5],ring,a[p+6],holes)
+    ceiling=Math.max(ceiling,a[p+4])
+    if(!(++i&63))yield
+  }
+  return ceiling
+}
+export function blocks52(result){
+  if(!result.pack52)return result.blocks?cells46(result.blocks):null
+  const a=result.pack52.table,cells=new Map()
+  let k=0
+  function offsets(){
+    const start=k+1
+    k=start+a[k]
+    return a.subarray(start,k)
+  }
+  while(k<a.length){
+    const x=a[k++],z=a[k++]
+    cells.set(cell46(x,z),{x,z,trees:offsets(),roads:offsets(),plots:offsets()})
+  }
+  return {cells,arrays:result.blocks}
+}
+
 function hash(x,z){
   let n=Math.imul(Math.round(x*31),374761393)^Math.imul(Math.round(z*37),668265263)
   n=Math.imul(n^(n>>>13),1274126177)

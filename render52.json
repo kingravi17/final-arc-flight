@@ -1,0 +1,50 @@
+{
+  "version": "52.1",
+  "preview": false,
+  "source": {
+    "version": "52.1",
+    "source_size": 2048,
+    "device": "cuda:0",
+    "gpu": true,
+    "device_name": "Tesla T4",
+    "files": {
+      "facadepaint52.webp": "196b646581235b85229910085ddcd20c6a46dd9411b6f0688dedeb293a110a6c",
+      "facadedata52.webp": "92b75d9539938072a300aedcd844d7adf7c28904b2e0976c8961def512f51967",
+      "facadelit52.webp": "f9b6a1ec8f6101e02d9fb6d30b30393a9dcc4f63b7668a66268d39c244265e53"
+    },
+    "cycles": "4.5.6 Cycles CUDA / 4352 / 665856 quads / 6 samples",
+    "elapsed": 53.58,
+    "source_sha256": "8de553521bee006af1cd85d9a6654e936748a1e642ae94c553f62553fa2a24c1",
+    "kernel_version": 1
+  },
+  "panels": [
+    "curtain",
+    "residential",
+    "precast",
+    "roof"
+  ],
+  "packer_sha256": "4089ad05eebb1e23de15d99d87cc742d0dfa1bfcbebc760779ceb0f2c65c17c0",
+  "outputs": [
+    {
+      "file": "facade52-4.webp",
+      "size": 4096,
+      "bytes": 2410934,
+      "quality": 93,
+      "sha256": "90a98f5e71c6f1dc58844083d1f77266cbdd232eb4ae1e7844d7eca56bd7c9d5"
+    },
+    {
+      "file": "facade52.webp",
+      "size": 2048,
+      "bytes": 653318,
+      "quality": 93,
+      "sha256": "7ba141d923f91550ecb61e7ae1b460af13b5d25329186a3d832d0ae10c8ddeba"
+    },
+    {
+      "file": "facade52-1.webp",
+      "size": 1024,
+      "bytes": 180258,
+      "quality": 93,
+      "sha256": "bc0357a8e0de81d9ff9e12494b220f1bdddceac3a9520287d12b0f18ec69dadd"
+    }
+  ]
+}

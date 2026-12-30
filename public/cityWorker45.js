@@ -1,5 +1,6 @@
 // Decode, triangulate and paint away from the flight animation thread.
 // Local pre-packed tiles stay usable when online extension is disabled.
+import {pack52} from './blocks46.js'
 import {loadHeights46} from './heights46.js'
 import {loadLayer46} from './mapLayer46.js'
 import {bake45} from './streetMesh45.js'
@@ -49,9 +50,10 @@ self.onmessage=async({data:job})=>{
    job.options.ortho46=layers.ortho
    job.options.map46=job.map46
    const result=bake45(job,bytes)
+   if(job.packed52)pack52(result)
    const transfer=[]
    if(result.bitmap)transfer.push(result.bitmap)
-   for(const group of [result.geometry,result.street,result.blocks,result.district48])
+   for(const group of [result.geometry,result.street,result.blocks,result.district48,result.pack52])
      if(group)for(const value of Object.values(group))transfer.push(value.buffer)
    self.postMessage({key:job.key,...result},transfer)
  }catch(e){

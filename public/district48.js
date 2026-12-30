@@ -92,12 +92,27 @@ export function district48(c,phone=false){
  }}
 }
 
+let template52
+export function sphere52(g,data){
+ const s=data.sphere52
+ if(!s)return
+ if(!template52){
+   const box=new T.BoxGeometry(1,1,1)
+   box.computeBoundingSphere()
+   template52=box.boundingSphere
+   box.dispose()
+ }
+ g.boundingSphere=template52.clone()
+ g.boundingSphere.center.set(s[0],s[1],s[2])
+ g.boundingSphere.radius=s[3]
+}
 export function makeDistrict48(data,material,key){
  const g=new T.BufferGeometry()
  g.setAttribute('position',new T.BufferAttribute(data.vertices,3))
  g.setAttribute('uv',new T.BufferAttribute(data.uv,2))
  g.setAttribute('color',new T.BufferAttribute(data.colour,3,true))
  g.setIndex(new T.BufferAttribute(data.indices,1))
+ sphere52(g,data)
  const mesh=new T.Mesh(g,material)
  mesh.name='Street infill '+key
  mesh.userData.wallElements=data.metrics[2]

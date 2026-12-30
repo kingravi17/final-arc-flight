@@ -43,12 +43,15 @@ export const roof47=`
   float close47=1.-smoothstep(.68,2.10,blur);
   if(type!=4.&&close47>.0){
     #ifdef FA_NEAR47
-    if(available47()&&phase47>.36&&type!=2.){
+    // Keep a minority of glazed terraces to break up the service
+    // decks. Skip this texture read entirely once the new plate is ready.
+    float replace52=phase47>.79?0.:max(0.,bake52);
+    if(replace52<1.&&available47()&&phase47>.36&&type!=2.){
       float span47=16.+18.*fract(seed*151.05);
       vec2 crop47=planks47/span47+vec2(az47,phase47);
       vec3 plate47=fetch47(crop47,vec2(1.,1.),blur*1.36/span47);
       vec3 hue47=mix(vec3(.82,.75,.69),vec3(1.28,1.33,1.36),az47);
-      cap=mix(cap,plate47*hue47,close47*(type==1.?.44:.72));
+      cap=mix(cap,plate47*hue47,(1.-replace52)*close47*(type==1.?.44:.72));
     }
     #endif
     // Painted roofs, roof terraces, oxidized metal, or weathered concrete.
@@ -72,13 +75,14 @@ export const wall47=`
     // The seed controls both the wall assembly and which part of the
     // apartment block is visible. Storey lines align with the actual wall.
     #ifdef FA_NEAR47
-    if(type!=2.&&type!=1.&&height47<39.&&available47()&&blur<1.76&&phase47>.22){
+    float replace52=phase47>.79?0.:max(0.,bake52);
+    if(replace52<1.&&type!=2.&&type!=1.&&height47<39.&&available47()&&blur<1.76&&phase47>.22){
       vec2 offset47=floor(vec2(az47,fract(43.137*seed))*vec2(5.,4.));
       vec2 uv47=(bays47+offset47)/vec2(5.,4.);
       if(phase47>.63)uv47.x=-uv47.x;
       vec3 stucco47=fetch47(uv47,vec2(0.,1.),blur*.097);
       vec3 paint47=mix(vec3(.68)+.68*finish,vec3(.62)+finish*1.26,phase47);
-      distant=mix(distant,stucco47*paint47*glow,near47*occupancy47*(1.-.93*night41)*.79);
+      distant=mix(distant,stucco47*paint47*glow,(1.-replace52)*near47*occupancy47*(1.-.93*night41)*.79);
     }
     #endif
     if(type==1.){

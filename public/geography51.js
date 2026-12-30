@@ -52,9 +52,12 @@ export const mappedDetail51 = `
         heightE42=soil51*eroded51*(.67*stone51-.14*seam51);
       }
       if (eroded51<.99 && subpixel<22.) {
-        vec3 sod51=textureGrad(arcGrass,grassUV51,dx51,dy51).rgb;
-        float blade51=clamp((sod51.g-.48)*1.08+(sod51.b-.5)*.42,-.36,.43)*arcGrassReady;
         float fine51 = 1.-smoothstep(.6,4.,subpixel);
+        float blade51=0.;
+        if(fine51>0.) {
+          vec3 sod51=textureGrad(arcGrass,grassUV51,dx51,dy51).rgb;
+          blade51=clamp((sod51.g-.48)*1.08+(sod51.b-.5)*.42,-.36,.43)*arcGrassReady;
+        }
         float close51 = (1.-smoothstep(6.,22.,subpixel))*(1.-eroded51)*soil51;
         vec3 soilColour51=material51;
         float detail51=blade51*fine51;
@@ -92,11 +95,18 @@ export const mappedDetail51 = `
     #ifdef FA_FLOW51
       current51-=flowAxis*(tide49.xy*tide49.z);
     #endif
-    vec3 ripples=texture2D(arcGrain,current51*vec2(.0035,.0095)+.024*bankRough).rgb;
+    // Explicit gradients outside the branch preserve the same mip and
+    // shore filtering while dry pixels do no wave or reflection work.
+    vec2 flowUV52=current51*vec2(.0035,.0095)+.024*bankRough;
+    vec2 flowDX52=dFdx(flowUV52),flowDY52=dFdy(flowUV52);
+    vec3 ripples=vec3(.5);
+    if(waterBand>0.){
+      ripples=textureGrad(arcGrain,flowUV52,flowDX52,flowDY52).rgb;
     vec3 stream51=mix(vec3(.09,.184,.149),vec3(.019,.074,.09),smoothstep(.36,.75,channel));
     stream51=mix(stream51,vec3(.075,.088,.053),.51*dry51);
     vec3 margin51=vec3(.113,.096,.067)*(.7+.82*bankRough.r);
     material51=mix(material51,mix(margin51,stream51*(.8+.4*ripples.r),wetEdge49),waterBand);
+    }
     material51*=cloud50(arcSurface.xyz);
     material51*=vec3(1.)-shadeAt49*sunPower49*vec3(1.,.92,.77);
     diffuseColor.rgb=clamp(material51,.0001,1.);

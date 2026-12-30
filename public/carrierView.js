@@ -2,6 +2,7 @@
 // flight model is bow-wards (negative WebGL Z); Y=0 is the mean deck.
 import * as T from './three.js'
 import {coat51} from './aircraft51.js'
+import {bindPlates52,bakedPlates52,plates45} from './facades41.js'
 import {bind50} from './finish50.js'
 import {finish49} from './surface49.js'
 import {advanceTide49,tide49,flow49,glint49} from './currents49.js'
@@ -419,13 +420,36 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure, cap, pr
    rgb=C*(fill+key*nl*.87)*shade*(1.+wear*.60+salt*.27);
    rgb+=.014*rim*(1.-dark*.71);
    ${shipPBR42}
+   // Bridge glass faces aft or athwartship. Project the recessed
+   // panes against the physical mullions on each navigation platform.
+   #ifdef FA_PLATES45
+   float side52=step(abs(n.z),abs(n.x));
+   float level52=A.y<11.?8.61:A.y<17.?13.81:A.y<22.?19.81:25.81;
+   vec2 first52=A.y<11.?vec2(22.,-163.5):A.y<17.?vec2(22.,-157.5):
+       A.y<22.?vec2(24.,-153.):vec2(26.,-152.5);
+   vec2 plane52=(A.xz-first52)/vec2(2.1,2.13);
+   vec2 panes52=vec2(mix(plane52.x,plane52.y,side52),.49+(A.y-level52)*.39);
+   vec2 delta52=fwidth(panes52);
+   #endif
    if(distance(C,vec3(.01521,.04092,.06480))<.008){
      vec3 pane=skyLookup(R,1.78);
      rgb+=pane*(.15+.33*rim)*(.77+.23*cos(floor(A.z*.49)));
+     #ifdef FA_PLATES45
+     rgb=imprint52(rgb,panes52,delta52,1.,.772,dark,.74);
+     float glint52=pow(max(0.,dot(R,sunDir)),146.);
+     rgb+=key*glint52*nl*(.22+.26*rim);
+     #endif
    }
   `,
     true,
   )
+  const bridge52=advanced?plates45(c):null
+  if(bridge52){
+    const island=structure.material
+    island.defines.FA_PLATES45=1
+    island.fragmentShader=bakedPlates52+island.fragmentShader
+    bindPlates52(island,bridge52)
+  }
   deck.material.dispose()
   deck.material = material(
     'Flight deck',

@@ -173,7 +173,7 @@ const download45=new Map()
 export function sheet45(name){return sheets45.get(name)}
 export function incoming45(name){return download45.get(name)}
 export function load45(name){
-  if(!['ground45','facades45','photo46','close47','land49','land50','life50','land50-4','life50-4'].includes(name))throw Error('Unknown scenery sheet')
+  if(!['ground45','facades45','facade52','facade52-4','photo46','close47','land49','land50','life50','land50-4','life50-4'].includes(name))throw Error('Unknown scenery sheet')
   if(sheets45.has(name))return Promise.resolve(sheets45.get(name))
   if(download45.has(name))return download45.get(name)
   const full=name.endsWith('-4')
@@ -196,6 +196,20 @@ export function load45(name){
   download45.set(name,job)
   return job
 }
+// Start native-size decoding at pilot confirmation. Reuse these exact
+// promises as the world, bridge and aircraft bind their textures. Timeouts
+// belong to the loading overlay, never to the physics clock.
+export function flightSheets52(c,preset){
+  const tier=sourceTier45()
+  if(!tier || c?.erosion42===false || !c)return Promise.resolve()
+  materialTier50(c,preset)
+  const aircraft=tier===1024||preset==='eco'?'alloy51-1':sheetName50(c,'alloy51')
+  const jobs=[terrainSource(aircraft),load45(sheetName50(c,'facade52'))]
+  if(!c.carrier&&!c.hudson){
+    jobs.push(load45(sheetName50(c,'land50')),load45(sheetName50(c,'life50')),load45('close47'))
+  }
+  return Promise.allSettled(jobs)
+}
 export function prepareTerrain(c,preset) {
   if(c&&preset)materialTier50(c,preset)
   const jobs = [
@@ -215,7 +229,7 @@ export function prepareTerrain(c,preset) {
   const onLand=!!c?.a?.id&&!c.carrier&&!c.hudson
   if(onLand){
     if(c.erosion42!==false)jobs.push(load45(sheetName50(c,'land50')),load45(sheetName50(c,'life50')))
-    jobs.push(load45('facades45'),load45('photo46'))
+    jobs.push(load45(sheetName50(c,'facade52')).then(img=>img||load45('facades45')),load45('photo46'))
     // This refinement can arrive during flight on a slow connection.
     load45('close47')
     if(!c.overflight&&!c.camera44&&sourceTier45())terrainSource('distance48')

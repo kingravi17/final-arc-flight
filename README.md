@@ -10,6 +10,20 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
+## V33.16.0 · City detail and native 4K rendering
+
+A [new Blender Cycles bake on Kaggle](BAKE52.md) supplies reflective office glazing, inset windows, precast walls and service roofs. The renderer chooses a 1024, 2048 or 4096 pixel sheet for the device. Airports, neighbourhoods, the Hudson skyline and the carrier use the new materials where applicable. These are reusable surface details. The game does not have a photographic survey of every building.
+
+For a native-resolution test on a supported desktop, select **Native 4K · Fixed** and pause to check for **3840×2160**. A 4K screen or 4K texture alone does not establish the render resolution. This preset keeps the scene and final grade at full resolution, prefilters the bloom on the atmospheric grid and rejects hidden wall pixels before the facade pass. City blocks outside the camera view no longer require a draw of the entire airport survey. The shadow pass keeps its own field of view. A 3D cloud texture filters the same density field at every ray step.
+
+On **Auto** the game adjusts rendering cost for the device. Both paths spread district preparation across frames and publish collision data with the corresponding geometry. A 60 FPS target allows about 16.7 ms per frame. Results depend on the local GPU, power settings, screen size and scene. Kaggle builds the assets offline. Each device renders its own flight.
+
+To sample 20 seconds of completed frames in Edge, use the local server and Playwright Core setup below. The following run also checks the actual WebGL world dimensions, texture uploads and phone controls.
+
+```powershell
+node city45-smoke.mjs .\qa-run .\node_modules\playwright-core http://127.0.0.1:8080 IXL-land-native-sample HYD-native-sample HYD-wide-sample HYD-phone-cockpit-sample
+```
+
 ## V33.15.0 · Adaptive 4K and rebuilt aircraft
 
 Open **Graphics, ATC radio & cockpit seat** before a flight or pause and change **Graphics**. Saved settings carry over. Use **Auto** on phones. It has independent scene and instrument budgets. Desktop players can choose either of the following on eligible devices with data saving off.

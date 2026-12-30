@@ -1,4 +1,4 @@
-const version = 'final-arc-v33.15.0'
+const version = 'final-arc-v33.16.0'
 const shell = [
   '/',
   '/index.html',
@@ -190,6 +190,7 @@ self.addEventListener('fetch', (e) => {
     /^\/(groves|aerial|approach)46-[A-Z]{3}\.webp$/.test(u.pathname) ||
     u.pathname==='/distance48.webp' ||
     /^\/(photo46|close47|land49|land50|life50|alloy51)(-1)?\.webp$/.test(u.pathname) ||
+    /^\/facade52(-1|-4)?\.webp$/.test(u.pathname) ||
     /^\/(land50|life50|alloy51)-4\.webp$/.test(u.pathname) ||
     /^\/range50-[A-Z]{3}\.bin$/.test(u.pathname) ||
     /^\/elevation46-[A-Z]{3}\.bin$/.test(u.pathname) ||

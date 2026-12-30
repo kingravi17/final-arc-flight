@@ -19,7 +19,7 @@ try{
   await page.route('**/*',route=>route.request().method()==='GET'&&route.request().url().startsWith(origin+'/')?route.continue():route.abort())
   await page.addInitScript(()=>{
     localStorage.setItem('arc-audio','off')
-    window.upload49=[];window.life50=[];window.alloy51=[]
+    window.upload49=[];window.life50=[];window.alloy51=[];window.facade52=[]
     const gl=WebGL2RenderingContext.prototype
     for(const method of ['texSubImage2D','texImage2D']){
       const upload=gl[method]
@@ -28,6 +28,7 @@ try{
         if(/\/land50(-1|-4)?\.webp$/.test(img?.src))window.upload49.push(img.naturalWidth)
         if(/\/life50(-1|-4)?\.webp$/.test(img?.src))window.life50.push(img.naturalWidth)
         if(/\/alloy51(-1|-4)?\.webp$/.test(img?.src))window.alloy51.push(img.naturalWidth)
+        if(/\/facade52(-1|-4)?\.webp$/.test(img?.src))window.facade52.push(img.naturalWidth)
         return upload.apply(this,args)
       }
     }
@@ -44,7 +45,7 @@ try{
     if(/land50(-1|-4)?\.webp/.test(name)&&r.ok())surface49.add(name)
     if(/close47(-1)?\.webp/.test(name)&&r.ok())close.add(name)
     if(/photo46(-1)?\.webp/.test(name)&&r.ok())bakes.add(name)
-    if(/(ground|facades)45(-1)?\.webp/.test(name)&&r.ok())textures.add(name)
+    if(/(ground45|facade52)(-1|-4)?\.webp/.test(name)&&r.ok())textures.add(name)
   })
   page.on('worker',worker=>console.log(code,'worker',worker.url().split('/').pop()))
   await page.goto(origin+'/#'+(landing?'practice-':'city-')+id)
@@ -74,6 +75,11 @@ try{
     await page.waitForFunction(()=>document.querySelector('#viewport')?.worldWidth&&document.getElementById('loading').hidden)
     if(!landing)await page.waitForFunction(()=>/CITY FLIGHT|OSM|PULL UP/.test(document.querySelector('#airPhase')?.textContent+' '+document.querySelector('#airPrompt')?.textContent),null,{timeout:11000})
     await page.waitForTimeout(2600)
+    if(code.includes('cockpit')){
+      await page.locator('#camera').tap()
+      await page.waitForTimeout(2300)
+      assert.match(await page.locator('#camera').innerText(),/Cockpit/i)
+    }
     if(code.includes('bank')){
       const check=async(name)=>{
         console.log(name,await page.locator('#airPhase').textContent(),await page.locator('#airPrompt').textContent())
@@ -119,7 +125,7 @@ try{
         }):null
         observer?.observe({type:'long-animation-frame'})
         Scene.prototype.onAfterRender=function(renderer,...args){
-          if(started&&renderer.domElement===canvas&&!renderer.getRenderTarget())draws++
+          if(started&&renderer.domElement===canvas&&!renderer.getRenderTarget()){draws++;started=false}
           return previous.call(this,renderer,...args)
         }
         try{
@@ -173,6 +179,12 @@ try{
   const atlases=await page.evaluate(()=>window.upload49)
   console.log(code,'Uploaded surface widths',atlases)
   if(adaptive)assert.match(report,/scene \d+×\d+/i)
+  const faces=await page.evaluate(()=>window.facade52)
+  console.log(code,'Facade uploads',faces)
+  const facadeTier=mobile?1024:(native||adaptive)?4096:2048
+  assert.ok(textures.has('/facade52'+(mobile?'-1':facadeTier===4096?'-4':'')+'.webp'))
+  if(faces.length)assert.ok(faces.includes(facadeTier))
+  if(!landing||id==='IXL')assert.ok(faces.length,'facade texture did not reach GPU')
   const alloys=await page.evaluate(()=>window.alloy51)
   console.log(code,'Alloy uploads',alloys)
   if(!code.includes('legacy'))assert.ok(alloys.includes(mobile?1024:(native||adaptive)?4096:2048))

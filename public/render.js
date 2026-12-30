@@ -360,7 +360,7 @@ function build(c, key, preset) {
   }
   level = {
     fringe: c.hudson ? null : followTerrain(T, scene, c, valley49),
-    districts: c.camera44 || c.overflight ? null : streaming45(c,scene,preset),
+    districts: c.camera44 || c.overflight ? null : streaming45(c,scene,preset,engine),
     valley50: valleyGates50(T,scene,c),
     optics: surfaceOptics(terrain, jet, c, profile),
     rig: lightRig(scene, c, engine, terrain, jet, preset),
@@ -498,7 +498,9 @@ export async function prepareFlight(c, f, preset, notify) {
     const promises = parallel ? lens.precompile(level, preset) : []
     const districtStart=level.districts?.start(f)
     if(districtStart)promises.push(districtStart)
-    if (parallel && c.pilotView)
+    // Switching to the panel should not start a fresh shader compilation
+    // while the aircraft is moving. The instruments still update on demand.
+    if (parallel && (c.pilotView || (preset !== 'eco' && !c.overflight && !c.camera44)))
       promises.push(prepareCabin(engine, scene.environment))
     // A WebView may lose its GPU context while hidden. Don't leave the
     // launch screen waiting on a driver that no longer completes queries.

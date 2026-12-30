@@ -136,7 +136,7 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.15.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.16.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   const graphics = $('#renderMode')
   if (graphics && !graphics.querySelector('[value="uhd"]') &&
       (!matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory>=8 && Math.min(screen.width,screen.height)>=720)) && (navigator.deviceMemory || 8)>4 &&
@@ -824,6 +824,9 @@ async function launch(c) {
       preset = localStorage.getItem('arc.renderMode') || 'auto'
       if((preset==='uhd'||preset==='balanced') && !$('#renderMode').querySelector('[value="uhd"]')) preset='auto'
     } catch {}
+    // Overlap large image decodes with the airport download, before
+    // pilots see a moving scene. Offline fallbacks can start immediately.
+    const surfaces52 = import('./surface15.js').then(m=>m.flightSheets52(c,preset)).catch(()=>{})
     const gameModules = Promise.all([
       import('./render.js'),
       import('./controls.js'),
@@ -869,6 +872,7 @@ async function launch(c) {
       })(),
     ])
     const modules = await gameModules
+    await Promise.race([surfaces52,new Promise(resolve=>setTimeout(resolve,1100))])
     draw = modules[0].draw
     loader.querySelector('span').textContent =
       'Setting up the aircraft and lights…'
@@ -1259,7 +1263,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.15.0'))
+        .then(() => caches.open('final-arc-v33.16.0'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

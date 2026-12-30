@@ -74,6 +74,24 @@ void main(){
  gl_FragColor=vec4(min(glow,vec3(1.)),min(amount,.77));
 }
 `
+// The glare convolution and the broad low-cloud footprint are linear.
+// Run their full nine-tap kernel in the scatter buffer's own grid before
+// interpolation to UHD. Depth, velocity and lens taps stay per output pixel.
+const convolution52=`
+uniform sampler2D air52;
+uniform vec2 hazePixel;
+uniform float detail,dark;
+varying vec2 coord;
+void main(){
+ vec2 s=hazePixel*(1.65-.42*dark);
+ vec4 small=texture2D(air52,coord);
+ vec4 spread=texture2D(air52,coord+s)+texture2D(air52,coord-s)+texture2D(air52,coord+vec2(s.x,-s.y))+texture2D(air52,coord+vec2(-s.x,s.y));
+ vec3 glare=small.rgb*.16+spread.rgb*.145;
+ vec2 wide=hazePixel*3.25;
+ if(detail>.5 && dark<.5)glare+=.065*(texture2D(air52,coord+vec2(wide.x,0.)).rgb+texture2D(air52,coord-vec2(wide.x,0.)).rgb+texture2D(air52,coord+vec2(0.,wide.y)).rgb+texture2D(air52,coord-vec2(0.,wide.y)).rgb);
+ gl_FragColor=vec4(glare,small.a*.59+spread.a*.1025);
+}
+`
 const finish =
   common + refraction42 +
   `
@@ -82,6 +100,7 @@ uniform vec3 horizon, aircraft;
 uniform vec2 hazePixel;
 uniform float shutter,focus,lens,bloom;
 uniform float groundDetail47;
+uniform vec4 jetBounds52;
 // Reconstruct the signed separation from depth. Opposite samples cancel
 // planar slopes. Reject distant jumps where the sky meets the skyline.
 float separation47(float here,float other,float radius){
@@ -95,8 +114,10 @@ void main(){
  float z=texture2D(zbuffer,coord).r;
  vec3 world=pointAt(coord,z);
  float range=length(world-eye);
- vec3 ray=normalize(world-eye);
- vec2 ripple42=hotAir42(coreL42,tipsL42,range)+hotAir42(coreR42,tipsR42,range);
+ vec3 ray=(world-eye)/max(.0001,range);
+ vec2 ripple42=vec2(0.);
+ if(all(greaterThanEqual(coord,jetBounds52.xy))&&all(lessThanEqual(coord,jetBounds52.zw)))
+    ripple42=hotAir42(coreL42,tipsL42,range)+hotAir42(coreR42,tipsR42,range);
  vec3 center=exterior(coord+ripple42);
  vec3 col=center;
  // Hardware derivatives identify colour boundaries without another read.
@@ -169,14 +190,21 @@ void main(){
    // Warm sun bounce falls away faster than blue skylight in creases.
    col*=vec3(1.)-cavity47*scale47*groundDetail47*vec3(.352,.329,.285);
  }
+ #ifdef FA_CONVOLVED52
+ vec4 small=texture2D(air,coord);
+ vec3 glare=small.rgb;
+ float fog52=small.a;
+ #else
  vec2 s=hazePixel*(1.65-.42*dark);
  vec4 small=texture2D(air,coord);
  vec4 spread=texture2D(air,coord+s)+texture2D(air,coord-s)+texture2D(air,coord+vec2(s.x,-s.y))+texture2D(air,coord+vec2(-s.x,s.y));
  vec3 glare=small.rgb*.16+spread.rgb*.145;
  vec2 wide=hazePixel*3.25;
  if(detail>.5 && dark<.5)glare+=.065*(texture2D(air,coord+vec2(wide.x,0.)).rgb+texture2D(air,coord-vec2(wide.x,0.)).rgb+texture2D(air,coord+vec2(0.,wide.y)).rgb+texture2D(air,coord-vec2(0.,wide.y)).rgb);
+ float fog52=small.a*.59+spread.a*.1025;
+ #endif
  float phase=pow(max(dot(ray,solar),0.),12.);
- float fog=clamp(small.a*.59+spread.a*.1025,0.,1.)*smoothstep(32.,420.,range);
+ float fog=clamp(fog52,0.,1.)*smoothstep(32.,420.,range);
  fog*=1.-.61*smoothstep(128.,790.,world.y);
  // Protect the visible sky and close geometry at depth discontinuities.
  fog*=mix(1.,.38,step(.999995,z));
@@ -230,6 +258,22 @@ export function atmosphereDensity(vis, time, sector) {
   return scale * (time === 'Night' ? 0.72 : 1) * (sector === 1 ? 0.58 : 1)
 }
 
+// Conservative projected plume envelope. Reuse the maximum physical
+// radius at the shallowest depth to include the entire swept segment.
+export function plumeBounds52(out,a,b,c,d,ratio){
+  out.set(1,1,0,0)
+  if(a.w>0) includePlume52(out,a,b,ratio)
+  if(c.w>0) includePlume52(out,c,d,ratio)
+  return out
+}
+function includePlume52(out,a,b,ratio){
+  const r=b.w*2.30/Math.max(1,Math.min(a.z,b.z))
+  out.x=Math.min(out.x,Math.min(a.x,b.x)-r*ratio)
+  out.y=Math.min(out.y,Math.min(a.y,b.y)-r)
+  out.z=Math.max(out.z,Math.max(a.x,b.x)+r*ratio)
+  out.w=Math.max(out.w,Math.max(a.y,b.y)+r)
+}
+
 export function makeLens(renderer) {
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)
   const scene = new T.Scene()
@@ -246,6 +290,7 @@ export function makeLens(renderer) {
     zbuffer: v(null),
     detail: v(1),
     aperture: v(1),
+    jetBounds52:v(new T.Vector4()),
     coreL42:v(new T.Vector4()),tipsL42:v(new T.Vector4()),
     coreR42:v(new T.Vector4()),tipsR42:v(new T.Vector4()),
     eye: v(new T.Vector3()),
@@ -280,7 +325,11 @@ export function makeLens(renderer) {
       toneMapped: false,
     })
   const haze = stage(scatter),
-    cameraFX = stage(finish)
+    cameraFX = stage(finish),
+    convolution = stage(convolution52),
+    nativeFX = stage('#define FA_CONVOLVED52 1\n'+finish)
+  convolution.uniforms={air52:v(null),hazePixel:uniforms.hazePixel,
+    detail:uniforms.detail,dark:uniforms.dark}
   const quad = new T.Mesh(new T.PlaneGeometry(2, 2), haze)
   quad.frustumCulled = false
   scene.add(quad)
@@ -301,11 +350,19 @@ export function makeLens(renderer) {
       #include <colorspace_fragment>
     }`)
   display.uniforms = {frame51:v(null),texel51:v(new T.Vector2())}
+  // Every pass on this quad overwrites the target with no blending,
+  // discard or depth test. The world and cockpit own their depth clears.
+  function cover52(){
+    const previous=renderer.autoClear
+    renderer.autoClear=false
+    try { renderer.render(scene,camera) }
+    finally { renderer.autoClear=previous }
+  }
   const screen = {
     target:null,
     present(){
       quad.material = display
-      renderer.render(scene,camera)
+      cover52()
     },
   }
   function presentation(w,h,depthBuffer=false){
@@ -319,6 +376,7 @@ export function makeLens(renderer) {
   }
   let beauty,
     air,
+    halo,
     lastT,
     lastView,
     lastCamera,
@@ -329,17 +387,18 @@ export function makeLens(renderer) {
     screen.target=display.uniforms.frame51.value=null
     beauty?.dispose()
     air?.dispose()
-    beauty = air = null
+    halo?.dispose()
+    beauty = air = halo = null
     lastCamera = null
   }
   const float = renderer.extensions.has('EXT_color_buffer_float')
   const canFilter = renderer.extensions.has('OES_texture_float_linear')
-  function targets(w, h, cinema) {
+  function targets(w, h, cinema, native=false) {
     const hdr = cinema && float && canFilter
     const samples = cinema && w * h <= 2600000
       ? Math.min(!touch?.matches && w * h <= 1200000 ? 4 : 2, renderer.capabilities.maxSamples)
       : 0
-    const key = [w, h, cinema, samples].join('/')
+    const key = [w, h, cinema, samples, native].join('/')
     if (lastMode === key && beauty) return
     release()
     const res = cinema ? 3 : 4
@@ -359,21 +418,30 @@ export function makeLens(renderer) {
     uniforms.aperture.value = res * 0.3
     uniforms.beauty.value = beauty.texture
     uniforms.zbuffer.value = beauty.depthTexture
-    uniforms.air.value = air.texture
+    if (hdr && native) halo = new T.WebGLRenderTarget(air.width,air.height,{
+      type:T.HalfFloatType,depthBuffer:false,
+    })
+    convolution.uniforms.air52.value=air.texture
+    uniforms.air.value = halo?.texture || air.texture
     lastMode = key
   }
   function precompile(level, preset) {
     const pending = []
     try {
       if (preset !== 'eco') {
-        targets(4, 4, preset === 'cinema' || preset === 'high' || preset === 'uhd')
+        targets(4, 4, preset === 'cinema' || preset === 'high' || preset === 'uhd',preset==='uhd')
         if (preset === 'balanced') {
           quad.material = display
           pending.push(renderer.compileAsync(scene,camera))
           renderer.setRenderTarget(presentation(4,4).target)
         }
-        quad.material = cameraFX
+        quad.material = halo?nativeFX:cameraFX
         pending.push(renderer.compileAsync(scene, camera))
+        if(halo){
+          quad.material=convolution
+          renderer.setRenderTarget(halo)
+          pending.push(renderer.compileAsync(scene,camera))
+        }
         quad.material = haze
         renderer.setRenderTarget(air)
         pending.push(renderer.compileAsync(scene, camera))
@@ -395,7 +463,7 @@ export function makeLens(renderer) {
     try {
       const cinema =
         preset === 'cinema' || preset === 'high' || preset === 'uhd' || (hero && view === 0)
-      targets(w, h, cinema)
+      targets(w, h, cinema, preset==='uhd')
       const u = uniforms
       u.dark.value = +(c.time === 'Night')
       u.dusk.value = +/Dawn|Dusk/.test(c.time)
@@ -459,13 +527,19 @@ export function makeLens(renderer) {
         project42(level.jet,cam,clip,c,f,-1,u.coreL42.value,u.tipsL42.value)
         project42(level.jet,cam,clip,c,f, 1,u.coreR42.value,u.tipsR42.value)
       }
+      plumeBounds52(u.jetBounds52.value,u.coreL42.value,u.tipsL42.value,u.coreR42.value,u.tipsR42.value,h/w)
       quad.material = haze
       renderer.setRenderTarget(air)
-      renderer.render(scene, camera)
-      quad.material = cameraFX
+      cover52()
+      if (halo) {
+        quad.material = convolution
+        renderer.setRenderTarget(halo)
+        cover52()
+      }
+      quad.material = halo?nativeFX:cameraFX
       const screen51 = preset === 'balanced' ? presentation(w,h) : null
       renderer.setRenderTarget(screen51?.target??null)
-      renderer.render(scene, camera)
+      cover52()
       if(screen51){
         renderer.setRenderTarget(null)
         screen51.present()
