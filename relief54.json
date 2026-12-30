@@ -1,0 +1,18 @@
+{
+  "source": "https://copernicus-dem-30m.s3.amazonaws.com/Copernicus_DSM_COG_10_N34_00_E077_00_DEM/Copernicus_DSM_COG_10_N34_00_E077_00_DEM.tif",
+  "sourceSha256": "adce4383a4adaad99145ee54810ae7f6b5feca05cb183435867dcb23e45147aa",
+  "sourceLicense": "https://dataspace.copernicus.eu/explore-data/data-collections/copernicus-contributing-missions/collections-description/COP-DEM",
+  "credit": "produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved.",
+  "origin": [
+    34.13130187988281,
+    77.53260040283203,
+    1.1949217532848555
+  ],
+  "size": 481,
+  "stepMetres": 32,
+  "sample": "uint16le decimetres, positive X first then positive Z",
+  "minimumMetres": 3161.9,
+  "maximumMetres": 5108.4,
+  "bytes": 462722,
+  "sha256": "0f5c99de3d4f2994c5b1f36ae318068d1350217c0fcd4f83356d3db49e9658bd"
+}

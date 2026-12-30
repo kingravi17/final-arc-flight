@@ -3,6 +3,7 @@ import {
   airfieldDetail,
   moraine19,
   terrainSource,
+  sheet45, sheetName50,
 } from './surface15.js'
 import {tide49,flow49,glint49} from './currents49.js'
 import {bind50,finish53} from './finish50.js'
@@ -288,7 +289,7 @@ export function groundFinish42(c, material, runway = false, load = materialMap42
 }
 
 import {bindNature53} from './nature53.js'
-import {mappedDetail51} from './geography51.js'
+import {mappedDetail51,mappedLeh54} from './geography51.js'
 
 let grainImage
 export function geology(c, material, texture, cruise = false, skyMap) {
@@ -343,6 +344,18 @@ export function geology(c, material, texture, cruise = false, skyMap) {
   if (atlas42) material.defines = {...material.defines, FA_GEO42: 1}
   const strataMap = erosionMap(material, grit)
   const texture49=plate49(c,material)
+  // Use a single dedicated local ground sampler instead of binding both
+  // meadow atlases. The separate vegetation shader keeps its own tree sheet.
+  const ladakh=!cruise && c.a.id==='IXL' && c.geo?.photo38 && c.erosion42!==false &&
+    sheet45(sheetName50(c,'ladakh54'))
+  let valleys
+  if(ladakh){
+    valleys=new T.CanvasTexture(ladakh)
+    valleys.colorSpace=T.SRGBColorSpace
+    valleys.name='Ladakh · cliffs, scree, alluvial fan and irrigated fields'
+    material.defines={...material.defines,FA_LADAKH54:1}
+    material.addEventListener('dispose',()=>valleys.dispose())
+  }
   const detailMap = cruise ? null : grassSurface(material, grit, c)
   const agriculture = cruise ? ruralTile(texture) : null
   if (cruise) {
@@ -356,7 +369,10 @@ export function geology(c, material, texture, cruise = false, skyMap) {
   material.onBeforeCompile = (shader) => {
     // Project cloud depth without an extra sampler on the 16-unit terrain.
     bind50(shader,c,false)
-    if(!cruise && material.defines?.FA_PHOTO38 && c.erosion42!==false)bindNature53(shader,c)
+    if(valleys){
+      shader.uniforms.ladakh54={value:valleys}
+      shader.fragmentShader='uniform sampler2D ladakh54;\n'+shader.fragmentShader
+    }else if(!cruise && material.defines?.FA_PHOTO38 && c.erosion42!==false)bindNature53(shader,c)
     shader.uniforms.arcGrain = { value: grit }
     Object.assign(shader.uniforms,surfaceVars49(c,texture49))
     shader.uniforms.arcMoraine = {get value(){return texture49?.map||strataMap.map.value}}
@@ -402,7 +418,7 @@ export function geology(c, material, texture, cruise = false, skyMap) {
       shader.fragmentShader.replace(
         '#include <color_fragment>',
         !cruise && material.defines?.FA_PHOTO38 && c.erosion42!==false
-          ? (material.userData.riverSky?'#define FA_FLOW51 1\n':'')+mappedDetail51
+          ? (material.userData.riverSky?'#define FA_FLOW51 1\n':'')+(valleys?mappedLeh54:mappedDetail51)
           : `#include <color_fragment>
       vec2 st=arcSurface.xz;
       vec3 n=normalize(arcAxis);
@@ -892,9 +908,16 @@ export function geology(c, material, texture, cruise = false, skyMap) {
           vec2 riverSlope=(.156*resolved49*(small*flowAxis)+.108*(ripples.gb-.5))
             *tide49.w*(.42+.58*depth49);
           vec2 eddy50=flowAxis*flowPt49;
+          #ifdef FA_LADAKH54
+            // Break up parallel marching bands over a wide glacial river.
+            eddy50+=39.*(bankRough-.5)+15.*(ripples.rg-.5)+11.*small;
+          #endif
           vec2 turbulence50=sin(eddy50*vec2(.17,.36)+ripples.xy*4.+eddy50.yx*.094);
           float far50=1.-smoothstep(4.,20.,span49);
           riverSlope+=.058*turbulence50*flowAxis*far50*tide49.w;
+          #ifdef FA_LADAKH54
+            riverSlope*=.39+.42*resolved49;
+          #endif
           vec3 N=normalize(vec3(riverSlope.x,1.,riverSlope.y));
           vec3 reflected=reflect(ray,N);
           vec2 skyUV=vec2(fract(atan(reflected.z,-reflected.x)*.159155),.5+.31831*asin(clamp(abs(reflected.y),.047,.98)));
@@ -909,7 +932,12 @@ export function geology(c, material, texture, cruise = false, skyMap) {
           vec3 stream49=mix(outgoingLight*(1.-.19*depth49),broad49,waveFresnel);
           stream49+=tint49*light49.w*beam49*shade49;
           float foam50=smoothstep(.6,.98,turbulence50.x*turbulence50.y)*(1.-smoothstep(.0,6.,inset49));
-          stream49*=1.+.098*far50*turbulence50.y;
+          #ifdef FA_LADAKH54
+            foam50*=.48*resolved49;
+            stream49*=vec3(.86,1.02,.92)*(1.+.055*far50*turbulence50.y);
+          #else
+            stream49*=1.+.098*far50*turbulence50.y;
+          #endif
           stream49+=vec3(.45,.5,.47)*foam50*far50*day50;
           stream49*=cloud50(arcSurface.xyz);
           outgoingLight=mix(outgoingLight,stream49,waterBand*(.18+.82*wetEdge49));
@@ -1877,7 +1905,10 @@ export function localDetail(c, scene, material, texture, mappedFields) {
   const geo = c.geo,
     span = 1920
   const mountain = c.a.type === 'mountains'
-  if (mountain && c.vis === 'Clear') scene.fog.density = c.geo?.range50 ? .000067 : .000095
+  // In the Leh valley a high dry air mass still shows the ridge behind
+  // the bend. Preserve distance haze and all limited-visibility settings.
+  if (mountain && c.vis === 'Clear')
+    scene.fog.density = c.geo?.range50 ? (c.geo.relief54 ? .000045 : .000067) : .000095
   if (mountain && !geo.extended34) peaks(c, scene, texture)
   geology(c, material, texture)
   const cells = []

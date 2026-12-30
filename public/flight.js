@@ -1,4 +1,4 @@
-import {arrival50, axis50, enter50, entry50} from './leh50.js'
+import {arrival50, axis50, enter50, valleyStart54} from './leh50.js'
 import {low46} from './low46.js'
 import {offsets45} from './metroOffsets45.js'
 import {metro45} from './metro45.js'
@@ -119,6 +119,7 @@ function cityEntry45(c,jet){
 export function start(c) {
   const jet = airframe(c)
   const valley = arrival50(c)
+  const entry50 = valley ? valleyStart54(c) : null
   const state = {
     z: c.flareDrill ? -900 : -4550,
     x: c.offset ?? c.side * (c.hard ? 135 : 85),

@@ -49,6 +49,7 @@ import { refreshWeather } from './live.js'
 import { initRoute, plan } from './route.js'
 import { loadSite } from './geography.js'
 import ports from './ports.js'
+import {practiceAirport54} from './lehRunway54.js'
 import {
   day,
   daily,
@@ -136,7 +137,7 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.17.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.18.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   const graphics = $('#renderMode')
   if (graphics && !graphics.querySelector('[value="uhd"]') &&
       (!matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory>=8 && Math.min(screen.width,screen.height)>=720)) && (navigator.deviceMemory || 8)>4 &&
@@ -533,7 +534,8 @@ function practice(departure = false, field44) {
   departure = departure === true
   const opts = (items) => items.map((x) => `<option>${x}</option>`).join('')
   page(`<h2>Free flight</h2><p>Practice · unranked</p><form><label>Flight mode<select id="operation"><option>Landing</option><option>Takeoff</option><option>Full flight</option><option>City flight · 3D</option></select></label><label id="passHeight46" hidden>Starting view<select id="cityPass46"><option>Low pass · close to rooftops</option><option>Panorama · above the skyline</option></select></label><p id="brief"></p><label>Aircraft<select id="craft">${fleetOptions()}</select></label><div id="aircraft32"></div><label>Airport<select id="airport">${ports.map((a, i) => `<option value="${i}">${a.id} · ${a.city} · RWY ${a.rwy}</option>`).join('')}</select></label>
- <label id="valley50" hidden>Leh arrival<select id="entry50"><option value="guided">Valley turn · guide rings</option><option value="visual">Valley turn · no rings</option><option value="straight">Short final · straight in</option></select></label>
+ <label id="valley50" hidden>Leh arrival<select id="entry50"><option value="guided">Valley turn · guide rings</option><option value="visual">Valley turn · no rings</option><option value="survey">Mapped valley · no red roof</option><option value="straight">Short final · straight in</option></select></label>
+ <details id="route54" hidden><summary>Preview the valley turn</summary><canvas hidden role="img" aria-label="The game route crosses the valley, turns left, then lines up with runway 07." style="display:block;width:100%;max-width:680px;height:auto;border-radius:10px"></canvas><small>Loading route…</small></details>
  <section id="planner" hidden><label>Destination<select id="dest"></select></label>
  <div id="planProfile"></div><div id="itinerary"></div><label>Weather source<select id="source"><option>Live · Open-Meteo</option><option>Manual weather</option></select></label><p id="sourceInfo">Current surface and upper winds along the route via Open-Meteo. Refreshes every 15 minutes. Manual conditions apply if offline. City markers use GeoNames. Elevation uses Mapzen Terrain Tiles and colors use Natural Earth.</p><label>Autopilot<select id="pilot"><option>On · takeoff through braking</option><option>Off · fly by hand</option></select></label></section>
  <label>Crosswind in kt (negative pushes left)<input id="wind" type="number" min="-25" max="25" value="0" required></label>
@@ -552,6 +554,16 @@ function practice(departure = false, field44) {
  <button class="primary">Start practice</button></form>`)
   $('#craft').selectedIndex = get('craft6') || 0
   const mode = $('#operation')
+  const preview = $('#route54')
+  preview.ontoggle = async () => {
+    if(!preview.open || preview.hidden)return
+    const entry=preview.dataset.entry
+    const airport=practiceAirport54(ports[$('#airport').value])
+    try{
+      const {valleyMap54}=await import('./valleyMap54.js')
+      if(preview.open&&preview.dataset.entry===entry)await valleyMap54(preview,airport,entry)
+    }catch{preview.querySelector('small').textContent='Map unavailable. Follow the briefing above.'}
+  }
   const sim = () => $('#manual').selectedIndex === 3
   const config = () => ({
     a: ports[$('#airport').value],
@@ -678,12 +690,23 @@ function practice(departure = false, field44) {
     const valley = mode.selectedIndex===0 && ports[from.value].id==='IXL'
     const entry = $('#entry50').value
     $('#valley50').hidden = !valley
+    const leh = ports.findIndex(p=>p.id==='IXL')
+    if(leh>=0)from.options[leh].textContent='IXL · Leh · RWY '+(mode.selectedIndex===0?'07':ports[leh].rwy)
+    preview.hidden = !valley || entry==='straight'
+    if(preview.hidden)preview.open=false
+    if(preview.dataset.entry!==entry){
+      preview.dataset.entry=entry
+      preview.querySelector('canvas').hidden=true
+      if(preview.open)preview.ontoggle()
+    }
     if(valley && entry!=='straight'){
       const path = entry==='guided'?'Follow the rings into the valley. Amber rings mark the left turn.':'Follow the valley toward the red roof without guide rings.'
-      $('#brief').textContent = path+' Turn left just before the red roof and line up with runway '+ports[from.value].rwy+'. This is a fictional game route.'
+      $('#brief').textContent = entry==='survey'
+        ? 'Cross the river valley, then bank left toward runway 07. Watch the turn distance on the HUD. This practice route has no guide rings or red roof.'
+        : path+' Turn left before the red roof to join runway 07. The roof and turn are game cues.'
       const controls = sim() ? 'Use opposite stick to level the wings on final.' : 'Centre the stick to level the wings on final.'
       const guide = entry==='guided' ? 'Missing a ring carries no penalty.' : 'Use the runway lights to line up.'
-      $('#advancedHint').textContent = 'Start about 7.9 km out. Lower the gear and check for full flaps. '+controls+' '+guide
+      $('#advancedHint').textContent = 'Start about '+(entry==='survey'?'7.4':'7.9')+' km out. Lower the gear and check for full flaps. '+controls+' '+guide
     }
     $('#manual').options[2].disabled = take
     if (take && $('#manual').selectedIndex === 2) $('#manual').selectedIndex = 1
@@ -699,7 +722,8 @@ function practice(departure = false, field44) {
   $('form').onsubmit = (e) => {
     e.preventDefault()
     save('craft6', $('#craft').selectedIndex)
-    const a = ports[$('#airport').value]
+    const airport = ports[$('#airport').value]
+    const a = mode.selectedIndex===0 ? practiceAirport54(airport) : airport
     launch({
       ...daily(),
       practice: true,
@@ -872,7 +896,12 @@ async function launch(c) {
       })(),
     ])
     const modules = await gameModules
-    await Promise.race([surfaces52,new Promise(resolve=>setTimeout(resolve,1100))])
+    // A cold 4K decode can finish after the generic loading budget. Wait
+    // for the requested Leh material before compiling its shader, with a
+    // bounded fallback for offline or data-saver play.
+    const surfaceBudget = c.a.id==='IXL' && c.erosion42!==false
+      ? (preset==='uhd'||preset==='balanced' ? 6000 : 3400) : 1100
+    await Promise.race([surfaces52,new Promise(resolve=>setTimeout(resolve,surfaceBudget))])
     draw = modules[0].draw
     loader.querySelector('span').textContent =
       'Setting up the aircraft and lights…'
@@ -1263,7 +1292,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.17.0'))
+        .then(() => caches.open('final-arc-v33.18.0'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

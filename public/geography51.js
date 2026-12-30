@@ -3,7 +3,8 @@
 // instead of evaluating a second reconstruction of each land cover type.
 // Retain the engine lighting, moving cloud shadows, normal perturbation,
 // city lighting, runway markings and the existing tidal reflection pass.
-export const mappedDetail51 = `
+import {ladakhSoil54} from './ladakh54.js'
+const head51 = `
     #include <color_fragment>
     vec2 st = arcSurface.xz;
     float subpixel = max(.008,length(fwidth(st)));
@@ -28,6 +29,8 @@ export const mappedDetail51 = `
     vec2 uv51 = mat2(.95,-.312,.312,.95)*st;
     vec2 grassUV51 = (uv51+2.3*bankRough+.18*macro51.gr)/42.;
     vec2 dx51 = dFdx(uv51)/42., dy51 = dFdy(uv51)/42.;
+`
+const soil51 = `
     if (soil51>.002) {
       float contact51 = 1.-.74*occlusion;
       float eroded51 = smoothstep(.02,.8,rock51);
@@ -103,6 +106,8 @@ export const mappedDetail51 = `
         heightE42+=.055*close51*fine51*detail51;
       }
     }
+`
+const water51 = `
     float channel = classes.r*(1.-max(taxi,artery));
     float shore51=clamp(fwidth(classes.r)/max(.05,subpixel),.036,.096);
     float inset49=(channel-.355)/shore51+1.21*(bankRough.g-.5);
@@ -129,3 +134,5 @@ export const mappedDetail51 = `
     material51*=vec3(1.)-shadeAt49*sunPower49*vec3(1.,.92,.77);
     diffuseColor.rgb=clamp(material51,.0001,1.);
 `
+export const mappedDetail51=head51+soil51+water51
+export const mappedLeh54=head51+ladakhSoil54+water51

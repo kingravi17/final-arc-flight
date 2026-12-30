@@ -1,0 +1,50 @@
+{
+  "version": "54.1",
+  "preview": false,
+  "source": {
+    "version": "54.1",
+    "source_size": 2048,
+    "device": "cuda:0",
+    "gpu": true,
+    "device_name": "Tesla T4",
+    "files": {
+      "ladakhpaint54.webp": "d2f4a4a493bc87d291c3fef79a0200f1ccc4969c42e8ba3701ea9cc15e1e59e2",
+      "ladakhdata54.webp": "95925ade594dd8dbdab37215051b90c082832a2f20515c36054f7eb17dbb3ffd",
+      "ladakhlit54.webp": "5187e86e6fa1c602b5a319ddc58870accdd666d4e525a42b70081c9ace781189"
+    },
+    "cycles": "4.5.6 Cycles CUDA / 4352 / 665856 quads / 6 samples",
+    "elapsed": 55.7,
+    "source_sha256": "9fd4231ed36401a0c8ae6f2e674bdb991bc0df1845ff726c65ff9a9d35f75eb4",
+    "kernel_version": 1
+  },
+  "panels": [
+    "cliff",
+    "scree",
+    "alluvium",
+    "barley"
+  ],
+  "packer_sha256": "b8a362936b9240a4be26d9e1070cc5539ea4602cd97dcd5d6040d8a6aff52fe7",
+  "outputs": [
+    {
+      "file": "ladakh54-4.webp",
+      "size": 4096,
+      "bytes": 3597888,
+      "quality": 84,
+      "sha256": "ca40e2c82339652776ede8d59133aa208138310f43b584b68e7fcb3061f02e5a"
+    },
+    {
+      "file": "ladakh54.webp",
+      "size": 2048,
+      "bytes": 801590,
+      "quality": 78,
+      "sha256": "0161934e9b676d44dfb31c3b1b9069d44c4baf0920a60e1a0a407a8c023ac7b7"
+    },
+    {
+      "file": "ladakh54-1.webp",
+      "size": 1024,
+      "bytes": 206168,
+      "quality": 72,
+      "sha256": "2e02eb0145b4465b06daa0bdd4b1b50c0bb113b28b8c8114803c005f7061ee27"
+    }
+  ]
+}

@@ -250,14 +250,15 @@ export function dressVillage50(scene,c){
     if(!m?.userData?.leh50||done.has(m)||!o.geometry?.attributes.surfaceType50)return
     done.add(m)
     const old=m.onBeforeCompile, key=m.customProgramCacheKey()
-    m.customProgramCacheKey=()=>key+':Ladakh50'
+    m.customProgramCacheKey=()=>key+':Ladakh54'
     m.onBeforeCompile=function(s,r){
       old.call(this,s,r)
       bind50(s,c)
-      const decl='varying float localType50;varying vec3 localPos50,localN50;\n'
-      s.vertexShader='attribute float surfaceType50;\n'+decl+s.vertexShader.replace(
+      const decl='varying float localType50;varying vec3 localPos50,localN50;varying vec4 lot54;\n'
+      s.vertexShader='attribute float surfaceType50;attribute vec4 detail54;\n'+decl+s.vertexShader.replace(
         '#include <begin_vertex>',`#include <begin_vertex>
           localType50=surfaceType50;
+          lot54=detail54;
           localPos50=(modelMatrix*vec4(position,1.)).xyz;
           localN50=mat3(modelMatrix)*normal;`)
       s.fragmentShader=decl+s.fragmentShader.replace('#include <color_fragment>',`
@@ -270,14 +271,57 @@ export function dressVillage50(scene,c){
           vec2(abs(face50.x)>abs(face50.z)?localPos50.z:localPos50.x,localPos50.y);
         float span50=length(fwidth(axis50));
         float tex50=0.;
-        if(ready50>.5&&span50<3.){
+        if(ready50>.5&&span50<3.&&localType50<9.5&&(localType50!=3.||amount53<1.)){
           vec2 tile50=localType50==3.?vec2(0.):vec2(float(localType50==2.),1.);
           float length50=localType50==3.?5.8:localType50==2.?17.:11.;
           tex50=mineral50(tile50,axis50/length50,span50/length50,localType50==3.?.127:localType50==2.?.108:.45);
           tex50*=1.-smoothstep(.34,3.,span50);
         }
         vec3 warm50=vec3(.89,.71,.46);
-        if(localType50==5.){
+        if(localType50>9.5){
+          // Wall height and panel coordinates remain stable relative to
+          // the foundation on terraces at different elevations. Low-pass
+          // the window detail before it can flicker at longer distances.
+          float top54=lot54.w*.1;
+          float id54=fract(lot54.z*.2981+lot54.w*.3713);
+          vec3 lime54=patina53(diffuseColor.rgb,axis50,span50,id54,.76);
+          float aa54=clamp(.28*span50,.025,.79);
+          if(localType50<10.5){
+            float y54=lot54.y*.1-3.5;
+            float storey54=top54/max(1.,floor(top54*.288+.5));
+            vec2 uv54=vec2(lot54.x*(lot54.z/255.),(top54-y54)/storey54);
+            vec2 r54=abs(fract(uv54)-vec2(.5,.48))*vec2(3.4,storey54);
+            vec2 e54=r54-vec2(.78+id54*.27,.74);
+            float edge54=max(e54.x,e54.y);
+            float trim54=1.-smoothstep(.16-aa54,.16+aa54,edge54);
+            float light54=1.-smoothstep(-aa54,aa54,edge54);
+            float mullion54=smoothstep(.058-aa54,.058+aa54,r54.x);
+            float detail54a=(1.-smoothstep(.95,3.6,span50))*smoothstep(.06,.37,y54);
+            vec3 surround54=lime54*vec3(.136,.091,.078);
+            vec3 glass54=mix(vec3(.029,.035,.039),vec3(.22,.31,.36),fresnel50);
+            float lit54=step(.63,fract(dot(floor(uv54),vec2(.377,.713))+id54));
+            glass54+=warm50*(lit54*smoothstep(.74,.98,1.-day50)*1.24+
+              day50*pow(max(dot(reflection50,sun50),0.),87.));
+            float fascia54=1.-smoothstep(.37-aa54,.37+aa54,top54-y54);
+            vec3 base54=lime54*(.61+.39*smoothstep(.09,.83,y54));
+            vec3 pane54=mix(surround54,glass54,light54*mullion54);
+            base54=mix(base54,pane54,trim54*detail54a);
+            diffuseColor.rgb=mix(base54,surround54*vec3(2.3,1.21,1.),fascia54);
+          }else{
+            vec2 rim54=min(lot54.xy,255.-lot54.xy)*(lot54.zw/255.);
+            float d54=min(rim54.x,rim54.y);
+            float lip54=1.-smoothstep(.36-aa54,.36+aa54,d54);
+            float shade54=.57+.43*smoothstep(.34,.89,d54);
+            diffuseColor.rgb=mix(lime54*shade54,lime54*1.58,lip54);
+          }
+        }else if(localType50==3.){
+          float level54=lot54.w/255.;
+          vec2 foliageUV54=axis50/4.75;
+          vec3 canopy54=diffuseColor.rgb*(.64+.51*smoothstep(.06,.92,level54));
+          canopy54*=1.+tex50*.72*(1.-amount53);
+          diffuseColor.rgb=foliage53(canopy54,foliageUV54,span50/4.75,0.,.93);
+          diffuseColor.rgb+=vec3(.089,.111,.028)*day50*level54*pow(max(dot(ray50,sun50),0.),4.);
+        }else if(localType50==5.){
           vec3 tint50=mix(vec3(.043,.059,.058),vec3(.37,.53,.65),smoothstep(-.51,.03,reflection50.y));
           diffuseColor.rgb=mix(diffuseColor.rgb,tint50,.28+.53*fresnel50);
           diffuseColor.rgb+=warm50*pow(max(0.,dot(reflection50,sun50)),69.)*day50;
@@ -287,10 +331,10 @@ export function dressVillage50(scene,c){
           diffuseColor.rgb+=gain50*day50*(vec3(.091,.13,.171)*fresnel50+
              warm50*.43*pow(max(dot(reflection50,sun50),0.),34.));
         }else{
-          diffuseColor.rgb*=1.+tex50*(localType50==3.?.86:.55);
-          if(localType50==3.)diffuseColor.rgb+=vec3(.109,.133,.023)*day50*pow(max(dot(ray50,sun50),0.),4.);
+          diffuseColor.rgb*=1.+tex50*.55;
         }
         diffuseColor.rgb*=cloud50(localPos50);`)
+      finish53(s,c,true,true)
     }
   })
 }

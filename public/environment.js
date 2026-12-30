@@ -200,7 +200,9 @@ export function buildWorld(c, scene) {
   tide49(skyMap, c)
   previousSky = { key: skyKey, image: skyMap.image }
   const sky = new T.Mesh(
-    new T.SphereGeometry(c.sector === 1 ? 143000 : 12500, 48, 30),
+    // The opaque sky renders after terrain. Its depth must be farther
+    // than any visible ridge or it overwrites the mountain silhouette.
+    new T.SphereGeometry(c.sector === 1 ? 143000 : c.geo?.peaks54 ? 52800 : 12500, 48, 30),
     new T.MeshBasicMaterial({
       map: skyMap,
       side: T.BackSide,

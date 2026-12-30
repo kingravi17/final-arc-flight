@@ -2,10 +2,21 @@
 // These positions and cues are not a published procedure or navigation data.
 const deg = Math.PI / 180
 const inbound = 33 * deg
-const sin = Math.sin(inbound), cos = Math.cos(inbound)
-const turn = -4700, radius = 1500
-const final = turn + radius * sin
-const lip = radius * (cos - 1)
+export const turn50 = -4700
+function bend(angle,radius,turn){
+  const sin=Math.sin(angle), cos=Math.cos(angle)
+  return Object.freeze({sin,cos,turn,radius,final:turn+radius*sin,lip:radius*(cos-1)})
+}
+export const guided50=bend(inbound,1500,turn50)
+const {turn,final}=guided50
+// Two reference points in the IVAO simulator guide, projected onto the
+// published 07 axis. Round the intersection into a playable constant-radius
+// turn. This is a practice exercise, not an airline track or instruction.
+const west54=[-3207.263,-5794.538],east54=[130.530,-3541.174]
+const leg54=Math.atan2(east54[0]-west54[0],east54[1]-west54[1])
+const r54=1610
+export const survey54=bend(leg54,r54,west54[1]+(r54*(Math.cos(leg54)-1)-west54[0])/Math.tan(leg54))
+const course50=c=>c.leh50==='survey'?survey54:guided50
 const slope = Math.tan(3 * deg)
 const limit = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
 const signed = x => x - 360 * Math.floor((x + 180) / 360)
@@ -15,13 +26,14 @@ export const house50 = Object.freeze({ x: -315, z: -4560 })
 export function arrival50(c) {
   return c.a?.id === 'IXL' && c.practice && !c.takeoff && !c.route && !c.city45 &&
     !c.sortie && !c.mission && !c.gates && !c.flareDrill && !c.guided &&
-    !c.carrier && !c.hudson && (c.leh50 === 'guided' || c.leh50 === 'visual')
+    !c.carrier && !c.hudson && (c.leh50 === 'guided' || c.leh50 === 'visual' || c.leh50 === 'survey')
 }
 
 // Both tangents and the arc share the same position and derivative at the
 // joins. Height follows distance *around* the bend, with the original 300 m
 // aim point. No wall, force, collision or scoring rule is attached to a hoop.
-export function path50(z) {
+export function path50(z,curve=guided50) {
+  const {final,radius,sin,cos,lip,turn}=curve
   const angle = Math.asin(limit((final - z) / radius, 0, sin))
   const extra = Math.min(0, z - turn)
   const x = z < turn ? lip + extra * sin / cos : radius * (Math.cos(angle) - 1)
@@ -30,14 +42,18 @@ export function path50(z) {
 }
 
 export const entry50 = Object.freeze(path50(-7310))
+export const surveyEntry54=Object.freeze(path50(west54[1],survey54))
+export const valleyStart54=c=>c.leh50==='survey'?surveyEntry54:entry50
 
 // Wind relative to the first leg, for the realistic trim and entry velocity.
 export function axis50(c) {
+  const {sin,cos}=course50(c)
   return { head:c.head*cos-c.cross*sin, cross:c.cross*cos+c.head*sin }
 }
 
 export function enter50(f, c, density) {
-  const { x, z, h } = entry50
+  const { x, z, h } = valleyStart54(c)
+  const {sin,cos}=course50(c)
   const kt = .514444
   const tas = f.v * kt * Math.sqrt(1.225 / density)
   // Resolve the air-relative velocity in the direction of the first leg.
@@ -61,12 +77,14 @@ export function enter50(f, c, density) {
 // A short lead compensates for roll response. Follow the actual ground track
 // across the bend so that the command does not follow the crab angle.
 export function advice50(c, f) {
-  if (!arrival50(c) || f.ground || f.done || f.impact || f.z >= -2900) return null
-  const here = path50(f.z)
+  if (!arrival50(c) || f.ground || f.done || f.impact) return null
+  const curve=course50(c), {turn,final,cos,radius}=curve
+  if(f.z>= (curve===survey54?-2290:-2900))return null
+  const here = path50(f.z,curve)
   const track = Math.atan2(f.vx, f.vz) / deg
   if (Math.abs(f.x - here.x) > 900 || Math.abs(signed(track - here.angle / deg)) > 85) return null
   const lead = limit(f.vz * 6, 320, 635)
-  const aim = path50(f.z + lead)
+  const aim = path50(f.z + lead,curve)
   const turnError = signed(Math.atan2(aim.x - f.x, lead) / deg - track)
   const untilTurn = (turn - f.z) / cos
   const before = untilTurn > Math.max(64, f.groundSpeed * .53)
@@ -79,7 +97,7 @@ export function advice50(c, f) {
     ? 'TURN IN ' + (Math.ceil(untilTurn / 50) * .05).toFixed(2)
     : (here.remaining / 1000).toFixed(2)) + ' km'
   const phase = before ? 'VALLEY ENTRY' : onArc ? 'LEFT TURN' : 'JOIN FINAL'
-  if (c.leh50 === 'visual') return {course,phase}
+  if (c.leh50 !== 'guided') return {course,phase}
   const dx = f.x - here.x
   let prompt
   if (f.h < here.h - 37) prompt = 'LOW · EASE UP'
@@ -99,7 +117,7 @@ export function advice50(c, f) {
 }
 
 const marks50 = [-6630,-6020,-5480,-5010,-4700,-4430,-4160,final,-3420,-2920,-2310,-1590,-870]
-  .map(path50)
+  .map(z=>path50(z))
 
 // Unlit, depth-tested guide overlays with a one-pixel dark stroke. The
 // screen-facing chevrons mark the bend and the roof pointer has no hitbox.

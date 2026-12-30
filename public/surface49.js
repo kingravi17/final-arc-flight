@@ -134,8 +134,8 @@ export const rock49=`
     relief49=(.94*pits49+band49*.72)*finish49;
   }
 `
-// Shadows from the height survey, computed once in world space. Twelve
-// upstream taps and a broad cavity term per 96 m sample. Reuse the result
+// Shadows from the height survey, computed once in world space. The Leh
+// ridge grid gets 48 m taps, elsewhere retain the 96 m cells. Reuse the result
 // on every fine and coarse mesh so crossing a tile seam never moves a shade.
 const horizons=new WeakMap()
 export function horizon49(c){
@@ -143,31 +143,34 @@ export function horizon49(c){
   if(horizons.has(c))return horizons.get(c)
   const [sx,sy,sz]=airportLight37(c).direction
   const span=Math.max(.001,Math.hypot(sx,sz))
-  const height=new Float32Array(161*161),shade=new Float32Array(height.length)
-  for(let j=0;j<=160;j++)for(let i=0;i<=160;i++)
-    height[j*161+i]=c.geo.altitude((i-80)*96,(80-j)*96)
-  const rays=[1,2,3,4,5,7,9,12,16,21,27,35].map(step=>{
+  const fine=!!c.geo.relief54
+  const radius=fine?160:80,pitch=fine?48:96,last=radius*2,row=last+1
+  const height=new Float32Array(row*row),shade=new Float32Array(height.length)
+  for(let j=0;j<=last;j++)for(let i=0;i<=last;i++)
+    height[j*row+i]=c.geo.altitude((i-radius)*pitch,(radius-j)*pitch)
+  const steps=fine?[1,2,3,4,5,7,10,14,18,24,31,42,55,70]:[1,2,3,4,5,7,9,12,16,21,27,35]
+  const rays=steps.map(step=>{
     const x=Math.round(step*sx/span),z=Math.round(step*sz/span)
-    return [x,z,1/(96*Math.max(1,Math.hypot(x,z)))]
+    return [x,z,1/(pitch*Math.max(1,Math.hypot(x,z)))]
   })
-  for(let j=1;j<160;j++)for(let i=1;i<160;i++){
-    const k=j*161+i,y=height[k]
+  for(let j=1;j<last;j++)for(let i=1;i<last;i++){
+    const k=j*row+i,y=height[k]
     let rise=-1
     for(let m=0;m<rays.length;m++){
       const r=rays[m],a=i+r[0],b=j+r[1]
-      if(a<0||b<0||a>160||b>160)break
-      rise=Math.max(rise,(height[b*161+a]-y)*r[2])
+      if(a<0||b<0||a>last||b>last)break
+      rise=Math.max(rise,(height[b*row+a]-y)*r[2])
     }
-    const contact=(height[k-1]+height[k+1]+height[k-161]+height[k+161]-4*y)/96
-    const cavity=Math.min(.20,Math.max(0,contact*.24))
+    const contact=(height[k-1]+height[k+1]+height[k-row]+height[k+row]-4*y)/pitch
+    const cavity=Math.min(fine?.28:.20,Math.max(0,contact*(fine?.41:.24)))
     const penumbra=Math.min(1,Math.max(0,.5+(rise-sy/span)*5.3))
-    const fade=Math.min(1,Math.min(i,j,160-i,160-j)/5)
+    const fade=Math.min(1,Math.min(i,j,last-i,last-j)/(fine?10:5))
     shade[k]=fade*(cavity+.49*penumbra*penumbra*(3-2*penumbra))
   }
   const lookup=(x,z)=>{
-    const a=Math.max(0,Math.min(159.999,x/96+80)),b=Math.max(0,Math.min(159.999,z/96+80))
-    const i=Math.floor(a),j=Math.floor(b),p=j*161+i,u=a-i,v=b-j
-    return (shade[p]*(1-u)+shade[p+1]*u)*(1-v)+(shade[p+161]*(1-u)+shade[p+162]*u)*v
+    const a=Math.max(0,Math.min(last-.001,x/pitch+radius)),b=Math.max(0,Math.min(last-.001,z/pitch+radius))
+    const i=Math.floor(a),j=Math.floor(b),p=j*row+i,u=a-i,v=b-j
+    return (shade[p]*(1-u)+shade[p+1]*u)*(1-v)+(shade[p+row]*(1-u)+shade[p+row+1]*u)*v
   }
   horizons.set(c,lookup)
   return lookup
@@ -182,7 +185,8 @@ export function valley49(mat,c){
   if(!state)return
   const base=mat.onBeforeCompile,key=mat.customProgramCacheKey()
   const peaks=c.a.type==='mountains'
-  mat.customProgramCacheKey=()=>key+':valley49:'+Number(peaks)
+  const distant=!!(c.geo?.peaks54&&c.geo.practice07)
+  mat.customProgramCacheKey=()=>key+':valley49:'+Number(peaks)+':pass54:'+Number(distant)
   mat.onBeforeCompile=function(s,renderer){
     base.call(this,s,renderer)
     Object.assign(s.uniforms,surfaceVars49(c,state))
@@ -237,7 +241,11 @@ export function valley49(mat,c){
       s.fragmentShader=s.fragmentShader.replace('#include <fog_fragment>',`
         vec3 clear49=gl_FragColor.rgb;
         #include <fog_fragment>
-        gl_FragColor.rgb=mix(gl_FragColor.rgb,clear49,.62*smoothstep(130.,950.,hill49.y)*(1.-smoothstep(15800.,28200.,length(hill49-cameraPosition))));`)
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,clear49,.62*smoothstep(130.,950.,hill49.y)*(1.-smoothstep(15800.,28200.,length(hill49-cameraPosition))));
+        ${distant?`float ridgeDist54=length(hill49-cameraPosition);
+        float crest54=smoothstep(370.,1750.,hill49.y)*smoothstep(13500.,24100.,ridgeDist54);
+        vec3 aerial54=mix(clear49,vec3(.44,.56,.69),.44);
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,aerial54,.57*crest54*(1.-smoothstep(39900.,52100.,ridgeDist54)));`:''}`)
     }
   }
 }

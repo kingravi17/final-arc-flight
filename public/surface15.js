@@ -173,7 +173,7 @@ const download45=new Map()
 export function sheet45(name){return sheets45.get(name)}
 export function incoming45(name){return download45.get(name)}
 export function load45(name){
-  if(!['ground45','facades45','facade52','facade52-4','nature53','nature53-4','photo46','close47','land49','land50','life50','land50-4','life50-4'].includes(name))throw Error('Unknown scenery sheet')
+  if(!['ground45','facades45','facade52','facade52-4','nature53','nature53-4','ladakh54','ladakh54-4','photo46','close47','land49','land50','life50','land50-4','life50-4'].includes(name))throw Error('Unknown scenery sheet')
   if(sheets45.has(name))return Promise.resolve(sheets45.get(name))
   if(download45.has(name))return download45.get(name)
   const full=name.endsWith('-4')
@@ -207,6 +207,7 @@ export function flightSheets52(c,preset){
   const jobs=[terrainSource(aircraft),load45(sheetName50(c,'facade52'))]
   if(!c.carrier)jobs.push(load45(sheetName50(c,'nature53')))
   if(!c.carrier&&!c.hudson){
+    if(c.a?.id==='IXL')jobs.push(load45(sheetName50(c,'ladakh54')))
     jobs.push(load45(sheetName50(c,'land50')),load45(sheetName50(c,'life50')),load45('close47'))
   }
   return Promise.allSettled(jobs)
@@ -231,6 +232,7 @@ export function prepareTerrain(c,preset) {
   const onLand=!!c?.a?.id&&!c.carrier&&!c.hudson
   if(c?.a?.id&&!c.carrier&&c.erosion42!==false)jobs.push(load45(sheetName50(c,'nature53')))
   if(onLand){
+    if(c.a.id==='IXL'&&c.erosion42!==false)jobs.push(load45(sheetName50(c,'ladakh54')))
     if(c.erosion42!==false)jobs.push(load45(sheetName50(c,'land50')),load45(sheetName50(c,'life50')))
     jobs.push(load45(sheetName50(c,'facade52')).then(img=>img||load45('facades45')),load45('photo46'))
     // This refinement can arrive during flight on a slow connection.

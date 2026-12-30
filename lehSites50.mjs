@@ -13,7 +13,8 @@ globalThis.document={}
 globalThis.fetch=async url=>new Response(readFileSync(url))
 const a=ports.find(i=>i.id==='IXL'),m=await loadSite(a)
 const frame=frame45(m),t=tile45(m,-315,-4560)
-const candidates=JSON.parse(readFileSync(join(process.argv[2],'sites.json')))
+const canopy=process.argv.includes('--canopy')
+const candidates=JSON.parse(readFileSync(join(process.argv[2],canopy?'peaks54.json':'sites.json')))
 if(!m.survey44 || !t || !candidates.length)throw Error('Missing Leh input data')
 const blocks=[]
 function forbid(p,margin=0,closed=true){
@@ -61,6 +62,29 @@ function available(x,z,r){
   return true
 }
 const homes=[],orchard=[],rng=random(501279)
+if(canopy){
+  const {homes50}=await import('./public/lehLots50.js')
+  for(const [x,z,w,d] of homes50)placed.push([x,z,Math.hypot(w,d)/2+2])
+  if(Math.abs(frame.cos-.33017935)>.000001||Math.abs(frame.dx+176.402)>.1)
+    throw Error('Regenerate the WRI crop for the new IXL survey')
+  const stands=[]
+  // Prefer strong peaks in contiguous cover, spread through the valley.
+  candidates.sort((a,b)=>b[2]+b[3]*4-a[2]-a[3]*4)
+  for(const [x,z,dm,n] of candidates){
+    const broad=dm<85||n>6&&dm<140?1:0
+    const tile=tile45(frame,x,z)
+    if(!existsSync('public/v45-'+tile.x+'-'+tile.y+'.bin'))continue
+    if(available(x,z,broad?4.5:3.2))stands.push([x,z,dm,broad])
+  }
+  if(stands.length<650)throw Error('Check the canopy crop and vector coverage')
+  const path='public/lehLots50.js',head=readFileSync(path,'utf8').split('// WRI and Meta CHMv2')[0]
+  writeFileSync(path,head.trimEnd()+'\n'+
+    '// WRI and Meta CHMv2 (CC BY 4.0), adapted from tile 1231033100. See LEH50.md.\n'+
+    '// Filtered canopy peaks (x, z, estimated height in decimetres, illustrative crown shape).\n'+
+    'export const stands54='+JSON.stringify(stands)+'\n')
+  console.log({cells,peaks:candidates.length,stands:stands.length})
+  process.exit(0)
+}
 candidates.sort((a,b)=>b[6]-a[6]||b[7]-a[7])
 for(const [x,z,w,d,h,deg] of candidates){
   if(available(x,z,Math.hypot(w,d)/2+2))homes.push([x,z,w,d,h,deg])
@@ -88,6 +112,7 @@ const doc=[
   '// Inferred centres and dimensions, estimated height (dm), orientation (deg).',
   '// Trees are illustrative terrace plantings, not surveyed individual trees.',
   'export const homes50='+JSON.stringify(homes),
-  'export const orchard50='+JSON.stringify(orchard)
+  'export const orchard50='+JSON.stringify(orchard),
+  'export const stands54=[]'
 ]
 writeFileSync('public/lehLots50.js',doc.join('\n')+'\n')

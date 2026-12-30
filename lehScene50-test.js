@@ -8,15 +8,18 @@ import {obstacles,runwayClearance} from './public/collision41.js'
 import {shadowSlopes37} from './public/daylight37.js'
 import {entry50,house50,path50} from './public/leh50.js'
 import {cue50,lehScene50,drainage50} from './public/lehScene50.js'
-import {homes50,orchard50} from './public/lehLots50.js'
+import {homes50,orchard50,stands54} from './public/lehLots50.js'
+import {practiceAirport54} from './public/lehRunway54.js'
+import {dressVillage50} from './public/finish50.js'
 
 const a=ports.find(i=>i.id==='IXL')
 const {fetch,document}=globalThis
-let geo
+let geo,practice
 try {
   globalThis.document={}
   globalThis.fetch=async url=>new Response(readFileSync(url))
   geo=await loadSite(a)
+  practice=await loadSite(practiceAirport54(a))
 } finally {
   globalThis.fetch=fetch
   if(document===undefined)delete globalThis.document
@@ -88,6 +91,67 @@ test('Live reservations win, the turn aid stays in place and no other airport is
     assert.equal(stats,undefined)
     assert.equal(scene.children.length,0)
   }
+})
+test('Leh survey mode retains only registered lots and canopy peaks, with no turn house or invented lanes',()=>{
+  assert.ok(practice.practice07&&practice.lehLots54)
+  const submitted=[],scene=new T.Scene(),structures=obstacles()
+  const contact={canvas:{width:2048,height:2048},save(){},restore(){},translate(){},rotate(){},
+    beginPath(){},moveTo(){},lineTo(){},ellipse(){},closePath(){},fillRect(){},setTransform(){},fill(){},
+    stroke(){assert.fail('An invented lane was painted on the survey pass')}}
+  const stats=lehScene50({...base,geo:practice,leh50:'survey',practice:true},scene,{
+    safe,structures,contact,occupied:(u,v,w,d,a,write)=>{if(write)submitted.push([u,v]);return false}})
+  assert.equal(stats.landmark,false)
+  assert.equal(stats.lodges,0)
+  assert.equal(stats.trees,stats.canopy)
+  assert.ok(stats.trees>1000&&stats.homes>295)
+  assert.equal(submitted.length,stats.homes+stats.trees)
+  const sites=new Set([homes50,stands54].flatMap(set=>practice.lehLots54(set).map(([u,v])=>u+','+v)))
+  assert.ok(submitted.every(([u,v])=>sites.has(u+','+v)))
+  assert.equal(structures.roof(x,z),-Infinity)
+  assert.ok(!scene.children.some(mesh=>mesh.name.includes('Red roof')))
+  for(let v=entry50.z;v< -20;v+=20)assert.ok(!structures.sweep(path50(v),path50(v+20),null))
+})
+test('Measured tree heights have grounded collision shapes and never fill water or invalid terrain',()=>{
+  const {stats,structures}=build({leh50:'survey'})
+  assert.ok(stands54.length>1100&&stats.canopy>1000)
+  let contact=0
+  for(const [u,v,dm] of stands54){
+    assert.ok(dm>=45&&dm<=280)
+    assert.ok(safe(u,v,145))
+    const top=geo.altitude(u,v)+dm*.1
+    if(Math.abs(structures.roof(u,v)-top)<.001){
+      assert.notEqual(geo.ground(u,v),7)
+      contact++
+    }
+  }
+  assert.equal(contact,stats.trees)
+  for(const g of [{ground:()=>7},{altitude:()=>NaN},{altitude:(u,v)=>u*7+v}]){
+    const blank=build({geo:{...geo,...g},leh50:'survey'})
+    assert.equal(blank.stats.homes+blank.stats.trees,0)
+  }
+})
+test('Leh walls and canopies share a shader, a compact attribute and the existing material sheets',()=>{
+  const {scene,stats}=build({practice:true,geo:practice,leh50:'guided'})
+  assert.ok(stats.batches<=7&&stats.triangles<50000)
+  const types=new Set()
+  for(const mesh of scene.children){
+    const {detail54,surfaceType50,position,normal}=mesh.geometry.attributes
+    assert.ok(detail54.array instanceof Uint8Array&&detail54.itemSize===4&&detail54.count===position.count)
+    for(let i=0;i<position.count;i++){
+      const type=surfaceType50.getX(i)
+      types.add(type)
+      if(type===3)assert.ok(Math.abs(1-Math.hypot(normal.getX(i),normal.getY(i),normal.getZ(i)))<.001)
+      if(type===10)assert.ok(detail54.getZ(i)>=2&&detail54.getW(i)>=34)
+    }
+  }
+  assert.ok(types.has(10)&&types.has(11))
+  dressVillage50(scene,{...base,erosion42:false})
+  const shader={uniforms:{},vertexShader:'#include <begin_vertex>',fragmentShader:'#include <color_fragment>'}
+  scene.children[0].material.onBeforeCompile(shader,{})
+  assert.match(shader.vertexShader,/lot54=detail54/)
+  for(const field of ['life50','nature53'])assert.ok(field in shader.uniforms)
+  assert.match(shader.fragmentShader,/foliage53\(canopy54/)
+  assert.match(shader.fragmentShader,/patina53\(diffuseColor/)
 })
 test('Leh turn has linked illustrative settlements and a field pass reusing terrain samples',()=>{
   const {surface,stats,structures}=build()

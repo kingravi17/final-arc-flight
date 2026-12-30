@@ -10,6 +10,12 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
+## V33.18.0 · Leh valley and runway 07
+
+Open [Leh practice](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=practice-IXL). Expand **Preview the valley turn** to see the flight over the Sentinel mosaic. The two red-roof options retain an illustrative house and bend. **Mapped valley · no red roof** crosses the river from a different direction and omits the staged courtyard, hamlets, planted rows and gates. **Short final** skips the bend.
+
+[Route and map audit](LEH54.md) · [Tree and house sources](LEH50.md) · [Kaggle and Blender materials](BAKE54.md). These are simulation exercises and are unsuitable for navigation.
+
 ## V33.17.0 · Tree crowns, land cover and city rendering
 
 The [Kaggle and Blender surface build](BAKE53.md) supplies two tree canopies, mixed grass and earth, and weathered masonry. For a closer look, try [Leh](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=practice-IXL) or [Hyderabad city flight](https://final-arc-landing-7f3a.ravi-dypcoe.workers.dev/refresh?mission=city-HYD). In graphics settings choose **Native 4K · Fixed** on a capable desktop and **Auto** on phones. Pause to inspect frame timing and the actual dimensions.

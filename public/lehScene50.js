@@ -2,11 +2,12 @@
 // in this file are (right, up, forward). Three.js reverses forward at upload.
 // The turn landmark is an illustrative game cue, not a surveyed navigation aid.
 import * as T from './three.js'
-import {homes50,orchard50} from './lehLots50.js'
+import {homes50,orchard50,stands54} from './lehLots50.js'
 import {shadowSlopes37} from './daylight37.js'
 import {random} from './flight.js'
 
 const wall=1,roof=2,leaf=3,glass=5,timber=6,trim=7,stone=8,metal=9
+const plaster54=10,terrace54=11
 const lime=[0xf2e9cd,0xece0bf,0xd0bc97,0xdcc6a7,0xfaedd5,0xbb9c79,0xe8dccf]
 const clay=[0x9b7b5a,0xb29775,0xc1a485,0xb9a888,0xbfa080,0x9a8368]
 const poplar=[0x8c9f43,0x677836,0x6c813a,0x788a3f,0x718745,0x9eab55,0x536c39]
@@ -16,7 +17,7 @@ export const cue50=Object.freeze({x:-315,z:-4560,angle:-33*rad,ridge:15.8})
 // Face-local vertices preserve the hard arrises of plaster, coping and joinery.
 // Batches are spatially bounded for native frustum culling. No distance switch.
 function batch(){
-  const positions=[],colors=[],indices=[],surfaces=[],palette=new Map()
+  const positions=[],colors=[],indices=[],surfaces=[],palette=new Map(),detail=[]
   function face(kind,color,shade,a,b,c,d){
     let v=palette.get(color)
     if(!v){v=new T.Color(color);palette.set(color,v)}
@@ -26,6 +27,10 @@ function batch(){
       positions.push(p[0],p[1],-p[2])
       colors.push(r,g,blue)
       surfaces.push(kind)
+      // 4 bytes per vertex. The wall pattern belongs to the lot, even on
+      // rotated houses. Crown vertices carry a continuous lighting normal.
+      if(p.length>3)detail.push(p[3],p[4],p[5],p[6])
+      else detail.push(0,0,0,0)
     }
     indices.push(i,i+1,i+2)
     if(d)indices.push(i,i+2,i+3)
@@ -35,8 +40,15 @@ function batch(){
     geo.setAttribute('position',new T.Float32BufferAttribute(positions,3))
     geo.setAttribute('color',new T.Float32BufferAttribute(colors,3))
     geo.setAttribute('surfaceType50',new T.Float32BufferAttribute(surfaces,1))
+    geo.setAttribute('detail54',new T.BufferAttribute(new Uint8Array(detail),4))
     geo.setIndex(indices)
     geo.computeVertexNormals()
+    const n=geo.attributes.normal.array
+    for(let i=0;i<surfaces.length;i++)if(surfaces[i]===leaf){
+      const dx=detail[i*4]-127,dy=detail[i*4+1]-127,dz=127-detail[i*4+2]
+      const k=1/Math.hypot(dx,dy,dz)
+      n[i*3]=dx*k;n[i*3+1]=dy*k;n[i*3+2]=dz*k
+    }
     geo.computeBoundingSphere()
     const mesh=new T.Mesh(geo,material)
     mesh.name='Leh · '+name
@@ -62,34 +74,51 @@ function box(face,p,kind,color,x,y,z,w,h,d,cap=true){
 }
 function house(face,x,z,y,w,d,h,a,pick,roll,night,structures){
   const p=axes(x,y,z,a)
-  const parapet=pick(clay),color=pick(lime)
-  // Recessed flat mud roofs, sun-dried ochre walls and dark timber lintels.
-  box(face,p,wall,color,0,-3.5,0,w,h+3.05,d,false)
-  box(face,p,trim,pick([0x693825,0x703526,0x815943,0x644231]),0,h-.45,0,w+.54,.32,d+.54,false)
-  box(face,p,stone,0xd1be9c,0,h-.13,0,w+.35,.13,d+.35)
-  const U=w/2-.55,V=d/2-.55
-  face(roof,parapet,1,p(-U,h+.03,-V),p(U,h+.03,-V),p(U,h+.03,V),p(-U,h+.03,V))
-  if(roll()<.7){
-    const room=roll()<.43
-    const u=(roll()-.5)*w*.44,v=d*.14,width=room?w*.34:1.05,rise=room?1.85:.87,depth=room?d*.35:1.05
-    box(face,p,room?wall:stone,room?color:parapet,u,h,v,width,rise,depth)
+  const color=pick(lime),coping=pick(clay)
+  const pitch=roll()*1.8+2.95,top=Math.round(h*10)
+  const inset=Math.min(w,d,h)*(.025+.048*roll())
+  // Battered earthen walls. Local panel coordinates generate recessed
+  // window bays, timber sills and cornices across all four elevations.
+  const corners=[[-1,-1],[1,-1],[1,1],[-1,1]]
+  const shell=(i,high)=>p(corners[i][0]*(w*.5-(high?inset:0)),high?h:-3.5,
+    corners[i][1]*(d*.5-(high?inset:0)))
+  for(let i=0;i<4;i++){
+    const j=(i+1)%4,bays=Math.max(2,Math.round((i%2?d:w)/pitch))
+    const uv=(id,rise,u)=>[...shell(id,rise),u,rise?top+35:0,bays,top]
+    face(plaster54,color,i%2?.91:1,uv(i,0,0),uv(j,0,255),uv(j,1,255),uv(i,1,0))
+  }
+  const lid=(i,u,v)=>[...shell(i,true),u,v,w,d]
+  face(terrace54,coping,1,lid(0,0,0),lid(1,255,0),lid(2,255,255),lid(3,0,255))
+  // Roof furniture sits within the actual footprint. Add exactly the
+  // protrusions visible to the pilot to the collision layer as well.
+  const close=Math.abs(x)<760||z< -5200
+  if(close){
+    box(face,p,trim,pick([0x663929,0x774435,0x583a2d]),0,h-.37,0,w+.16,.20,d+.16)
+  }
+  const choice=roll()
+  if(choice<.78){
+    const room=choice<.42,u=(roll()-.5)*w*.42,v=d*.15
+    const width=room?w*.34:1.05,rise=room?1.85:.87,depth=room?d*.35:1.05
+    box(face,p,room?wall:stone,room?color:coping,u,h,v,width,rise,depth)
+    if(room&&close){
+      const k=v-depth*.5-.025
+      face(glass,night?0xb58957:0x343e46,.86,p(u-.74,h+.3,k),p(u+.74,h+.3,k),
+        p(u+.74,h+1.42,k),p(u-.74,h+1.42,k))
+    }
     const [X,,Z]=p(u,h,v)
     structures.add(X,Z,width,depth,y+h+rise,a,null,y+h)
   }
-  const floors=Math.max(1,Math.round(h/3.4))
-  for(let j=0;j<floors;j++){
-    const top=h-.86-j*h/floors,bottom=top-1.34
-    const bays=Math.max(2,Math.floor(w/4))
-    for(let i=0;i<bays;i++){
-      const k=-d/2-.04,u=(i+.5)*w/bays-w/2,v=Math.min(w/bays*.31,1.22)
-      const lit=roll()<.31,unlit=pick([0x40382f,0x302d2d,0x344046,0x513c31])
-      const tint=lit&&night?0xfbc675:unlit
-      face(glass,tint,1,p(u-v,bottom,k),p(u+v,bottom,k),p(u+v,top,k),p(u-v,top,k))
+  if(close&&roll()<.51){
+    const u=-.2*w,v=-.24*d
+    // A sloped pair of glazed collector panels with aluminium perimeter.
+    for(const t of [-1,1]){
+      const i=u+t*.81
+      face(metal,0x889192,1,p(i-.8,h,-1+v),p(i+.8,h,-1+v),p(i+.8,h+.87,v+1),p(i-.8,h+.87,v+1))
+      face(glass,0x263f57,.84,p(i-.73,h+.06,v-.93),p(i+.73,h+.06,v-.93),
+        p(i+.73,h+.88,v+.94),p(i-.73,h+.88,v+.94))
     }
-    for(const side of [-1,1]){
-      const i=(w/2+.04)*side
-      face(glass,0x4b3b31,1,p(i,bottom,-V*.69),p(i,bottom,V*.69),p(i,top,V*.69),p(i,top,-V*.69))
-    }
+    const [X,,Z]=p(u,h,v)
+    structures.add(X,Z,3.22,2,y+h+.88,a,null,y+h)
   }
 }
 // A hipped roof faces the inbound leg. Raised ridge, folded edge and standing
@@ -102,6 +131,10 @@ function copperRoof(face,p,w,d,y,rise){
   for(const j of [-1,1]){
     face(roof,0xf12917,1,p(-u,y,v*j),p(u,y,v*j),right,left)
     face(roof,0xd71b12,1,p(u*j,y,-v),p(u*j,y,v),j===1?right:left)
+    for(const side of [-1,1]){
+      face(metal,0xb92613,1,p(u*side,y+.047,v*j),p((u-.19)*side,y+.047,v*j),
+        p((r-.19)*side,y+rise+.047,0),p(r*side,y+rise+.047,0))
+    }
     for(let i=-r+.63;i<r-.2;i+=1.28)
       face(metal,0xff6c46,.92,p(i,y+.034,v*j),p(i+.07,y+.034,v*j),p(i+.07,y+rise+.034,0),p(i,y+rise+.034,0))
   }
@@ -152,45 +185,100 @@ function manor(face,geo,structures,shade,night,roll){
   hall(22,5,11,14,8.3,2.42)
   // Entry portico, timber colonnade and a gilded wind vane.
   box(face,origin,trim,0x963d1f,0,4,-10.6,11,.44,4.4)
-  for(const i of [-4.8,-1.6,1.6,4.8])box(face,origin,timber,0x673421,i,-1,-12.3,.43,5,.43)
+  solid(0,-10.6,11,4.4,4.44,4)
+  for(const i of [-4.8,-1.6,1.6,4.8]){
+    box(face,origin,timber,0x673421,i,.42,-12.3,.43,3.6,.43)
+    box(face,origin,trim,0x8c3921,i,3.59,-12.3,1.19,.39,.63)
+    solid(i,-12.3,.43,.43,4,.4)
+  }
+  box(face,origin,stone,0xb19c80,0,-3,-11.4,12,3.55,5)
+  solid(0,-11.4,12,5,.55)
+  for(let step=0;step<10;step++){
+    const k=-14.13-step*.45,top=.41-step*.178
+    box(face,origin,stone,step%2?0xbca687:0xc9b59a,0,-3.1,k,8,3.1+top,.46)
+    solid(0,k,8,.46,top)
+  }
   box(face,origin,timber,0x452c20,0,-.4,-8.91,3,3.3,.55)
   box(face,origin,metal,0xb68f41,-7.5,ridge,0,.18,2.6,.18)
+  solid(-7.5,0,.18,.18,ridge+2.6,ridge)
   face(metal,0xe4b35c,1,origin(-7.5,ridge+2.5,0),origin(-10.5,ridge+2.1,.14),origin(-7.5,ridge+1.57,0))
   // Retaining walls follow the hillside rather than extruding a level platform.
   for(const s of [-1,1]){
     for(const [i,k,w,d] of [[s*38,0,.95,53],[s*21,-26,34,.95],[s*19,26,38,.95]]){
-      const [X,,Z]=origin(i,0,k),Y=geo.altitude(X,Z)
-      box(face,axes(X,Y,Z,a),stone,0x93806a,0,-2,0,w,3.7,d)
-      box(face,axes(X,Y,Z,a),stone,0xdac59e,0,1.7,0,w+.15,.19,d+.15)
-      structures.add(X,Z,w,d,Y+1.9,a,null,Y-2)
-      shade(X,Z,w,d,1.9,a)
+      const n=Math.ceil(Math.max(w,d)/9),W=w>d?w/n:w,D=w>d?d:d/n
+      for(let j=0;j<n;j++){
+        const f=(j+.5)/n-.5
+        const [X,,Z]=origin(i+(w>d?f*w:0),0,k+(w>d?0:f*d))
+        const Y=geo.altitude(X,Z),q=axes(X,Y,Z,a)
+        box(face,q,stone,j%2?0x93806a:0xa29176,0,-2,0,W,3.7,D)
+        box(face,q,stone,0xdac59e,0,1.7,0,W+.12,.19,D+.12)
+        structures.add(X,Z,W+.12,D+.12,Y+1.89,a,null,Y-2)
+        shade(X,Z,W,D,1.89,a)
+      }
     }
   }
+  // The gateway follows the grade of the access road, not the higher
+  // floor of the house. Keep its passage open to the collision solver.
+  const [X,,Z]=origin(0,0,-26),Y=geo.altitude(X,Z)
+  const gate=axes(X,Y,Z,a)
+  for(const i of [-3.7,3.7]){
+    box(face,gate,stone,0x8c745c,i,-2,0,1.2,2.87,1.3)
+    box(face,gate,wall,0xe9d7ba,i,.87,0,.99,2.77,1.11)
+    const [u,,v]=gate(i,0,0)
+    structures.add(u,v,1.2,1.3,Y+3.64,a,null,Y-2)
+  }
+  box(face,gate,timber,0x6e3120,0,3.6,0,9.3,.76,1.45)
+  copperRoof(face,gate,10.6,3.4,4.57,.78)
+  structures.add(X,Z,10.6,3.4,Y+5.35,a,null,Y+3.6)
+  shade(X,Z,10.6,3.4,5.35,a)
   return origin
 }
 
-function tree(face,x,z,y,h,r,broad,color,rng){
-  const sides=broad?6:5,angle=rng()*Math.PI
-  const rings=[]
-  // Lean the tip and scallop the crown. The lower ring is larger for poplars,
-  // while the spreading orchard trees widen near the top.
-  const bend=(rng()-.5)*r*.5
-  for(let i=0;i<sides;i++){
-    const theta=angle+Math.PI*2*i/sides
-    const dx=Math.cos(theta)*r,dz=Math.sin(theta)*r
-    const u=(broad?.77:.94)*(.88+.21*rng()),v=(broad?1:.72)*(.84+.26*rng())
-    rings.push([[x+dx*u,y+h*(.34+rng()*.08),z+dz*u],[x+dx*v+bend,y+h*(.68+rng()*.09),z+dz*v]])
+function tree(face,x,z,y,h,r,broad,color,rng,detailed,landmark){
+  const angle=rng()*Math.PI
+  const bend=(rng()-.5)*r*.42
+  // Build around the sampled peak. Normals interpolate across adjacent
+  // wedges so that a poplar or willow can catch a moving glint on its rim.
+  const tip=[x+1.25*bend,y+h,z,127,245,127,255]
+  const root=[x,y+h*.18,z,127,22,127,0]
+  const sides=detailed?5:4
+  function ring(i,upper){
+    const theta=angle+Math.PI*2*(i+(upper?.42:0))/sides
+    const a=Math.cos(theta),b=Math.sin(theta)
+    const shape=detailed?(broad?(upper?.88:1):(upper?.66:.94)):1
+    const reach=r*shape*(.86+.14*rng())
+    const level=(detailed?(upper?.67:.37):.50)+rng()*.12
+    return [x+a*reach+bend*level,y+h*level,z+b*reach,
+      127+108*a,upper?183:112,127+108*b,Math.round(level*255)]
   }
-  const tip=[x+bend*2,y+h,z],root=[x,y+h*.18,z]
+  const low=[],high=[]
   for(let i=0;i<sides;i++){
-    const [a,b]=rings[i],[c,d]=rings[(i+1)%sides]
-    face(leaf,color,.53,root,c,a)
-    face(leaf,color,.77+rng()*.21,a,c,d,b)
-    face(leaf,color,1+rng()*.32,b,d,tip)
+    low.push(ring(i,false))
+    if(detailed)high.push(ring(i,true))
   }
-  const u=broad?.24:.17
-  face(timber,0x7e6954,1,[x-u,y-1,z],[x+u,y-1,z],[x+u,y+h*.36,z],[x-u,y+h*.36,z])
-  face(timber,0x887863,1,[x,y-1,z-u],[x,y-1,z+u],[x,y+h*.36,z+u],[x,y+h*.36,z-u])
+  for(let i=0;i<sides;i++){
+    const j=(i+1)%sides,a=low[i],b=low[j]
+    face(leaf,color,.71+.12*rng(),root,b,a)
+    if(detailed){
+      const c=high[i],d=high[j]
+      face(leaf,color,.85+.27*rng(),a,b,c)
+      face(leaf,color,.91+.21*rng(),c,b,d)
+      face(leaf,color,1.05+.22*rng(),c,d,tip)
+    }else face(leaf,color,.95+.32*rng(),a,b,tip)
+  }
+  const u=broad?.28:.21
+  face(timber,0x755f49,.83,[x-u,y-.7,z],[x+u,y-.7,z],[x+bend*.43,y+h*.44,z])
+  face(timber,0x887863,.9,[x,y-.7,z-u],[x,y-.7,z+u],[x+bend*.43,y+h*.44,z])
+  if(landmark){
+    // Side tufts break the silhouette of foreground tree rows.
+    for(let i=0;i<sides;i+=2){
+      const [ax,ay,az,dx,dy,dz,t]=low[i],k=high[i]
+      const edge=[ax+(dx-127)*r*.002,ay+h*.13,az+(dz-127)*r*.002,dx,157,dz,t+32]
+      face(leaf,color,.82,low[(i+sides-1)%sides],low[i],edge)
+      face(leaf,color,1.16,low[(i+sides-1)%sides],edge,k)
+      face(leaf,color,.98,edge,low[i],k)
+    }
+  }
 }
 
 // The terrain texture spans 15.36 km. Inside the approach contact texture,
@@ -540,10 +628,11 @@ function hamlets(m,paint,part,plant,lodge){
 export function lehScene50(c,scene,{safe,occupied,structures,ground,contact,surface}){
   const m=c.geo
   if(c.a.id!=='IXL'||!m||c.carrier||c.hudson)return
+  const survey=c.leh50==='survey'
   const groups=new Map()
   let rng=random(501418)
   const roll=()=>rng(),pick=list=>list[Math.floor(rng()*list.length)]
-  const stats={lodges:0,homes:0,trees:0,triangles:0,batches:0,landmark:false}
+  const stats={lodges:0,homes:0,trees:0,canopy:0,triangles:0,batches:0,landmark:false}
   const night=c.time==='Night'
   const material=new T.MeshLambertMaterial({vertexColors:true,side:T.DoubleSide})
   material.userData.leh50=true
@@ -558,23 +647,33 @@ export function lehScene50(c,scene,{safe,occupied,structures,ground,contact,surf
     // The tile coverage guard blocks generic procedural infill on every live
     // tile, even empty ones. These lots have been screened against its actual
     // vectors offline. Still respect reserved footprints, roads and clearance.
-    return safe(x,z,140+Math.max(w,d))&&m.ground(x,z)!==7&&
-      !occupied(x,z,w,d,a,false,true)
+    if(!safe(x,z,140+Math.max(w,d))||m.ground(x,z)===7||occupied(x,z,w,d,a,false,true))return false
+    const y=m.altitude(x,z),ca=Math.cos(a),sa=Math.sin(a)
+    if(!Number.isFinite(y))return false
+    for(let i=0;i<4;i++){
+      const u=(i&1?.5:-.5)*w,v=(i&2?.5:-.5)*d
+      const U=x+ca*u-sa*v,V=z+sa*u+ca*v
+      if(m.ground(U,V)===7||!(Math.abs(m.altitude(U,V)-y)<Math.min(3.45,Math.max(1.4,w*.23))))return false
+    }
+    return true
   }
-  function plant(x,z,broad,cue=false){
+  function plant(x,z,broad,cue=false,measured=0){
     if(!cue)rng=random(501419+Math.imul(x,15071)+z)
-    const r=broad?2.45+1.38*roll():1.2+1.04*roll(),w=r*2
+    const r=measured?Math.min(broad?3.72:2.42,measured*(broad?.37:.135))*(.82+.18*roll()):
+      broad?2.45+1.38*roll():1.2+1.04*roll(),w=r*2
     if(!valid(x,z,w,w,0))return
     const y=m.altitude(x,z)
-    const h=broad?5.5+roll()*5.8:8.1+roll()*9.1
+    const h=measured||(broad?5.5+roll()*5.8:8.1+roll()*9.1)
     occupied(x,z,w,w,0,true)
-    tree(part(x,z,cue),x,z,y,h,r,broad,pick(poplar),roll)
+    const detail=cue||h>11.2||Math.abs(x)<545||z< -5550
+    tree(part(x,z,cue),x,z,y,h,r,broad,pick(poplar),roll,detail,cue)
     structures.add(x,z,w*.82,w*.82,y+h,0,null,y)
     paint.shade(x,z,w,w,h,0,true)
     stats.trees++
+    if(measured)stats.canopy++
   }
   const {x,z,angle:a}=cue50
-  if(safe(x,z,160)&&m.ground(x,z)!==7){
+  if(!survey&&safe(x,z,160)&&m.ground(x,z)!==7){
     occupied(x,z,78,55,a,true)
     paint.terrace(x,z,83,65,a,'#c1ab86')
     const origin=manor(part(x,z,true),m,structures,paint.shade,night,roll)
@@ -593,9 +692,16 @@ export function lehScene50(c,scene,{safe,occupied,structures,ground,contact,surf
       plant(u,v,false,true)
     }
   }
-  for(const [x,z,w,d,dm,deg] of homes50){
+  for(const [x,z,width,depth,dm,deg] of m.lehLots54?.(homes50)??homes50){
     const a=deg*rad
-    if(!valid(x,z,w,d,a))continue
+    let w=width,d=depth
+    // Raster-connected roofs can describe adjacent houses on different
+    // terraces. Fit a single smaller pad if its corners would otherwise
+    // float above the 32 m elevation grid. Never move the measured centre.
+    if(!valid(x,z,w,d,a)){
+      w*=.70;d*=.70
+      if(w<9||d<7||!valid(x,z,w,d,a))continue
+    }
     rng=random(501420+Math.imul(x,15071)+z)
     const h=Math.max(3.4,dm*.1),y=m.altitude(x,z)
     occupied(x,z,w,d,a,true)
@@ -604,7 +710,15 @@ export function lehScene50(c,scene,{safe,occupied,structures,ground,contact,surf
     paint.shade(x,z,w,d,h,a)
     stats.homes++
   }
-  for(const [x,z,broad] of orchard50)plant(x,z,broad)
+  // Prefer 4 m canopy peaks. A sparse selection of the older illustrative
+  // field rows fills gaps, keeping the terrain clear above the village.
+  for(const [x,z,dm,broad] of m.lehLots54?.(stands54)??stands54)plant(x,z,broad,false,dm*.1)
+  const orchards=survey?[]:(m.lehLots54?.(orchard50)??orchard50)
+  for(let i=0;i<orchards.length;i++){
+    if(stands54.length&&Math.floor(i/6)%3)continue
+    const [x,z,broad]=orchards[i]
+    plant(x,z,broad)
+  }
   exposePlots(surface)
   function lodge(x,z,a,w,d,h){
     if(!valid(x,z,w,d,a))return
@@ -616,7 +730,7 @@ export function lehScene50(c,scene,{safe,occupied,structures,ground,contact,surf
     paint.shade(x,z,w,d,h,a)
     stats.lodges++
   }
-  hamlets(m,paint,part,plant,lodge)
+  if(!survey)hamlets(m,paint,part,plant,lodge)
   paint.finish()
   for(const [name,b] of groups)stats.triangles+=b.finish(scene,name,material,name==='Red roof')
   stats.batches=groups.size

@@ -38,4 +38,4 @@ DOH:{"icao":"OTHH","ref":"16L","far":"34R","width":60,"length":4850,"start":[-0.
 DPS:{"icao":"WADD","ref":"09","far":"27","width":45,"length":2984,"start":[0.0,0.0],"end":[0.6,2973.3],"displaced":[0.0,0.0]},
 GIB:{"icao":"LXGB","ref":"09","far":"27","width":46,"length":1829,"start":[0.0,0.0],"end":[0.2,1762.5],"displaced":[135.0,112.2]}
 }
-export const width44=a=>runways44[a?.id]?.width||50
+export const width44=a=>a?.id==='IXL'&&a.leh54?45:runways44[a?.id]?.width||50

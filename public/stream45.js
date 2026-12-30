@@ -1,6 +1,6 @@
 import * as T from './three.js'
 import {district48,makeDistrict48,sphere52} from './district48.js'
-import {arrival50,path50} from './leh50.js'
+import {arrival50,path50,survey54} from './leh50.js'
 import {chart49,shadeChart49} from './currents49.js'
 import {registerSteps52} from './relief48.js'
 import {detail47,sample47} from './material47.js'
@@ -47,13 +47,13 @@ export function wanted45(frame,f,clip,phone,online=false){
 // The valley entry lies on a tile boundary. Fill unused slots ahead of the
 // turn before the pilot gets there. Never displace a current tile, make a
 // connection to another origin, or request an extra tile on a metered link.
-export function approachTiles50(current,frame,f,clip,phone,primeNear=false){
+export function approachTiles50(current,frame,f,clip,phone,primeNear=false,curve=undefined){
  const budget=phone?6:10
- if(current.length>=budget||f.z>=-4810)return current
+ if(current.length>=budget||f.z>=(curve?curve.turn-110:-4810))return current
  // The initial view is 2660 runway metres from the bend. A shorter
  // look-ahead postpones the sixth tile until just after the first gate.
- const future=path50(Math.min(f.z+2700,-4650))
- if(Math.abs(f.x-path50(f.z).x)>500)return current
+ const future=path50(Math.min(f.z+2700,curve?curve.turn+50:-4650),curve)
+ if(Math.abs(f.x-path50(f.z,curve).x)>500)return current
  const list=wanted45(frame,{x:future.x,z:future.z,heading:future.angle*180/Math.PI},clip,phone,false)
  const needed=new Set(current.map(q=>q.key))
  // Build sections on the known turn at their final resolution just once.
@@ -255,7 +255,7 @@ export function streaming45(c,scene,preset,engine){
    if(lookAhead50){
      // Keep the near requests queued if the cursor moves while a
      // slow worker is still baking the initial approach.
-     pending=approachTiles50(pending,frame,f,clip,phone,true)
+     pending=approachTiles50(pending,frame,f,clip,phone,true,c.leh50==='survey'?survey54:undefined)
      if(force&&!inFlight)warmTarget53=pending.length
    }
    for(const key of active.keys())if(!pending.some(t=>t.key===key))remove(key)

@@ -731,6 +731,12 @@ export function draw(
     camera.near = view === 1 ? 1.4 : view === 2 ? 3 : 4
     camera.aspect = aspect
     camera.fov = view === 1 ? cockpitLens(w, h) : aspect < 1 ? 55 : 41
+    // Give the valley a wider opening view, then settle into the regular
+    // lens before the turn. Cockpit, tower and manual orbit keep their framing.
+    if(view===0 && !hero && arrival50(c) && aspect<1 && !orbit){
+      const reveal=clamp((-f.z-(c.leh50==='survey'?4100:4700))/1450)
+      camera.fov+=7*reveal*reveal*(3-2*reveal)
+    }
     // Give narrow touch screens more runway pixels without changing
     // the instrument lens. Blend back to the usual view near the field.
     const approach =
@@ -830,7 +836,7 @@ export function draw(
     }
     if(c.hudson && f.ground && view===1)camera.position.y=Math.max(1.35,camera.position.y-f.hullDrop)
     if (!hero && view === 0 && !f.impact) c.sortie?.chase?.(camera,f,aspect,orbit,lift)
-    camera.far = c.sector === 1 ? 162000 : c.geo?.range50 && !c.route ? 33200 : 15000
+    camera.far = c.sector === 1 ? 162000 : c.geo?.range50 && !c.route ? (c.geo.peaks54 ? 53500 : 33200) : 15000
     terrain.update?.(f)
     ramp?.update(f, hero && (view === 3 || view === 7))
     if (hero && view >= 3) {

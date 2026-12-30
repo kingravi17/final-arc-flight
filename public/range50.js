@@ -1,6 +1,7 @@
 // High ranges beyond the airport and city grids. The same sampled heights
 // drive the rolling diversion grid, relief lighting and obstacle clearance.
 // This is approximate scenery for a game and is unsuitable for navigation.
+import {pass54} from './peaks54.js'
 import {airportLight37} from './daylight37.js'
 export const ranges50='IXL INN PBH KTM ZRH SEA PNQ CPT'.split(' ')
 const pitch=192,n=321,edge=160*pitch
@@ -41,6 +42,7 @@ export function highlands50(grid,city){
 export function horizonMesh50(T,scene,c,coat,small){
   if(!c.geo?.range50||c.route||c.sector===1||c.carrier||!coat)return
   if(c.vis==='Fog'||c.vis==='Storm'||c.time==='Night')return
+  if(c.geo.peaks54&&c.geo.practice07)return pass54(T,scene,c,coat,small)
   const step=small?576:384
   const half=Math.floor(28700/step), side=half*2+1,count=side*side
   const xyz=new Float32Array(count*3),rgb=new Float32Array(count*3)

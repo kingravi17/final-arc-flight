@@ -1,5 +1,6 @@
 // A survey is local, versioned game data. X right, Z forward, in metres.
 // Keep this merge free of browser APIs so the audit can replay the exact decisions.
+import {registration54,transferLots54} from './lehRunway54.js'
 import {runways44} from './runways44.js'
 
 const idKey=s=>s.replace(/^0(?=\d)/,'')
@@ -111,9 +112,15 @@ function register(m,d,reg){
   return {...d,buildings:rows(d.buildings,2,7),lines:rows(d.lines,1),
     airport:rows(d.airport,1,3),pavement:rows(d.pavement,1,3),land:rows(d.land,1,3)}
 }
-export function merge44(m,d,audit){
+export function merge44(m,d,audit,leh54=false){
   if(m.twin44||!aligned44(m,d))return m
-  const registration=registration44(d.source)
+  const baseFrame=registration44(d.source)
+  const practice=leh54&&m.id==='IXL'&&baseFrame&&registration54(d.source,d.lines)
+  const registration=practice||baseFrame
+  if(practice){
+    m.lehLots54=transferLots54(baseFrame,practice)
+    m.practice07=true
+  }
   d=register(m,d,registration)
   const r=runways44[m.id],base=m.osm
   const [x0,z0,x1,z1]=d.source.extent
