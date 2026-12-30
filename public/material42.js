@@ -3,7 +3,7 @@
 import * as T from './three.js'
 const materials=new Map()
 export function textureTier42(width,touch,memory,saveData,quality){
-  const high=quality==='high'||quality==='cinema'||quality==='uhd'
+  const high=quality==='high'||quality==='cinema'||quality==='uhd'||quality==='balanced'
   return saveData || quality==='eco' || (memory && memory<=4) ||
     (!high && (touch || width<900)) ? 1024 : 4096
 }

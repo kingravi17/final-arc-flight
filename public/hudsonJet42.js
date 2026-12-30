@@ -29,7 +29,7 @@ export function fleetPaint42(profile,c,preset='auto',
   touch=!!globalThis.matchMedia?.('(pointer: coarse)')?.matches,
   short=Math.min(globalThis.innerWidth||1280,globalThis.innerHeight||720)){
   const kind=c.hudson?'hudson':profile.role==='Cargo'?'cargo':profile.role==='Regional'?'regional':'passenger'
-  const high=['high','cinema','uhd'].includes(preset)
+  const high=['high','cinema','uhd','balanced'].includes(preset)
   const width=memory<=2||preset==='eco'?1024:
     high&&memory>4?4096:hudsonSize42(short,touch,memory)[0]
   return {...liveries42[kind],kind,width,height:width/2,bodyHeight:width*43/128}
@@ -477,7 +477,7 @@ export function riverCowl42(ex,skin,shell,kit=hudsonInk42){
 
 // A swept fairing over each pylon blends into the leading edge. Heights track
 // both the engine crown and the wing camber, so there is no box through the wing.
-export function riverMount42(ex,skin){
+export function riverMount42(ex,skin,radial=1){
   const rings=[
     [-4.93,.048,3.31,3.405],
     [-4.23,.217,3.08,3.556],
@@ -488,7 +488,8 @@ export function riverMount42(ex,skin){
   ]
   function facet(j,d,h){
     const [z,r,base,cap]=rings[j]
-    return [ex+d*r,base+h*(cap-base),z]
+    const foot=1.96+(base-1.96)*Math.min(1,radial)
+    return [ex+d*r,foot+h*(cap-foot),z]
   }
   for(const d of [-1,1]){
     for(let j=1;j<rings.length;j++){
@@ -519,11 +520,6 @@ export function riverTail42(s,skin,fin,kit=hudsonInk42){
   for(let i=0;i<6;i++){
     const h=.196+i*.139
     skin(0xa3bec8,fin(.957,h,.027),fin(.992,h,.027),fin(.992,h+.016,.027),fin(.957,h+.016,.027))
-  }
-  // De-icing trim follows the same swept geometry as the tailplane.
-  const t=(a,b)=>[s*6.9*a,5.18+.85*a+b*(.01-.06*a)+.011,11.84+4.32*a+b*(2.54-1.90*a)]
-  for(const [a,b,color] of [[.81,.832,kit.aqua],[.853,.997,kit.navy]]){
-    skin(color,t(a,0),t(b,0),t(b,.89),t(a,.89))
   }
 }
 
@@ -790,7 +786,11 @@ export function servicePaint44(g,width,kit){
 // Reuse the mesh's UV slot, unused by the untextured metal batch. Charts
 // for the moving surfaces are projected in their undeployed position once.
 // This keeps fasteners attached at full flap travel and during rudder turns.
-export function serviceCoordinates44(geometry,part,offset=[0,0,0]){
+export function serviceCoordinates44(geometry,part,offset=[0,0,0],kind){
+  const regional=kind==='regional',freight=kind==='cargo'
+  const roof=regional?10.82:freight?5.44:5
+  const fanH=regional?.855:freight?1.12:1
+  const fanX=fanH/(regional?.8:freight?1.18:1)
   const pos=geometry.attributes.position
   const uv=new Float32Array(pos.count*2)
   function place(i,u,v){
@@ -802,16 +802,17 @@ export function serviceCoordinates44(geometry,part,offset=[0,0,0]){
   for(let i=0;i<pos.count;i++){
     const x=pos.getX(i)+offset[0],span=Math.abs(x),y=pos.getY(i)+offset[1],z=pos.getZ(i)+offset[2]
     const chord=(z+5.7-.565*span)/Math.max(.1,7.85-.373*span)
-    const tail=span/6.9
-    const aft=(z-11-4.96*tail)/(4.71-3.45*tail)
-    const radial=Math.hypot(span-5.78,y-1.96)
+    const tail=span/(regional?5.62:freight?7.34:6.9)
+    const aft=(z-(regional?13.86:freight?10.62:11)-(regional?2.68:freight?3.89:4.83)*tail)/
+      ((regional?3.88:freight?5.09:4.73)*(1-.722*tail))
+    const radial=Math.hypot((span-5.78)/fanX,(y-1.96)/fanH)
     if(part==='rudder'){
       const height=y/6.82
       place(i,3400+656*range((z-.019-2.25*height)/(2.34-1.55*height)),995-346*range(height))
-    }else if(part==='elevator'||(part==='static'&&inside(tail)&&y>=4.83&&y<=6.1&&z>=11&&inside(aft))){
+    }else if(part==='elevator'||(part==='static'&&inside(tail)&&y>=roof-.18&&y<=roof+1.12&&z>=10.61&&inside(aft))){
       place(i,2064+1268*tail,651+341*range(aft))
     }else if(part==='static'&&radial>=1.11&&radial<1.48&&z>=-6.01&&z<=-2.077){
-      place(i,1016+984*Math.atan2(span-5.78,1.96-y)/Math.PI,646+346*range((z+6)/3.93))
+      place(i,1016+984*Math.atan2((span-5.78)/fanX,(1.96-y)/fanH)/Math.PI,646+346*range((z+6)/3.93))
     }else if((part==='flap'&&y>2.86+.095*span-.227&&inside(chord))||part==='spoiler'||(part==='static'&&span>1.29&&span<17.46&&inside(chord)&&
         Math.abs(y-2.86-.095*span)<.202)){
       place(i,24+4048*range((span-1.3)/16.15),16+584*range(chord))

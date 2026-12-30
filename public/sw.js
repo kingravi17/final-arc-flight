@@ -1,4 +1,4 @@
-const version = 'final-arc-v33.14.1'
+const version = 'final-arc-v33.15.0'
 const shell = [
   '/',
   '/index.html',
@@ -105,6 +105,7 @@ const shell = [
   '/app.webmanifest',
   '/icon192.png',
   '/icon512.png',
+  '/aircraft51.js','/architecture51.js','/geography51.js',
   '/surface49.js','/currents49.js','/finish50.js','/range50.js','/roof50.js','/leh50.js','/lehScene50.js','/lehLots50.js',
   '/district48.js','/relief48.js','/linkRoads48.js','/horizonLook48.js',
   '/material47.js','/streetLook47.js','/shadow47.js','/massing47.js','/detailMesh47.js',
@@ -188,8 +189,8 @@ self.addEventListener('fetch', (e) => {
   const site =
     /^\/(groves|aerial|approach)46-[A-Z]{3}\.webp$/.test(u.pathname) ||
     u.pathname==='/distance48.webp' ||
-    /^\/(photo46|close47|land49|land50|life50)(-1)?\.webp$/.test(u.pathname) ||
-    /^\/(land50|life50)-4\.webp$/.test(u.pathname) ||
+    /^\/(photo46|close47|land49|land50|life50|alloy51)(-1)?\.webp$/.test(u.pathname) ||
+    /^\/(land50|life50|alloy51)-4\.webp$/.test(u.pathname) ||
     /^\/range50-[A-Z]{3}\.bin$/.test(u.pathname) ||
     /^\/elevation46-[A-Z]{3}\.bin$/.test(u.pathname) ||
     /^\/height46-[A-Z]{3}\.json$/.test(u.pathname) ||

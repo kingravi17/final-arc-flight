@@ -5,7 +5,7 @@ import * as T from './three.js'
 
 export function fighterWidth42(width,touch,memory,cap,preset,saveData){
   if(saveData||preset==='eco'||cap<2048||(memory&&memory<=2))return 1024
-  if(preset==='uhd'&&memory>4&&cap>=4096)return 4096
+  if((preset==='uhd'||preset==='balanced')&&memory>4&&cap>=4096)return 4096
   if(cap<4096||touch||width<980||(memory&&memory<=4))return 2048
   return 4096
 }

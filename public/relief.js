@@ -287,6 +287,8 @@ export function groundFinish42(c, material, runway = false, load = materialMap42
   return material
 }
 
+import {mappedDetail51} from './geography51.js'
+
 let grainImage
 export function geology(c, material, texture, cruise = false, skyMap) {
   const grit = grainImage
@@ -326,12 +328,12 @@ export function geology(c, material, texture, cruise = false, skyMap) {
       })
   grainImage = grit.image
   grit.colorSpace = ''
-  grit.anisotropy = cruise ? 1 : 2
+  grit.anisotropy = 1 // isotropic, channel-packed stochastic noise
   grit.wrapS = grit.wrapT = T.RepeatWrapping
   material.userData.grain = grit
   if (!cruise && material.map) {
     material.defines = { ...material.defines, ARC_AIRFIELD: 1 }
-    material.map.anisotropy = 6
+    material.map.anisotropy = c.geo?.photo38 ? 2 : 6
   }
   const maps = materialMaps(material, grit)
   // Reuse the four limestone reads and the rock sampler. The mapped airport
@@ -397,7 +399,9 @@ export function geology(c, material, texture, cruise = false, skyMap) {
       sample49+'varying float shadeAt49;uniform sampler2D arcMoraine;uniform float arcMoraineGain;uniform sampler2D arcInfield; uniform float arcInfieldReady;uniform sampler2D arcGrass;uniform float arcGrassReady,arcGrassPack,arcArid;uniform vec2 groundClimate44;uniform sampler2D arcCrops;uniform sampler2D arcGrain; uniform sampler2D arcRock; uniform float cutGain42; uniform sampler2D arcRelief; uniform vec3 arcOrigin,arcClimate; uniform vec4 arcParams; varying vec4 arcSurface; varying vec3 arcAxis;\n' +
       shader.fragmentShader.replace(
         '#include <color_fragment>',
-        `#include <color_fragment>
+        !cruise && material.defines?.FA_PHOTO38 && c.erosion42!==false
+          ? (material.userData.riverSky?'#define FA_FLOW51 1\n':'')+mappedDetail51
+          : `#include <color_fragment>
       vec2 st=arcSurface.xz;
       vec3 n=normalize(arcAxis);
       float alt=arcSurface.y+arcParams.x;
@@ -1868,6 +1872,9 @@ export function localDetail(c, scene, material, texture, mappedFields) {
         z = (iz - 3.5) * span
       const base = patchGrid(x, z, span, 20, false, sample, true)
       const tile = new T.Mesh(base, material)
+      // Opaque roofs, runway strips, the aircraft and treetops can reject
+      // hidden fragments before the comparatively heavy earth shader runs.
+      tile.renderOrder = 8
       scene.add(tile)
       cells.push({ x, z, base, tile, radius: 1360 })
     }

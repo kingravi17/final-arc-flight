@@ -1,3 +1,4 @@
+import {station51,frontage51} from './architecture51.js'
 import {lehScene50} from './lehScene50.js'
 import {composite38} from './survey38.js'
 import {city38} from './scene38.js'
@@ -1773,7 +1774,11 @@ export function landscape(
     const eave = height - vault
     if(!c.overflight && !serviceBay && area>1250 && z> -180 && z<a.len+180) {
       const face=hallFace37(pts,floor,eave)
-      if(face && safe(face.x,face.z,120))halls37.push(face)
+      if(face && safe(face.x,face.z,120)){
+        face.eave=eave
+        face.span51=frontage51(pts,face)
+        halls37.push(face)
+      }
     }
     if (!serviceBay) {
       const shape = new T.Shape(corners)
@@ -2015,6 +2020,7 @@ export function landscape(
     const signs=boards37(m,safe).filter(({x,z,floor})=>structures.roof(x,z)<=floor)
     for(const b of signs)occupied(b.x,b.z,b.width,1,Math.atan2(b.nx,-b.nz),true)
     addSigns37(c,scene,texture,boxes,structures,halls37,signs)
+    station51(c,scene,halls37,{safe,occupied,structures,contact:contacts.image.getContext('2d')})
   }
   function dryFoundation(x, z, w, d, angle) {
     const c = Math.cos(angle),

@@ -121,11 +121,11 @@ function init() {
   const canvas = document.createElement('canvas')
   const gl = canvas.getContext('webgl2', {
     alpha: false,
-    antialias: true,
+    antialias: false,
     powerPreference: 'high-performance',
   })
   if (!gl) throw Error('WebGL 2 unavailable')
-  engine = new T.WebGLRenderer({ canvas, context: gl, antialias: true })
+  engine = new T.WebGLRenderer({ canvas, context: gl, antialias: false })
   lens = makeLens(engine)
   reducedMotion = matchMedia('(prefers-reduced-motion: reduce)')
   canvas.id = 'viewport'
@@ -236,7 +236,7 @@ function build(c, key, preset) {
   clearLand()
   const scene = new T.Scene()
   terrainMaps.materialTier50(c,preset)
-  scene.userData.uhd44=preset==='uhd'
+  scene.userData.uhd44=preset==='uhd'||preset==='balanced'
   if (c.sortie?.scene) scene.userData.ops26 = c.sortie.scene(T,scene,c)
   const terrain = buildWorld(c, scene),
     profile = airframe(c),
@@ -451,6 +451,7 @@ export async function prepareFlight(c, f, preset, notify) {
     materialQuality42(preset)
     if (hall) { releaseScene(hall.scene); hall = null }
     clearLand()
+    lens.release()
     const [{makeCarrierView}] = await Promise.all([
       import('./carrierView.js'),
       import('./sky14.js').then(m => Promise.race([m.skyFor(c),new Promise(resolve=>setTimeout(resolve,900))])),
@@ -557,7 +558,7 @@ export function draw(
     if (!w || !h) return
     const aspect = w / h
     const budget = pixelBudget(w, h, devicePixelRatio, quality, view === 1 && !hero,
-      preset, !hero && mobileInput.matches && !(preset==='uhd' && navigator.deviceMemory>=8 && Math.min(screen.width,screen.height)>=720))
+      preset, !hero && mobileInput.matches && !((preset==='uhd'||preset==='balanced') && navigator.deviceMemory>=8 && Math.min(screen.width,screen.height)>=720))
     const W = Math.round(w * budget.display), H = Math.round(h * budget.display)
     const sceneW = Math.round(w * budget.world), sceneH = Math.round(h * budget.world)
     if (engine.domElement.width !== W || engine.domElement.height !== H)
@@ -565,10 +566,13 @@ export function draw(
     if (engine.domElement.hidden !== (hero || preflight))
       engine.domElement.hidden = hero || preflight
     if (c.carrier) {
-      engine.domElement.worldWidth = W
-      engine.domElement.worldHeight = H
+      const scaled = sceneW !== W || sceneH !== H
+      const composite = scaled ? lens.presentation(sceneW,sceneH,true) : null
+      if (engine.domElement.dataset.path !== 'deck') engine.domElement.dataset.path = 'deck'
+      engine.domElement.worldWidth = sceneW
+      engine.domElement.worldHeight = sceneH
       engine.setRenderTarget(null)
-      navalScene.draw(f,view,orbit,lift,w,h)
+      navalScene.draw(f,view,orbit,lift,w,h,composite)
       return
     }
     if (navalScene) clearDeck()

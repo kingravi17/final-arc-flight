@@ -1,0 +1,50 @@
+{
+  "version": "51.1",
+  "preview": false,
+  "source": {
+    "version": "51.1",
+    "source_size": 2048,
+    "device": "cuda:0",
+    "gpu": true,
+    "device_name": "Tesla T4",
+    "files": {
+      "alloypaint51.webp": "5c1738feece3a3c3fd66aebfbfd126c885e5e63a5110afc17d8e74d4f0b6ee97",
+      "alloydata51.webp": "dd9710ea9b4235494da497cc114f859c40e131279234c0e8c744ec86287fe601",
+      "alloylit51.webp": "341fb8699ec7b4e297750b748086f45b5b4d6f33fe41448a1e61a0b059011971"
+    },
+    "cycles": "4.5.6 Cycles CUDA / 4096 / 262144 quads / 6 samples",
+    "elapsed": 49.46,
+    "source_sha256": "e5b577795117fec43a7eec337c182b992755505c69039f812a8c9e2a3a3ff6d0",
+    "kernel_version": 1
+  },
+  "panels": [
+    "paint",
+    "brushed",
+    "rubber",
+    "aluminium"
+  ],
+  "packer_sha256": "22ce559d4e5242c0ffb744e1df3d8bed66f25b6855588eed5a58dce77d356071",
+  "outputs": [
+    {
+      "file": "alloy51-4.webp",
+      "size": 4096,
+      "bytes": 2805100,
+      "quality": 93,
+      "sha256": "b978c1df88b97efdcbb4ea73d193cef575d5cf88bd523dcec77367093a3daf11"
+    },
+    {
+      "file": "alloy51.webp",
+      "size": 2048,
+      "bytes": 498358,
+      "quality": 93,
+      "sha256": "e90f46def758048de62a7db09ebf8265ff0d42ef6bedf69459cc8fee77a9fd6e"
+    },
+    {
+      "file": "alloy51-1.webp",
+      "size": 1024,
+      "bytes": 137002,
+      "quality": 93,
+      "sha256": "a58293fa5560b7c6ba085d6af399ece78650709c97de9df595ab7903ae398566"
+    }
+  ]
+}

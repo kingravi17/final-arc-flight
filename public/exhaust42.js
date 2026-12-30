@@ -14,10 +14,11 @@ export function exhaustPower42(c,f,side){
 // reflected sky as the wing. Only visible on the full player model.
 export function hotSection42(jet){
   const pos=[],tints=[],step=Math.PI/24
+  const [sx,sy]=jet.userData.radial51??[1,1]
   const color=new T.Color()
   for(const side of [-1,1]){
     const x=side*5.78
-    const ring=(a,r,d)=>[x+r*Math.cos(a),1.96+r*Math.sin(a),d]
+    const ring=(a,r,d)=>[x+sx*r*Math.cos(a),1.96+sy*r*Math.sin(a),d]
     const face=(a,b,c,d,paint,gain)=>{
       color.setHex(paint).multiplyScalar(gain)
       for(const v of [a,b,c,c,b,d]){

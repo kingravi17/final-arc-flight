@@ -1,4 +1,5 @@
 import * as T from './three.js'
+import {coat51,stabilizer51,fold51,nacelle51,aero51,actuators51} from './aircraft51.js'
 import {finish49} from './surface49.js'
 import {
   fleetPaint42, tailSkin42, finMesh42, finPoint42, pearl42, riverSkin42, riverWing42, riverCowl42,
@@ -197,6 +198,16 @@ function hull(profile, full, kit, finish) {
     }
   }
   if (kit) {
+    // Correct the section ratio before the simulator applies each family's
+    // span and length. The aft-cone join and fin retain their common datum.
+    const wide=kit.kind==='cargo'?1.095:kit.kind==='regional'?.82:1
+    if(wide!==1)for(let i=0;i<pos.length;i+=3){
+      const k=1+(wide-1)*Math.max(0,Math.min(1,(12.5-pos[i+2])/4.5))
+      pos[i+1]=4+(pos[i+1]-4)*k
+      norm[i+1]/=k
+      const mag=Math.hypot(norm[i],norm[i+1],norm[i+2])
+      norm[i]/=mag;norm[i+1]/=mag;norm[i+2]/=mag
+    }
     // The pressure shell occupies the upper 43/64 of the shared sheet.
     for (let i = 1; i < uv.length; i += 2) uv[i] = 1 - (1 - uv[i]) * 43 / 64
     finMesh42(pos, norm, uv, index)
@@ -262,6 +273,9 @@ export function airliner(profile, c, preset) {
     twilight = ['Dawn', 'Dusk'].includes(c?.time)
   const cabin = night ? 1 : twilight ? 0.35 : 0
   const kit = full ? fleetPaint42(profile, c, preset) : null
+  const wide51=kit?.kind==='cargo'?1.095:kit?.kind==='regional'?.82:1
+  const radial51=kit?.kind==='cargo'?1.12:kit?.kind==='regional'?.855:1
+  const rim51=kit?radial51/(profile.span||1):1
   const paintBody = metalwork(kit)
   if (kit) {
     paintBody.envMapIntensity = 0.94
@@ -292,8 +306,8 @@ export function airliner(profile, c, preset) {
   if (full) {
     const a = new T.SphereGeometry(0.126, 12, 6)
       .scale(1, 0.84, 1.08)
-      .translate(0, 6.047, -2.85)
-    const b = new T.SphereGeometry(0.105, 10, 6).translate(0, 1.963, -1.17)
+      .translate(0, 4+2.047*wide51, -2.85)
+    const b = new T.SphereGeometry(0.105, 10, 6).translate(0, 4-2.037*wide51, -1.17)
     beacon = new T.Mesh(
       mergeGeometries([a, b]),
       new T.MeshBasicMaterial({ color: 0xc52611, toneMapped: false }),
@@ -315,13 +329,26 @@ export function airliner(profile, c, preset) {
     jet.userData.skinWidth44 = kit.width
   }
   if (beacon) jet.add(beacon)
+  jet.userData.radial51=[rim51,radial51]
   let output = parts
+  // Mark by construction group, never by a distance test. A cowl, its
+  // stencil and its hardware must be transformed together without bending
+  // a nearby slat or stretching an unrelated part of the landing gear.
+  function resize51(first,x,y,sx,sy){
+    if(sx===1&&sy===1)return
+    for(let k=first;k<parts.length;k++)parts[k].translate(-x,-y,0).scale(sx,sy,1).translate(x,y,0)
+  }
   const white = kit ? kit.pearl : 0xe6edf2,
     navy = kit ? kit.navy : profile.tail,
     red = kit ? kit.aqua : profile.color,
     steel = 0x8598aa,
     black = 0x172131
   const rudder = []
+  function mark51(id,draw) {
+    const k=parts.length
+    draw()
+    for(let j=k;j<parts.length;j++)parts[j].userData.motion51=id
+  }
   function paint(g, col, x = 0, y = 0, z = 0) {
     if (g.index) {
       const indexed = g
@@ -371,7 +398,7 @@ export function airliner(profile, c, preset) {
     paint(g, c)
   }
   function shell(x, y, rings, c) {
-    const segments = kit?.width === 4096 ? 42 : full ? 36 : 20
+    const segments = kit?.width === 4096 ? 36 : full ? 28 : 20
     for (let j = 1; j < rings.length; j++) {
       const [z1, a, h1 = 0] = rings[j - 1],
         [z2, b, h2 = 0] = rings[j]
@@ -398,13 +425,14 @@ export function airliner(profile, c, preset) {
       paint(g, Array.isArray(c) ? c[j - 1] : c, x, y, (z1 + z2) / 2)
     }
   }
-  jet.add(hull(profile, full, kit,full?finish49(c):0))
+  const shell51=hull(profile,full,kit,full?finish49(c):0)
+  jet.add(shell51)
   // Antennae, dorsal fairing and auxiliary exhaust.
   paint(
     new T.SphereGeometry(1, 16, 8).scale(0.44, 0.21, 1.31),
     white,
     0,
-    6.015,
+    4+2.015*wide51,
     2,
   )
   paint(
@@ -416,6 +444,7 @@ export function airliner(profile, c, preset) {
   )
   if (kit) riverApu42(shell, skin)
   for (const s of [-1, 1]) {
+    const glass51=parts.length
     skin(
       steel,
       [0.04 * s, 5.99, -9],
@@ -498,9 +527,10 @@ export function airliner(profile, c, preset) {
         }
       }
     }
+    resize51(glass51,0,4,1,wide51)
     // The wing-body fairing blends the wing box into the lower fuselage.
     paint(
-      new T.SphereGeometry(1, 20, 10).scale(0.89, 0.49, 5.52),
+      new T.SphereGeometry(1, 16, 7).scale(1.01, 0.564, 5.98),
       0x8797a5,
       s * 1.63,
       2.76,
@@ -691,7 +721,7 @@ export function airliner(profile, c, preset) {
       const pt = at(x, 0.316, 0.033)
       paint(new T.CylinderGeometry(0.102, 0.102, 0.012, 10), grey, ...pt)
     }
-    if (kit) riverWing42(s, at, skin, steel, kit)
+    if (kit) {riverWing42(s, at, skin, steel, kit);aero51(kit,s,at,skin,mark51)}
     else {
       skin(
         navy,
@@ -708,57 +738,7 @@ export function airliner(profile, c, preset) {
         [18.06 * s, 6.5, 6.12],
       )
     }
-    // Swept stabiliser. The two elevators pivot around their own hinge lines.
-    const root = [0, 5, 11],
-      tip = [s * 6.9, 5.97, 15.96]
-    const base = [0, 5, 14.38],
-      outer = [s * 6.9, 5.98, 16.8]
-    const mid = [0, 5.18, 11.84],
-      edge = [s * 6.9, 6.03, 16.16]
-    skin(steel, root, tip, edge, mid)
-    skin(white, mid, edge, outer, base)
-    skin(0x8095a8, root, tip, [s * 6.9, 5.91, 16.8], [0, 4.84, 14.38])
-    skin(steel, base, outer, [s * 6.9, 5.91, 16.8], [0, 4.84, 14.38])
-    const elevator = new T.BufferGeometry()
-    const corner = [s * 6.9, 0.98, 2.46],
-      rear = [s * 6.9, 0.96, 2.84]
-    elevator.setAttribute(
-      'position',
-      new T.Float32BufferAttribute(
-        [
-          0,
-          0,
-          0.04,
-          ...corner,
-          ...rear,
-          0,
-          0,
-          0.04,
-          ...rear,
-          0,
-          -0.03,
-          1.33,
-          0,
-          -0.16,
-          0.04,
-          ...rear,
-          ...corner,
-          0,
-          -0.16,
-          0.04,
-          0,
-          -0.03,
-          1.33,
-          ...rear,
-        ],
-        3,
-      ),
-    )
-    elevator.computeVertexNormals()
-    const vane = new T.Mesh(elevator, panelCoat)
-    vane.position.set(...base)
-    jet.add(vane)
-    elevators.push([vane, new T.Vector3(6.9, s * 0.98, s * 2.42).normalize()])
+    stabilizer51(kit,s,T,skin,steel,white,panelCoat,jet,elevators)
     // Slat joints and access seams are baked into the single airframe mesh.
     for (const station of [3.15, 5.1, 7.4, 9.45, 11.45, 13.5, 15.6]) {
       skin(
@@ -776,21 +756,6 @@ export function airliner(profile, c, preset) {
         at(17.43, line, 0.031),
         at(17.43, line + 0.009, 0.032),
         at(2, line + 0.009, 0.032),
-      )
-    }
-    // Stabiliser trim and access joints track the swept hinge.
-    for (const station of [0.37, 0.61, 0.83]) {
-      const pt = (a, b) => [
-        s * 6.9 * a,
-        5.18 + 0.85 * a + b * (0.01 - 0.06 * a) + 0.009,
-        11.84 + 4.32 * a + b * (2.54 - 1.9 * a),
-      ]
-      skin(
-        grey,
-        pt(station, 0),
-        pt(station + 0.007, 0),
-        pt(station + 0.007, 0.86),
-        pt(station, 0.86),
       )
     }
     // Solid vertical stabiliser and hinged rudder. Both sides taper from
@@ -877,8 +842,9 @@ export function airliner(profile, c, preset) {
       )
     // Recessed swept fan, rolled intake lip and core exhaust.
     const ex = s * 5.78
-    if (kit) riverMount42(ex, skin)
+    if (kit) riverMount42(ex, skin,radial51)
     else box(ex, 2.96, -2.41, 0.48, 1.34, 3.55, steel)
+    const start51=parts.length
     const cowl = [
       [-5.26, 0.008],
       [-5.26, 1.16],
@@ -930,7 +896,10 @@ export function airliner(profile, c, preset) {
       ],
       [0x566875, alloy, steel, black, steel, 0x5b6671],
     )
-    if (kit) riverCowl42(ex, skin, shell, kit)
+    if (kit) {
+      riverCowl42(ex, skin, shell, kit)
+      nacelle51(ex,kit,skin,mark51)
+    }
     if (full) {
       for (const side of [-1, 1]) {
         const x = ex + side * 1.441
@@ -949,6 +918,7 @@ export function airliner(profile, c, preset) {
           [x, 1.985, -4.208],
         )
       }
+      resize51(start51,ex,1.96,rim51,radial51)
       // White sealed beam landing and taxi lamps at the wing roots.
       const lamp = at(3.72, 0, -0.12)
       paint(
@@ -959,8 +929,9 @@ export function airliner(profile, c, preset) {
     }
     const blades = []
     const q = (radius, a, d) => [Math.cos(a) * radius, Math.sin(a) * radius, d]
-    const sector = (2 * Math.PI) / 24
-    for (let i = 0; i < 24; i++) {
+    const bladeCount=kit?.kind==='regional'?20:kit?.kind==='cargo'?26:24
+    const sector = (2 * Math.PI) / bladeCount
+    for (let i = 0; i < bladeCount; i++) {
       const a = i * sector
       const root = q(0.204, a, 0),
         root2 = q(0.224, a + 0.135, 0.074)
@@ -988,7 +959,7 @@ export function airliner(profile, c, preset) {
     rotor.computeVertexNormals()
     let fanGeometry = rotor
     if (kit) {
-      const spinner = new T.SphereGeometry(1, 24, 12)
+      const spinner = new T.SphereGeometry(1, 18, 7)
         .scale(0.32, 0.32, 0.36)
         .translate(0, 0, -0.009)
       const cap = spinner.toNonIndexed()
@@ -1000,6 +971,17 @@ export function airliner(profile, c, preset) {
     }
     const fan = new T.Mesh(fanGeometry, fanCoat)
     fan.position.set(ex, 1.96, -5.443)
+    if(radial51!==1){
+      // Left-multiply the blade rotation by the ring scale. Reversing
+      // the order would make a round fan pulse as it spins.
+      const transform=new T.Matrix4().makeScale(rim51,radial51,1)
+      fan.matrixAutoUpdate=false
+      fan.userData.align51=()=>{
+        fan.matrix.makeRotationZ(fan.rotation.z).premultiply(transform).setPosition(fan.position)
+        fan.matrixWorldNeedsUpdate=true
+      }
+      fan.userData.align51()
+    }
     fans.push(fan)
     jet.add(fan)
     if (!kit) paint(
@@ -1052,67 +1034,27 @@ export function airliner(profile, c, preset) {
         skin(d===s?white:grey,p(2.73,-.44),p(2.73,.42),p(1.58,.37),p(1.42,-.22),p(1.51,-.34))
       }
     }else box(2.86 * s, 1.88, 0, 0.37, 0.82, 0.39, black)
-    for (const x of [2.56 * s, 3.16 * s, 0.23 * s]) {
-      const main = Math.abs(x) > 1,
-        r = main ? 0.63 : 0.405,
-        z = main ? 0 : -14.4
-      paint(
-        kit && kit.width>=2048 ? tyre44(r,main ? .43 : .29) :
-        new T.CylinderGeometry(r, r, main ? 0.43 : 0.29, 18).rotateZ(
-          Math.PI / 2,
-        ),
-        0x11151a,
-        x,
-        r,
-        z,
-      )
-      paint(
-        new T.CylinderGeometry(
-          r * 0.49,
-          r * 0.49,
-          main ? 0.46 : 0.32,
-          14,
-        ).rotateZ(Math.PI / 2),
-        grey,
-        x,
-        r,
-        z,
-      )
-      if (full) {
-        paint(
-          new T.CylinderGeometry(
-            r * 0.375,
-            r * 0.375,
-            main ? 0.476 : 0.337,
-            18,
-          ).rotateZ(Math.PI / 2),
-          black,
-          x,
-          r,
-          z,
-        )
-        paint(
-          new T.CylinderGeometry(
-            r * 0.201,
-            r * 0.201,
-            main ? 0.49 : 0.352,
-            14,
-          ).rotateZ(Math.PI / 2),
-          alloy,
-          x,
-          r,
-          z,
-        )
-        for (const side of [-1, 1])
-          paint(
-            new T.CylinderGeometry(r * 0.67, r * 0.67, 0.018, 18).rotateZ(
-              Math.PI / 2,
-            ),
-            0x272a31,
-            x + side * (main ? 0.212 : 0.142),
-            r,
-            z,
-          )
+    const freight=kit?.kind==='cargo'
+    if(freight){
+      // Twin-axle bogie beneath the taller airframe.
+      box(2.86*s,.63,0,.18,.19,1.59,steel)
+      for(const z of [-.735,.735])
+        paint(new T.CylinderGeometry(.114,.114,1.01,8).rotateZ(Math.PI/2),steel,2.86*s,.63,z)
+    }
+    for (const x of [2.56 * s, 3.16 * s, .23 * s]) {
+      const main=Math.abs(x)>1,r=main?.63:.405,w=main?.43:.29
+      const resolution=kit&&kit.width>=2048&&main?16:12
+      for(const z of main?(freight?[-.735,.735]:[0]):[-14.4]){
+        paint(tyre44(r,w,resolution),0x11151a,x,r,z)
+        // Machined rim, shadowed brake disk and central axle cap.
+        for(const [ratio,width,paintCode] of [[.58,1.019,grey],[.435,1.037,black],[.196,1.085,alloy]]){
+          const n=ratio>.45?12:8
+          paint(new T.CylinderGeometry(r*ratio,r*ratio,w*width,n).rotateZ(Math.PI/2),paintCode,x,r,z)
+        }
+        for(let j=0;j<6&&full;j++){
+          const a=j*Math.PI/3,point=(a,k)=>[x+Math.sign(x)*w*.527,r+r*k*Math.sin(a),z+r*k*Math.cos(a)]
+          skin(steel,point(a,.19),point(a+.23,.437),point(a+.47,.437),point(a+.19,.19))
+        }
       }
     }
     output = parts
@@ -1131,6 +1073,7 @@ export function airliner(profile, c, preset) {
   jet.add(gear)
   wheels.forEach((p) => p.dispose())
   const geom = mergeGeometries(parts)
+  const move51=actuators51(geom,parts),fold=fold51(gear)
   // Cool ambient shading under the fuselage and nacelles, baked once.
   const positions = geom.attributes.position,
     tints = geom.attributes.color
@@ -1162,6 +1105,7 @@ export function airliner(profile, c, preset) {
     ...spoilers.map(([m])=>[m,'spoiler']),
     ...elevators.map(([m])=>[m,'elevator'])
   ])
+  if(kit)coat51(c,preset,[[shell51.material,'hull'],[paintBody,'structure'],[panelCoat,'panel']])
   jet.traverse((mesh) => {
     if (!mesh.isMesh || mesh.material.isMeshBasicMaterial) return
     mesh.castShadow = full
@@ -1177,7 +1121,8 @@ export function airliner(profile, c, preset) {
         flash ? 0.071 : 0.008,
         0.002,
       )
-      beacon.scale.x = beacon.scale.z = flash ? 1.6 : 1
+      // Keep both lamps fixed to the skin even during a double flash.
+      beacon.scale.x = flash ? 1.46 : 1
     }
     const elevatorAngle = -Math.min(
       0.38,
@@ -1189,9 +1134,8 @@ export function airliner(profile, c, preset) {
       yawAxis,
       -Math.max(-0.42, Math.min(0.42, (f.slip || 0) * 0.045)),
     )
-    gear.scale.y = f.gear
-    gear.position.y = 2.68 * (1 - f.gear)
-    gear.visible = f.gear > 0.04
+    fold(f.gear)
+    move51(f)
     for (const fan of fans) {
       const failed = !!f.engineAt32 && !!f.rightOut32 === (fan.position.x > 0)
       if (failed || f.fuelOut || (c?.sortie?.powerOut && !c?.hudson)) {
@@ -1214,6 +1158,7 @@ export function airliner(profile, c, preset) {
         fan.userData.time42 = null
         fan.rotation.z = f.sector === 1 ? f.t * 16 : f.fan || 0
       }
+      fan.userData.align51?.()
     }
     for (const [mesh, points, side, setTravel] of tabs) {
       const deflection = side ? 0.16 - side * (f.stickX || 0) * 0.64 : (f.flaps || 0)
@@ -1238,7 +1183,11 @@ export function airliner(profile, c, preset) {
       : 0
     for (const [p, axis, side] of spoilers)
       p.quaternion.setFromAxisAngle(axis, -side * liftDump)
-    for (const l of lamps) l.scale.setScalar(f.t % 1.13 < 0.09 ? 2.5 : 1)
+    for (const l of lamps) {
+      const t=(f.t||0)%1.13,flash=t<.052||(t>.141&&t<.193)
+      l.scale.setScalar(flash?1.91:1)
+      l.material.color.setHex(flash?0xf9fdff:l.position.x>0?0x35ffad:0xff1c20)
+    }
   }
   return jet
 }
@@ -1252,7 +1201,7 @@ function fitService44(kit,body,controls,parts){
   const width=kit.width,key=kit.kind+':'+width
   for(const [mesh,part] of parts){
     const offset=part==='rudder'?[0,0,0]:mesh.position.toArray()
-    const uv=serviceCoordinates44(mesh.geometry,part,offset)
+    const uv=serviceCoordinates44(mesh.geometry,part,offset,kit.kind)
     mesh.geometry.setAttribute('uv',new T.BufferAttribute(uv,2))
     mesh.userData.surface44=part
   }
@@ -1332,11 +1281,11 @@ function flap44(at,l,r){
 
 // Continuous rounded sidewalls and two recessed tread channels. Reuse the
 // original axle and rim meshes so touchdown still meets y=0 exactly.
-function tyre44(radius,width){
-  const segments=20,position=[],index=[]
+function tyre44(radius,width,segments){
+  const position=[],index=[]
   const profile=[
-    [.47,-1],[.77,-1],[.93,-.90],[1,-.63],[1,-.3],[.966,-.21],
-    [1,-.14],[1,.14],[.966,.21],[1,.3],[1,.63],[.93,.90],[.77,1],[.47,1]
+    [.54,-1],[.89,-.97],[1,-.67],[1,-.32],[.955,-.225],[1,-.156],
+    [1,.156],[.955,.225],[1,.32],[1,.67],[.89,.97],[.54,1]
   ]
   for(let j=0;j<profile.length;j++){
     const [r,x]=profile[j]

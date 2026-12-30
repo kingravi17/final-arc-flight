@@ -290,13 +290,19 @@ export function fly(c, exit, finish, journal, held = {}) {
       }
     }
     if (stats) {
-      const separate = webgl && screen.dataset.path === 'lens' &&
+      const separate = webgl && (screen.dataset.path === 'lens' || screen.dataset.path === 'deck') &&
         screen.worldWidth && screen.worldWidth !== screen.width
       const detail = document.createElement('span')
       detail.style.display = 'block'
-      detail.textContent = (separate ? 'Scene ' + screen.worldWidth + '×' + screen.worldHeight + ' · ' : '') +
+      detail.textContent = (separate ? '3D scene ' + screen.worldWidth + '×' + screen.worldHeight + ' · ' : '') +
         'p95 ' + stats.p95 + ' ms'
       report.append(detail)
+      if(sampler.mode==='uhd' && fps<50 && mode.querySelector('[value="balanced"]')){
+        const hint=document.createElement('span')
+        hint.style.display='block'
+        hint.textContent='For smoother flight, try 4K output · Adaptive.'
+        report.append(hint)
+      }
     }
   }
   function engage(on) {

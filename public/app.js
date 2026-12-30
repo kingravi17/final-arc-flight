@@ -136,12 +136,13 @@ function page(html, root = false) {
   endHub?.()
   endHub = null
   main.hidden = false
-  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.14.1</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
+  main.innerHTML = `<header><button class="brand" id="home">${icon('logo')}FINAL ARC <small class="v3">V33.15.0</small></button><div class="headerActions20"><button id="trainingButton" aria-label="Controls and text size" title="Controls and text size"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h6M13 6h8M3 12h11M18 12h3M3 18h2M9 18h12"/><circle cx="11" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="7" cy="18" r="2"/></svg><span>Controls</span></button><button class="plain" id="back">${root ? icon('book') + 'How to fly' : '← Home'}</button></div></header>${root ? html : `<article class="pad narrow">${html}</article>`}`
   const graphics = $('#renderMode')
   if (graphics && !graphics.querySelector('[value="uhd"]') &&
       (!matchMedia('(pointer: coarse)').matches || (navigator.deviceMemory>=8 && Math.min(screen.width,screen.height)>=720)) && (navigator.deviceMemory || 8)>4 &&
       !navigator.connection?.saveData) {
-    graphics.add(new Option('UHD · up to 4K (GPU intensive)', 'uhd'))
+    graphics.add(new Option('4K output · Adaptive (targets 60 fps)', 'balanced'))
+    graphics.add(new Option('Native 4K · Fixed (GPU intensive)', 'uhd'))
   }
   $('#trainingButton').onclick = training
   const seatChoice = main.querySelector('select#seat,select#command,select#op26View,select#energyView,select#examSeat,select#view28')
@@ -197,6 +198,21 @@ function page(html, root = false) {
           localStorage.setItem(key, box.value)
         } catch {}
       }
+    }
+    const picker = setup.querySelector('#flightGraphics')
+    if (picker?.querySelector('[value="balanced"]')) {
+      const note = document.createElement('p')
+      note.id = 'resolution51'
+      picker.setAttribute('aria-describedby', note.id)
+      picker.closest('label').after(note)
+      const explain = () => {
+        note.hidden = !['balanced','uhd'].includes(picker.value)
+        note.textContent = picker.value === 'balanced'
+          ? 'Adaptive renders the scene at up to 1080p and scales it to 4K. The cockpit stays at output resolution. Pause to check FPS and scene size.'
+          : 'Fixed draws the full 4K scene every frame. If flight feels slow, choose 4K output · Adaptive.'
+      }
+      picker.addEventListener('change',explain)
+      explain()
     }
   }
   $('#home').onclick = home
@@ -806,7 +822,7 @@ async function launch(c) {
     let preset = 'auto'
     try {
       preset = localStorage.getItem('arc.renderMode') || 'auto'
-      if(preset==='uhd' && !$('#renderMode').querySelector('[value="uhd"]')) preset='auto'
+      if((preset==='uhd'||preset==='balanced') && !$('#renderMode').querySelector('[value="uhd"]')) preset='auto'
     } catch {}
     const gameModules = Promise.all([
       import('./render.js'),
@@ -1243,7 +1259,7 @@ if (updates) {
       reg.update().catch(() => {})
       // The initial page can have loaded before the worker claimed it.
       updates.ready
-        .then(() => caches.open('final-arc-v33.14.1'))
+        .then(() => caches.open('final-arc-v33.15.0'))
         .then(async (cache) => {
           const today = daily()
           for (const path of [

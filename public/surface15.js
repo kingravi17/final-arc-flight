@@ -163,7 +163,7 @@ export function sourceTier45(){
 // resolution in Cycles. A missing HD WebP falls back to the normal tier.
 const ultra50=new WeakSet()
 export function materialTier50(c,preset){
-  if(preset==='uhd'&&sourceTier45()===2048&&c.erosion42!==false)ultra50.add(c)
+  if((preset==='uhd'||preset==='balanced')&&sourceTier45()===2048&&c.erosion42!==false)ultra50.add(c)
   else ultra50.delete(c)
 }
 export function sheetName50(c,base){return ultra50.has(c)?base+'-4':base}

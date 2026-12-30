@@ -286,6 +286,37 @@ export function makeLens(renderer) {
   scene.add(quad)
   const clip = new T.Matrix4()
   const project42=plumeProjector42()
+  // The colour and depth filters run at the world's sampling rate.
+  // One bilinear sample with a softened cubic footprint then presents to
+  // the display. No previous frame to ghost, no blur applied to instruments.
+  const display = stage(`
+    uniform sampler2D frame51;
+    uniform vec2 texel51;
+    varying vec2 coord;
+    void main(){
+      vec2 at = coord / texel51 - .5;
+      vec2 s = fract(at);
+      vec2 edge = s * (1. - s) * (2. * s - 1.);
+      gl_FragColor = texture2D(frame51, coord + .57 * edge * texel51);
+      #include <colorspace_fragment>
+    }`)
+  display.uniforms = {frame51:v(null),texel51:v(new T.Vector2())}
+  const screen = {
+    target:null,
+    present(){
+      quad.material = display
+      renderer.render(scene,camera)
+    },
+  }
+  function presentation(w,h,depthBuffer=false){
+    const prev=screen.target
+    if(prev && prev.width===w && prev.height===h && prev.depthBuffer===depthBuffer) return screen
+    prev?.dispose()
+    screen.target=new T.WebGLRenderTarget(w,h,{depthBuffer,colorSpace:T.SRGBColorSpace})
+    display.uniforms.frame51.value=screen.target.texture
+    display.uniforms.texel51.value.set(1/w,1/h)
+    return screen
+  }
   let beauty,
     air,
     lastT,
@@ -294,6 +325,8 @@ export function makeLens(renderer) {
     failed = false,
     lastMode = ''
   function release() {
+    screen.target?.dispose()
+    screen.target=display.uniforms.frame51.value=null
     beauty?.dispose()
     air?.dispose()
     beauty = air = null
@@ -334,6 +367,11 @@ export function makeLens(renderer) {
     try {
       if (preset !== 'eco') {
         targets(4, 4, preset === 'cinema' || preset === 'high' || preset === 'uhd')
+        if (preset === 'balanced') {
+          quad.material = display
+          pending.push(renderer.compileAsync(scene,camera))
+          renderer.setRenderTarget(presentation(4,4).target)
+        }
         quad.material = cameraFX
         pending.push(renderer.compileAsync(scene, camera))
         quad.material = haze
@@ -382,7 +420,7 @@ export function makeLens(renderer) {
       const smooth =
         cam === lastCamera && view === lastView && dt > 0 && dt < 0.13
       // Avoid the 12 extra reprojection taps during fast banks on a phone.
-      const stable = view === 1 || media?.matches || handheld
+      const stable = view === 1 || media?.matches || handheld || preset === 'balanced'
       u.groundDetail47.value=!hero&&c.geo?.twin44&&c.sector!==1&&quality>=.86?(handheld?.93:1):0
       const survey47=c.city45&&preset!=='cinema'
       u.shutter.value =
@@ -425,8 +463,13 @@ export function makeLens(renderer) {
       renderer.setRenderTarget(air)
       renderer.render(scene, camera)
       quad.material = cameraFX
-      renderer.setRenderTarget(null)
+      const screen51 = preset === 'balanced' ? presentation(w,h) : null
+      renderer.setRenderTarget(screen51?.target??null)
       renderer.render(scene, camera)
+      if(screen51){
+        renderer.setRenderTarget(null)
+        screen51.present()
+      }
       u.oldClip.value.copy(clip)
       lastT = f.t
       lastView = view
@@ -441,5 +484,5 @@ export function makeLens(renderer) {
       return 'direct'
     }
   }
-  return { render, release, precompile }
+  return { render, release, precompile, presentation }
 }

@@ -38,7 +38,16 @@ function plan47(ring,x,z,sign,area,high,style,region,budget,share){
   const radial=4*n+(convex?0:2)
   let kind,cost
   if(eligible){
-    if((tower||high>10&&bay)&&roll>.72&&inside>3.5&&budget>=radial-2*n){
+    // A clerestory saw, stepped residential wing and offset penthouse all use
+    // the same surveyed envelope. Debit the exact extra triangles up front.
+    const profile=fract(seed*811.379)
+    if(strip&&industrial&&high>=5.2&&long>18&&inside>4&&profile<.38&&budget>=16){
+      kind='saw';cost=16
+    }else if(strip&&!industrial&&high>6.4&&inside>4&&long>14&&profile<(tower?.19:.26)&&budget>=24){
+      kind='wing';cost=24
+    }else if(tower&&high>=30&&inside>4&&profile>.79&&budget>=radial+2*n){
+      kind='lantern';cost=radial+2*n
+    }else if((tower||high>10&&bay)&&roll>.72&&inside>3.5&&budget>=radial-2*n){
       kind='crown';cost=radial-2*n
     }else if(tower&&high>=44&&inside>5.2&&bias>.47&&budget>=radial+4*n){
       kind='tiers';cost=radial+4*n
@@ -162,7 +171,74 @@ export function massing47(streams,ring,sign,x,z,ground,low,area,high,style,plot,
     }
     if(!deck50||radius>deck50[3])deck50=[u,v,ground+h,radius]
   }
-  if(kind==='mono'){
+  if(kind==='wing'){
+    // Cut a corner out of the upper floors. The top section consists of
+    // two adjoining quads and the lower deck gets the complementary notch.
+    // Both winding orders share the same edges and have no overlapping roofs.
+    full=high-Math.min(high*.47,high<12?3.05:high*(.19+.27*bias))
+    const start=(edge+Math.floor(choice*4))%4
+    const inner=ring.map(a=>lerp(a,{x,y:z},.09+.12*choice))
+    const [a,b,c,d]=[0,1,2,3].map(i=>inner[(start+i)%4])
+    const t=.35+.29*bias,u=.31+.29*choice
+    const e=lerp(b,c,t),f=lerp(a,d,t),g=lerp(f,e,u),j=lerp(d,c,u)
+    const top=[a,b,e,g,j,d]
+    function slab(p,y,finish){
+      const i=vertices.length/3
+      for(const pt of p)deckVertex(pt,y,0,1,0,finish)
+      quad(i)
+    }
+    for(let i=0;i<4;i++){
+      const k=(i+1)%4
+      wall(ring[i],ring[k],bottom,full,full)
+      slab([ring[i],ring[k],inner[k],inner[i]],full,terrace)
+    }
+    for(let i=0;i<6;i++){
+      const face=i===2||i===3?1+seed:style
+      wall(top[i],top[(i+1)%6],full,high,high,0,0,sign,face)
+    }
+    slab([a,b,e,f],high,style)
+    slab([f,g,j,d],high,style)
+    slab([g,e,c,j],full,terrace)
+    stand([a,b,e,f],high)
+    stand([f,g,j,d],high)
+  }else if(kind==='saw'){
+    // Three asymmetric northlight bays. Vertical glazing faces the low end
+    // of the next roof pitch. The structural height remains the ridge line.
+    const start=(edge+(choice>.5?3:1))%4
+    const [a,b,c,d]=[0,1,2,3].map(i=>ring[(start+i)%4])
+    const run=span(a,b),rear=span(c,d)
+    full=high-Math.min(high*.21,inside*.36,2.57)
+    wall(d,a,bottom,full,full)
+    wall(b,c,bottom,high,high)
+    for(let k=0;k<3;k++){
+      const l=k/3,r=(k+1)/3
+      const p=lerp(a,b,l),q=lerp(a,b,r),s=lerp(d,c,r),t=lerp(d,c,l)
+      wall(p,q,bottom,full,high,l*run,run)
+      wall(s,t,bottom,high,full,(1-r)*rear,rear)
+      pitch(p,q,s,full,high,high)
+      pitch(p,s,t,full,high,full)
+      if(k<2)wall(q,s,full,high,high,0,0,sign,1+seed)
+    }
+  }else if(kind==='lantern'){
+    // Inset glass floor with a second, weathered metal sloping cap.
+    const center=convex?lerp({x,y:z},ring[edge],.24):{x,y:z}
+    const neck=ring.map(p=>lerp(center,p,.66+.21*choice))
+    const crown=ring.map(p=>lerp(center,p,.36+.17*bias))
+    const line=high-Math.min(inside*.34,high*.067,4.2)
+    full=line-Math.min(high*.13,5.7)
+    for(let i=0;i<n;i++){
+      const j=(i+1)%n
+      wall(ring[i],ring[j],bottom,full,full)
+      const k=vertices.length/3
+      for(const p of [ring[i],ring[j],neck[j],neck[i]])deckVertex(p,full,0,1,0,terrace)
+      quad(k)
+      wall(neck[i],neck[j],full,line,line,0,0,sign,1+seed)
+      pitch(neck[i],neck[j],crown[j],line,line,high,2+seed)
+      pitch(neck[i],crown[j],crown[i],line,high,high,2+seed)
+    }
+    cap(crown,high)
+    stand(crown,high)
+  }else if(kind==='mono'){
     // A single planar fall, even on a skewed lot. No added triangles.
     const dir=bias>.5?1:-1
     const rise=Math.min(.25*high,1.9,inside*.55)

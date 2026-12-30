@@ -12,13 +12,14 @@ try{
  for(const code of ids){
   const id=code.slice(0,3),wide=code.includes('wide'),mobile=wide||code.includes('phone'),landing=code.includes('land')
   const native=code.includes('native')&&!mobile
-  const uhd=native||code.includes('uhd')&&!mobile
-  const page=await browser.newPage({viewport:uhd?{width:3840,height:2160}:wide?{width:844,height:390}:mobile?{width:390,height:844}:{width:1280,height:720},
+  const adaptive=code.includes('adaptive')&&!mobile
+  const uhd=native||adaptive||code.includes('uhd')&&!mobile
+  const page=await browser.newPage({viewport:uhd?{width:3840,height:2160}:code.includes('fullhd')?{width:1920,height:1080}:wide?{width:844,height:390}:mobile?{width:390,height:844}:{width:1280,height:720},
     deviceScaleFactor:mobile?2:1,isMobile:mobile,hasTouch:mobile,serviceWorkers:'block'})
   await page.route('**/*',route=>route.request().method()==='GET'&&route.request().url().startsWith(origin+'/')?route.continue():route.abort())
   await page.addInitScript(()=>{
     localStorage.setItem('arc-audio','off')
-    window.upload49=[];window.life50=[]
+    window.upload49=[];window.life50=[];window.alloy51=[]
     const gl=WebGL2RenderingContext.prototype
     for(const method of ['texSubImage2D','texImage2D']){
       const upload=gl[method]
@@ -26,6 +27,7 @@ try{
         const img=args.at(-1)
         if(/\/land50(-1|-4)?\.webp$/.test(img?.src))window.upload49.push(img.naturalWidth)
         if(/\/life50(-1|-4)?\.webp$/.test(img?.src))window.life50.push(img.naturalWidth)
+        if(/\/alloy51(-1|-4)?\.webp$/.test(img?.src))window.alloy51.push(img.naturalWidth)
         return upload.apply(this,args)
       }
     }
@@ -49,7 +51,7 @@ try{
   assert.equal(await page.locator('#airport option:checked').innerText().then(s=>s.slice(0,3)),id)
   if(uhd){
     await page.locator('.preflight summary').click()
-    await page.selectOption('#flightGraphics',native?'uhd':'high')
+    await page.selectOption('#flightGraphics',adaptive?'balanced':native?'uhd':'high')
     await page.locator('.preflight summary').click()
   }
   if(code.includes('straight'))await page.selectOption('#entry50','straight')
@@ -102,11 +104,20 @@ try{
       const first=tiles.size
       // Count actual finished main scene draws too. A browser may deliver
       // animation callbacks even if the game skipped its render that frame.
-      const {intervals,draws}=await page.evaluate(async()=>{
+      const {intervals,draws,delayed}=await page.evaluate(async()=>{
         const {Scene}=await import('/three.js')
         const previous=Scene.prototype.onAfterRender
         const canvas=document.querySelector('#viewport')
         let draws=0,started=false
+        const delayed=[]
+        const observer=PerformanceObserver.supportedEntryTypes.includes('long-animation-frame')?new PerformanceObserver(list=>{
+          for(const frame of list.getEntries()){
+            if(delayed.length>=6)break
+            const heavy=Array.from(frame.scripts||[]).sort((a,b)=>b.duration-a.duration)[0]
+            delayed.push([Math.round(frame.startTime), Math.round(frame.duration),heavy?.sourceURL?.split('/').pop(),heavy?.sourceFunctionName,Math.round(heavy?.duration||0)])
+          }
+        }):null
+        observer?.observe({type:'long-animation-frame'})
         Scene.prototype.onAfterRender=function(renderer,...args){
           if(started&&renderer.domElement===canvas&&!renderer.getRenderTarget())draws++
           return previous.call(this,renderer,...args)
@@ -117,13 +128,14 @@ try{
             function sample(t){
               started=true
               f.push(t)
-              if(t-f[0]>=20000)resolve({draws,intervals:f.slice(1).map((x,i)=>x-f[i])})
+              if(t-f[0]>=20000)resolve({draws,delayed,intervals:f.slice(1).map((x,i)=>x-f[i])})
               else requestAnimationFrame(sample)
             }
             requestAnimationFrame(sample)
           })
-        }finally{Scene.prototype.onAfterRender=previous}
+        }finally{observer?.disconnect();Scene.prototype.onAfterRender=previous}
       })
+      if(delayed.length)console.log('long frames [ms, span, script, fn, cost]',JSON.stringify(delayed))
       const fps=1000*intervals.length/intervals.reduce((v,n)=>v+n,0)
       intervals.sort((a,b)=>a-b)
       console.log('20 s',JSON.stringify({draws,renderFps:+(fps*draws/intervals.length).toFixed(1),fps:+fps.toFixed(1),p95:+intervals[Math.floor(intervals.length*.95)].toFixed(2),
@@ -149,7 +161,9 @@ try{
   const dimensions=await page.locator('#viewport').evaluate(c=>[c.worldWidth,c.worldHeight,c.getContext('webgl2').getError()])
   console.log(code,'world and GL',dimensions)
   assert.equal(dimensions[2],0)
-  if(uhd)assert.deepEqual(dimensions.slice(0,2),[3840,2160])
+  if(uhd)assert.deepEqual(await page.locator('#viewport').evaluate(c=>[c.width,c.height]),[3840,2160])
+  if(uhd&&!adaptive)assert.deepEqual(dimensions.slice(0,2),[3840,2160])
+  if(adaptive)assert.ok(dimensions[0]<3840&&dimensions[0]>0)
   await page.locator('#pause').click()
   const report=await page.locator('#frameReport').innerText()
   console.log(code,'pause',report)
@@ -158,10 +172,14 @@ try{
   assert.equal(bakes.size,1)
   const atlases=await page.evaluate(()=>window.upload49)
   console.log(code,'Uploaded surface widths',atlases)
-  assert.ok(atlases.includes(mobile?1024:native?4096:2048))
-  assert.ok((await page.evaluate(()=>window.life50)).includes(mobile?1024:native?4096:2048))
+  if(adaptive)assert.match(report,/scene \d+×\d+/i)
+  const alloys=await page.evaluate(()=>window.alloy51)
+  console.log(code,'Alloy uploads',alloys)
+  if(!code.includes('legacy'))assert.ok(alloys.includes(mobile?1024:(native||adaptive)?4096:2048))
+  assert.ok(atlases.includes(mobile?1024:(native||adaptive)?4096:2048))
+  assert.ok((await page.evaluate(()=>window.life50)).includes(mobile?1024:(native||adaptive)?4096:2048))
   assert.equal(close.size,1)
-  assert.deepEqual([...surface49],[mobile?'/land50-1.webp':native?'/land50-4.webp':'/land50.webp'])
+  assert.deepEqual([...surface49],[mobile?'/land50-1.webp':(native||adaptive)?'/land50-4.webp':'/land50.webp'])
   assert.equal(distance.size,1,'Kaggle and Blender distant atlas request')
   assert.equal(await page.locator('#viewport').getAttribute('data-path'),'lens')
   assert.deepEqual(errors,[])

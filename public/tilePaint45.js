@@ -1,3 +1,4 @@
+import {bounds44,contains44} from './twin44.js'
 // A streamed tile is painted in runway metres, including the registration
 // offset. An ImageBitmap arrives upright, with UV (0,0) at the NW corner.
 import {layPhoto46} from './mapLayer46.js'
@@ -122,36 +123,133 @@ function substrate47(g,n,b,dry,light,seed,photo){
   g.putImageData(img,0,0)
 }
 
-// Small bands of paving follow the real facade rather than an axis-aligned
-// lot. Only the outward edge receives a band, leaving mapped courts open.
-function paving47(g,buildings,light,seed,photo){
-  const colors=[[129,131,126],[183,171,148],[98,99,93],[116,123,90]]
-  g.globalAlpha=photo?.37:.55
-  for(let group=0;group<4;group++){
-    let count=0
-    g.fillStyle=tint(colors[group],light)
-    g.beginPath()
-    for(const [area,,p,,,,meta] of buildings){
-      if(area<55||meta?.base>1.5)continue
-      const value=hash(Math.round(p[0]),Math.round(p[1]),seed)
-      if((value*4|0)!==group)continue
-      let k=0,j=0,span=0,sign=0
-      for(let i=0,u=p.length-2;i<p.length;u=i,i+=2){
-        const x=p[i]-p[u],z=p[i+1]-p[u+1],r=x*x+z*z
-        sign+=p[u]*p[i+1]-p[i]*p[u+1]
-        if(r>span){k=u;j=i;span=r}
+// Compose access courts and planting beds before the worker draws the road
+// ribbons. Every pad follows an exterior wall, with no overhead road, bridge
+// or building created from an inferred use. Keep native aerials intact.
+export function yards51(g,buildings,roads,land,light,seed,photo,phone=false){
+  const bin=46,key=(x,z)=>Math.floor(x/bin)+Math.floor(z/bin)*65536
+  const network=new Map(),shore=[]
+  for(const [kind,p] of land)if(kind==='water'||kind==='reservoir'||kind==='wetland')shore.push([p,...bounds44(p)])
+  // Index only local carriageways. A road is looked up near each frontage
+  // once, irrespective of the number of colour passes on the worker canvas.
+  for(const [width,p] of roads){
+    if(width<2)continue
+    for(let j=2;j<p.length;j+=2){
+      const x=p[j-2],z=p[j-1],u=p[j],v=p[j+1]
+      const dx=u-x,dz=v-z,len=dx*dx+dz*dz
+      if(len<1)continue
+      const seg=[x,z,dx,dz,len,width*.5]
+      const steps=Math.ceil(Math.sqrt(len)/(bin*.62))
+      if(steps>150)continue
+      let prev
+      for(let i=0;i<=steps;i++){
+        const k=key(x+dx*i/steps,z+dz*i/steps)
+        if(k===prev)continue
+        prev=k
+        const row=network.get(k)
+        if(row){if(row.length<30)row.push(seg)}
+        else network.set(k,[seg])
       }
-      if(span<36)continue
-      const scale=(sign>0?1:-1)*(3.8+3.6*(value*4-group))/Math.sqrt(span)
-      const dx=(p[j+1]-p[k+1])*scale,dz=(p[k]-p[j])*scale
-      g.moveTo(p[k],p[k+1]);g.lineTo(p[j],p[j+1])
-      g.lineTo(p[j]+dx,p[j+1]+dz);g.lineTo(p[k]+dx,p[k+1]+dz)
-      g.closePath()
-      if(++count%64===0){g.fill();g.beginPath()}
+    }
+  }
+  const palette=[[137,140,136],[186,173,151],[98,105,115],[135,106,81],
+    [81,108,63],[45,63,39],[203,199,182],[70,70,65],[220,211,183]]
+  const layers=palette.map(()=>[])
+  const limit=phone?820:1460
+  let yards=0,serviced=0,planted=0
+  for(const [area,h,p,,,,meta] of buildings){
+    if(yards>=limit)break
+    if(area<52||meta?.base>1.5||p.length<6||p.length>180)continue
+    let winding=0,span=0,k=0,t=0
+    for(let i=0,j=p.length-2;i<p.length;j=i,i+=2){
+      const dx=p[i]-p[j],dz=p[i+1]-p[j+1],len=dx*dx+dz*dz
+      winding+=p[j]*p[i+1]-p[i]*p[j+1]
+      if(len>span){k=j;t=i;span=len}
+    }
+    if(!winding||span<39||span>92000)continue
+    const w=Math.sqrt(span),cs=(p[t]-p[k])/w,sn=(p[t+1]-p[k+1])/w
+    const x=p[k],z=p[k+1],u=(x+p[t])*.5,v=(z+p[t+1])*.5
+    const nx=sn*Math.sign(winding),nz=-cs*Math.sign(winding)
+    const value=hash(Math.round(u),Math.round(v),seed)
+    // Keep every driveway on the near side of the kerb. With no nearby
+    // road, use a modest enclosed court independent of the public network.
+    let kerb=Infinity
+    // The query centre is 9 m out. The four adjoining nearest bins cover
+    // ±23 m, enough for the full kerb search without scanning a 3×3 area.
+    const root=key(u+nx*9-bin*.5,v+nz*9-bin*.5)
+    for(let j=0;j<2;j++)for(let i=0;i<2;i++){
+      const near=network.get(root+i+j*65536)
+      if(!near)continue
+      for(let s=0;s<near.length;s++){
+        const road=near[s]
+        const a=u-road[0],b=v-road[1],f=clamp((a*road[2]+b*road[3])/road[4],0,1)
+        const dx=f*road[2]-a,dz=f*road[3]-b
+        const along=Math.abs(dx*cs+dz*sn),across=dx*nx+dz*nz
+        if(across<=0||across>25||along>Math.min(8,across*.89))continue
+        kerb=Math.min(kerb,across-road[5]-.7)
+      }
+    }
+    const yard=kerb<19,industrial=area>480||['warehouse','industrial','retail'].includes(meta?.use)
+    const depth=Math.min(kerb,yard?(industrial?14:10):3.8+value*3.1)
+    if(depth<2.1)continue
+    const X=u+depth*nx,Z=v+depth*nz
+    if(contains44(p,X,Z))continue
+    let flooded=false
+    for(const [q,l,b,r,s] of shore){
+      if(X<l-w||X>r+w||Z<b-w||Z>s+w)continue
+      if(contains44(q,X,Z)||contains44(q,X+cs*w*.48,Z+sn*w*.48)||contains44(q,X-cs*w*.48,Z-sn*w*.48)){
+        flooded=true;break
+      }
+    }
+    if(flooded)continue
+    function patch(layer,i,j,l,r){
+      if(j<=i||r<=l)return
+      layers[layer].push(x+i*cs+l*nx,z+i*sn+l*nz,x+j*cs+l*nx,z+j*sn+l*nz,
+        x+j*cs+r*nx,z+j*sn+r*nz,x+i*cs+r*nx,z+i*sn+r*nz)
+    }
+    const leaf=!industrial&&h<40&&value<.62
+    patch(industrial?2:value>.8?3:value>.45?0:1,.08,w-.08,0,depth)
+    patch(7,0,w,0,Math.min(1.23,.27*depth))
+    if(leaf){
+      const size=Math.min(w*.38,7),d=depth-.32
+      patch(4,.52,size,1.1,d)
+      patch(5,.49,size,.52,1.32)
+      if(value>.24)patch(4,w-size,w-.49,.91,d)
+      if(w>12)patch(6,w*.47,w*.61,.14,depth)
+      planted++
+    }else if(industrial&&yard&&depth>5&&w>16){
+      // Recessed service courts use lane markings aligned to the facade.
+      const n=Math.min(7,Math.floor(w/4.6))
+      for(let i=1;i<n;i++){
+        const o=i*w/n
+        patch(8,o-.33,o+.33,1.4,depth*.87)
+      }
+    }else if(value>.55){
+      const b=.24+.53*hash(Math.trunc(x),Math.trunc(z),seed+177)
+      patch(7,w*b-.43,w*b+.43,.52,depth)
+    }
+    if(yard){
+      patch(6,.1,w-.1,depth-.64,depth)
+      serviced++
+    }
+    yards++
+  }
+  // No per-house save/restore, texture transfer or extra render pass.
+  for(let k=0;k<layers.length;k++){
+    const p=layers[k]
+    if(!p.length)continue
+    g.fillStyle=tint(palette[k],light)
+    g.globalAlpha=k===7?.48:k>5?.72:photo?.53:.72
+    g.beginPath()
+    for(let i=0;i<p.length;i+=8){
+      g.moveTo(p[i],p[i+1]);g.lineTo(p[i+2],p[i+3])
+      g.lineTo(p[i+4],p[i+5]);g.lineTo(p[i+6],p[i+7]);g.closePath()
+      if((i&511)===504){g.fill();g.beginPath()}
     }
     g.fill()
   }
   g.globalAlpha=1
+  return {yards,serviced,planted}
 }
 
 function fields(g,n,b,land,dry,light,seed,outer,photo,options){
@@ -251,7 +349,7 @@ export function paint45(data,corners,options={}){
   if(outer&&!night&&n>=640)substrate47(g,n,b,dry,light,seed,options.photo)
   if(!night)layPhoto46(g,n,options,corners)
   g.setTransform(...b.matrix)
-  if(outer&&!ortho&&!night&&n>=768)paving47(g,buildings,light,seed,options.photo)
+  if(!ortho&&n>=768&&buildings.length)yards51(g,buildings,lanes,land,light,seed,options.photo,phone)
   fields(g,n,b,land,dry,light,seed,outer&&!ortho,options.photo||ortho,options)
   const trees=data.crowns46
   if(lanes.length||trees?.length){

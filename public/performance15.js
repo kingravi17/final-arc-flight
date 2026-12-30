@@ -15,6 +15,13 @@ export function pixelBudget(w, h, dpr, quality, cockpit, preset, phone) {
   // UHD is explicitly selected. Fitting the buffer to a UHD rectangle also gives a
   // cleaner runway centreline on a 1080p desktop. Bound both dimensions
   // so an ultrawide display cannot exceed the texture budget.
+  if (preset === 'balanced' && !phone) {
+    // Present at 4K with independent geometry, depth and atmosphere targets.
+    // Keep an upper limit on the *area* even for very wide aspect ratios.
+    const display = Math.min(3840 / Math.max(w,h), 2160 / Math.min(w,h))
+    const world = Math.min(display, Math.sqrt(2073600 / (w*h)) * quality)
+    return {display,world}
+  }
   if (preset === 'uhd' && !phone) {
     const scale = Math.min(3840/Math.max(w,h), 2160/Math.min(w,h))
     return {display:scale,world:scale}
@@ -23,7 +30,7 @@ export function pixelBudget(w, h, dpr, quality, cockpit, preset, phone) {
     const native=Math.min(dpr,3840/Math.max(w,h),2160/Math.min(w,h))
     return {display:native,world:native}
   }
-  const mobile = phone && preset === 'auto' && Math.min(w, h) <= 1024
+  const mobile = phone && (preset === 'auto' || preset === 'balanced') && Math.min(w, h) <= 1024
   const original = renderScale(w, h, dpr, quality, cockpit && preset !== 'eco')
   if (!mobile) return { display: original, world: original }
   const budget = Math.sqrt(600000 / (w * h))
@@ -60,7 +67,7 @@ export function meter(initial) {
     stalled = false
   }
   function select(next) {
-    mode = ['eco', 'high', 'cinema', 'uhd'].includes(next) ? next : 'auto'
+    mode = ['eco', 'high', 'cinema', 'uhd', 'balanced'].includes(next) ? next : 'auto'
     scale =
       mode === 'eco'
         ? 0.72
@@ -95,7 +102,8 @@ export function meter(initial) {
       if (dt <= 0 || dt > 3000) reset()
       frames.push(time)
       while (frames.length > 2 && frames[1] < time - 3000) frames.shift()
-      if (mode !== 'auto' || frames.length < 2) return
+      const adaptive = mode === 'balanced'
+      if ((!adaptive && mode !== 'auto') || frames.length < 2) return
       // Keep real timestamps for the FPS readout. Ignore one isolated stall
       // per window, then count repeated slow frames at a bounded cost.
       if (dt > 120 && !stalled) {
@@ -105,7 +113,7 @@ export function meter(initial) {
       }
       elapsed += Math.min(dt, 60)
       count++
-      if (count < 36 && elapsed < 1000) return
+      if (count < (adaptive ? 28 : 36) && elapsed < (adaptive ? 650 : 1000)) return
       const average = elapsed / count
       // A locked 30 Hz display cannot present 60 frames by downscaling.
       // A single delayed callback shortens the next interval by the
@@ -115,10 +123,15 @@ export function meter(initial) {
         for (let i = frames.length - 18; i < frames.length; i++)
           if (Math.abs(frames[i] - frames[i - 1] - 1000 / 30) < 1.35) locked++
       const capped = locked >= 16
-      if (average > 19.6 && !capped) scale = Math.max(0.64, scale - 0.12)
-      smooth = average < 17.8 || capped ? smooth + 1 : 0
-      if (smooth >= 5 && scale < 1) {
-        scale = Math.min(1, scale + 0.12)
+      if (adaptive && average > 18.3) {
+        // 30 fps can be vsync falling back to every other refresh. Probe
+        // a lower workload before deciding that the display itself is capped.
+        const drop = average > 24 ? .18 : .09
+        scale = Math.max(.55, +(scale-drop).toFixed(2))
+      } else if (!adaptive && average > 19.6 && !capped) scale = Math.max(0.64, scale - 0.12)
+      smooth = average < (adaptive ? 16.98 : 17.8) || (!adaptive && capped) ? smooth + 1 : 0
+      if (smooth >= (adaptive ? 10 : 5) && scale < 1) {
+        scale = Math.min(1, scale + (adaptive ? 0.09 : 0.12))
         smooth = 0
       }
       elapsed = count = 0

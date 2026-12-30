@@ -424,6 +424,53 @@ export function modelTexture46(){
   }
   return film46
 }
+// Local recess and gallery pass. Use the same measured extent as the
+// interior shader. The light-facing edge of each bay stays on the sunward
+// side regardless of map winding and follows dawn/dusk azimuth.
+export const bays51=`
+  if(!top&&type<5.&&distance48<970.&&blur<1.63&&local41.z>3.4&&id41.x>4.){
+    float regional51=fract(seed*89.36);
+    vec2 span51=vec2(local41.z,id41.x);
+    vec2 unit51=type==1.?vec2(2.02,3.87):type==2.?vec2(9.5,5.):vec2(3.25+seed,3.14+.36*regional51);
+    vec2 rate51=max(vec2(1.),floor(span51/unit51+.45))/span51;
+    vec2 cell51=p*rate51;
+    vec2 aa51=pixel48*rate51;
+    float clear51=(1.-smoothstep(.14,.66,max(aa51.x,aa51.y)))*(1.-smoothstep(540.,970.,distance48));
+    float y51=smoothstep(.0,3.6,p.y);
+    float lip51=stripe48(cell51.y-.91,.128,aa51.y);
+    float level51=stripe48(cell51.y-.055,.084,aa51.y);
+    float bay51=stripe48(cell51.x-.5,type==1.?.84:.63,aa51.x);
+    float blade51=stripe48(cell51.x,.078,aa51.x);
+    float faceSun51=max(0.,dot(face41,sun41));
+    float side51=dot(vec2(face41.z,-face41.x),sun41.xz);
+    float oblique51=clamp(side51/(.37+faceSun51),-1.,1.);
+    float reveal51=stripe48(cell51.x+.105*oblique51,.15*abs(oblique51)+.04,aa51.x);
+    float shade51=max(.46*lip51,.38*reveal51)*y51;
+    float spine51=stripe48((cell51.x+regional51)/4.,.177,aa51.x*.25);
+    float setback51=smoothstep(.45,.58,regional51)*spine51*step(12.,span51.x);
+    float corner51=1.-smoothstep(.18,.7+blur,min(p.x,span51.x-p.x));
+    float daylight51=clear51*(1.-night41);
+    vec3 edge51=mix(vec3(.57,.52,.42),vec3(.225,.236,.239),fract(seed*213.4));
+    float ornament51=type==2.?.24:type==1.?.42:.76;
+    finish*=1.-daylight51*(shade51*(.65+.48*faceSun51)+.28*setback51);
+    float bands51=max(level51,(regional51<.31||type==1.)?blade51:corner51);
+    finish=mix(finish,edge51*(.72+.39*faceSun51),bands51*ornament51*daylight51*y51);
+    // Exposure rolls off towards the pavement. Recessed shop glazing and
+    // independent door lights avoid a bright horizontal seam at night.
+    float door51=(1.-smoothstep(2.52,3.06+blur,p.y))*bay51;
+    float doorKind51=step(.53,fract(seed*56.7))*step(8.,span51.x);
+    float sill51=1.-smoothstep(.068,.26+blur,abs(p.y-3.19));
+    if(type!=2.&&doorKind51>.0){
+      vec3 tint51=regional51<.34?vec3(.105,.202,.18):regional51<.7?vec3(.29,.098,.048):vec3(.105,.142,.193);
+      float lit51=step(.46,faHash(vec2(floor(cell51.x),floor(seed*175.))));
+      vec3 foyer51=mix(vec3(.046,.063,.079),vec3(.82,.495,.21),lit51*night41);
+      finish=mix(finish,foyer51,door51*clear51*.81);
+      finish=mix(finish,tint51*(1.-.69*night41),sill51*clear51*.93);
+    }
+    finish*=1.-.31*(1.-y51)*daylight51;
+  }
+`
+
 export function mappedMaterial41(c,sky){
   const kit=cityKit(c.a.id),night=c.time==='Night'
   const material=night?new T.MeshBasicMaterial():new T.MeshLambertMaterial()
@@ -679,6 +726,7 @@ export function mappedMaterial41(c,sky){
         finish=distant;
       }
       ${facade50}
+      ${bays51}
       diffuseColor.rgb=finish;
     `)
   }

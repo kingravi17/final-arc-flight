@@ -1,6 +1,7 @@
 // Deck coordinates are metres relative to the stern. Positive Z in the
 // flight model is bow-wards (negative WebGL Z); Y=0 is the mean deck.
 import * as T from './three.js'
+import {coat51} from './aircraft51.js'
 import {bind50} from './finish50.js'
 import {finish49} from './surface49.js'
 import {advanceTide49,tide49,flow49,glint49} from './currents49.js'
@@ -42,7 +43,7 @@ function mesh(group, geometry, material, x = 0, y = 0, z = 0) {
   group.add(m)
   return m
 }
-function batch(group, unlit = false) {
+function batch(group, unlit = false, airframe = false) {
   // Pack the small solid parts into one vertex-colour draw. Analytic smooth
   // normals survive on cylinders and ellipsoids, with flat normals on plates.
   const p = [],
@@ -79,11 +80,12 @@ function batch(group, unlit = false) {
     push(new T.BoxGeometry(w, h, l).rotateY(rot).translate(x, y, z), col)
   }
   function oval(x, y, z, w, h, l, col) {
-    push(new T.SphereGeometry(1, 16, 9).scale(w, h, l).translate(x, y, z), col)
+    const low=airframe&&Math.max(w,h,l)<.6
+    push(new T.SphereGeometry(1, low?10:16, low?6:9).scale(w, h, l).translate(x, y, z), col)
   }
   function rod(a, b, r, col, r2 = r, k = 8) {
     const vec = new T.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2])
-    const g = new T.CylinderGeometry(r2, r, vec.length(), k)
+    const g = new T.CylinderGeometry(r2, r, vec.length(), k, 1, airframe&&r<.044)
     g.applyQuaternion(
       new T.Quaternion().setFromUnitVectors(unit, vec.normalize()),
     )
@@ -307,12 +309,11 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure, cap, pr
     deckMap: { value: deck.material.map },
     recovery: { value: new T.Vector3() },
     weather: { value: ocean.wave },
-    control: { value: new T.Vector4() },
   }
   const meshVS = `
    varying vec3 A,P,N,C;
    varying vec2 panel;
-   uniform vec4 control; uniform vec2 engines42;
+   uniform vec2 engines42;
    void main(){
      A=position;
      vec3 q=position;
@@ -328,18 +329,8 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure, cap, pr
            q.xy+=rim42*aperture42*smoothstep(4.69,5.19,q.z);
          }
        }
-       // Flaperon differential and pitch stabilator. Parked jets keep their surfaces neutral.
-       if(length(modelMatrix[0].xyz)>.97){
-         float width=abs(q.x);
-         if(width>1.57&&width<4.36&&q.z>3.80&&q.y>1.70&&q.y<1.96)
-            q.y+=control.y*(q.z-3.8)*.29;
-         if(width>4.61&&q.z>2.7&&q.y<2.26&&q.y>1.98)
-            q.y+=sign(q.x)*control.x*(q.z-2.7)*.48;
-         if(q.y>2.49&&width>1.11&&width<2.12&&q.z>3.39)
-            q.x+=control.z*max(0.,q.z-3.39)*.46;
-         if(width<=.47&&q.z>1.70&&q.z<1.85&&q.y>2.8)
-            q.y+=control.w*1.01;
-       }
+       // Stabilators, rudders and wing panels use rigid hinges in
+       // fighterRig. The same deformed mesh now casts their shadows.
        panel=mix(position.xz,vec2(position.y*1.11,position.z),step(.69,abs(normal.x)))*.197;
      #else
        panel=uv;
@@ -397,6 +388,7 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure, cap, pr
   `,
     true,
   )
+  coat51(c,preset,[[body.material,'fighter']],cap)
   // Parked models keep the original low-cost materials.
   canopy.material = material(
     'Reflective visor',
@@ -498,12 +490,6 @@ function navalFinish(body, canopy, deck, ocean, occlusion, c, structure, cap, pr
       uniforms.thrust.value=Math.max(0,a,b)
       uniforms.weather.value = ocean.wave
       uniforms.recovery.value.set(f.x, f.h, -f.z)
-      uniforms.control.value.set(
-        f.stickX ?? T.MathUtils.clamp((f.rollRate || 0) / 40, -1, 1),
-        f.stickY ?? T.MathUtils.clamp((f.pitchRate || 0) / 14, -1, 1),
-        f.rudder ?? 0,
-        f.spoiler ?? 0,
-      )
     },
     dispose() {
       paint?.dispose()
@@ -797,7 +783,11 @@ function fighterRig(body, hinges) {
     let changed = false
     for (const hinge of hinges) {
       const { key, start, end, pivot, axis, angle } = hinge
-      const setting = T.MathUtils.clamp(f[key] ?? 1, 0, 1)
+      // Stick and pedal commands are signed. Gear and flap extension
+      // remain in [0,1]. Ignore noise below a twentieth of a degree.
+      const setting = typeof key==='function' ?
+        1-Math.round(T.MathUtils.clamp(key(f),-1,1)*720)/720 :
+        T.MathUtils.clamp(f[key] ?? 1, 0, 1)
       if (hinge.last === setting) continue
       hinge.last = setting
       changed = true
@@ -825,9 +815,21 @@ function fighterRig(body, hinges) {
 function fighter(scene, halo, c) {
   const jet = new T.Group()
   scene.add(jet)
-  const parts = batch(jet),
+  const parts = batch(jet,false,true),
     { box, oval, quad, rod, push } = parts
   const hinges = []
+  const roll51=f=>f.stickX??T.MathUtils.clamp((f.rollRate||0)/40,-1,1)
+  const pitch51=f=>f.stickY??T.MathUtils.clamp((f.pitchRate||0)/14,-1,1)
+  // Build a closed, tapered control surface in the existing body batch.
+  function leaf51(points,offset,top,wall){
+    const under=points.map((p,i)=>p.map((x,k)=>x+offset[k]*(i<2?1:.47)))
+    quad(...points,top)
+    quad(...under.slice().reverse(),wall)
+    for(let i=0;i<4;i++){
+      const j=(i+1)%4
+      quad(points[i],points[j],under[j],under[i],i===2?top:wall)
+    }
+  }
   function hinge(key, start, pivot, axis, angle) {
     hinges.push({
       key, start, end: parts.count(), last: 1,
@@ -906,17 +908,24 @@ function fighter(scene, halo, c) {
   oval(0, 3.33, -5.31, 0.186, 0.106, 0.125, 0x101d22)
   oval(0, 3.21, -5.35, 0.095, 0.086, 0.115, 0x404944)
   // Dorsal speed brake, hinged at the front behind the canopy.
-  quad(
+  const brake51=parts.count()
+  leaf51([
     [-0.41, 3.1, -0.09],
     [0.41, 3.1, -0.09],
     [0.46, 2.86, 1.81],
     [-0.46, 2.86, 1.81],
-    0x7a898f,
-  )
+  ],[0,-.067,0],0x7a898f,dark)
   for (const side of [-1, 1]) {
     const x = side * 0.39
     rod([x, 3.104, -0.09], [x, 2.871, 1.81], 0.019, edge, 0.019, 4)
   }
+  for(let k=0;k<3;k++){
+    const z=.59+.292*k,y=3.091-(z+.09)*.126
+    quad([-.26,y,z],[.26,y,z],[.26,y-.012,z+.091],[-.26,y-.012,z+.091],0x30404c)
+  }
+  hinge(f=>f.spoiler??0,brake51,[0,3.1,-.09],[1,0,0],-46)
+  // Recess under the raised panel, kept clear of the closed silhouette.
+  quad([-.393,3.015,0],[.393,3.015,0],[.351,2.781,1.71],[-.351,2.781,1.71],dark)
   for (const z of [-5.98, -4.05]) {
     const r = Math.sqrt(1 - ((z + 5.22) / 2.07) ** 2)
     for (let i = 0; i < 10; i++) {
@@ -925,7 +934,7 @@ function fighter(scene, halo, c) {
         2.75 + 0.855 * r * Math.sin((j * PI) / 10),
         z,
       ]
-      rod(pt(i), pt(i + 1), 0.031, edge)
+      rod(pt(i), pt(i + 1), 0.031, edge,.031,5)
     }
   }
   oval(0, 2.83, -2.13, 0.5, 0.36, 2.85, skin)
@@ -945,7 +954,19 @@ function fighter(scene, halo, c) {
       skin,
       x,
     )
-    oval(x, 1.74, -4.42, 0.44, 0.42, 0.08, 0x13212c)
+    // Rolled lips narrow into two separate recessed compressor faces.
+    const inlet=(j,r,z)=>{
+      const a=j*Math.PI/10
+      return [x+Math.cos(a)*.45*r,1.75+Math.sin(a)*.42*r,z]
+    }
+    for(let i=0;i<20;i++){
+      quad(inlet(i,1,-4.42),inlet(i+1,1,-4.42),inlet(i+1,1.028,-4.49),inlet(i,1.028,-4.49),metal)
+      quad(inlet(i,1.028,-4.49),inlet(i+1,1.028,-4.49),inlet(i+1,.907,-4.49),inlet(i,.907,-4.49),edge)
+      quad(inlet(i,.907,-4.49),inlet(i+1,.907,-4.49),inlet(i+1,.83,-4.07),inlet(i,.83,-4.07),0x182532)
+      quad(inlet(i,.16,-4.12),inlet(i+.43,.831,-4.11),inlet(i+1.45,.831,-4.06),inlet(i+1,.16,-4.07),
+        i%2?0x4a5661:0x263340)
+    }
+    rod([x,1.75,-4.2],[x,1.75,-4.05],.02,edge,.09,10)
     turbine42(parts,x)
     const glow = new T.Sprite(
       new T.SpriteMaterial({
@@ -1005,21 +1026,22 @@ function fighter(scene, halo, c) {
       edge,
     )
     const flap = parts.count()
-    wing(
+    leaf51([
       [1.5, 2.34, 1.94],
       [4.61, 2.26, 2.45],
       [4.51, 1.98, 2.97],
       [1.54, 1.91, 2.78],
-      edge,
-    )
+    ].map(([u,v,w])=>[s*u,v,w]),[0,-.081,0],edge,dark)
     hinge('flaps', flap, [s * 1.5, 2.34, 1.94], [3.11, -s * 0.08, s * 0.51], -26.5)
-    wing(
+    const aileron=parts.count()
+    leaf51([
       [4.66, 2.26, 2.45],
       [6.45, 2.21, 2.72],
       [6.45, 2.13, 3.05],
       [4.65, 2.09, 2.98],
-      metal,
-    )
+    ].map(([u,v,w])=>[s*u,v,w]),[0,-.062,0],metal,dark)
+    hinge(roll51,aileron,[4.66*s,2.26,2.45],[1.79,-.05*s,.27*s],-31*s)
+    const slat=parts.count()
     wing(
       [1.23, 2.36, -2.1],
       [6.45, 2.24, 1.54],
@@ -1027,6 +1049,8 @@ function fighter(scene, halo, c) {
       [1.2, 2.36, -1.72],
       metal,
     )
+    wing([1.23,2.36,-2.1],[6.45,2.24,1.54],[6.45,2.17,1.46],[1.23,2.22,-2.34],edge)
+    hinge(f=>f.flaps??1,slat,[s*1.2,2.36,-1.72],[5.25,-.12*s,3.38*s],-18)
     wing(
       [5.58, 2.263, 0.972],
       [5.77, 2.26, 1.1],
@@ -1091,53 +1115,36 @@ function fighter(scene, halo, c) {
         rod(pt(j), pt(j + 1), 0.022, 0x5e7082, 0.022, 4)
       }
     }
-    // Canted twin stabilisers, squadron cap and segmented rudder.
-    wing(
-      [1.16, 1.9, 2.85],
-      [4.25, 1.84, 4.52],
-      [4.05, 1.82, 5.46],
-      [1.24, 1.89, 4.99],
-      edge,
-    )
-    wing(
-      [1.04, 2.18, 0.3],
-      [2.08, 5.24, 2.65],
-      [2.08, 5.23, 3.78],
-      [1.05, 2.2, 3.6],
-      dark,
-    )
-    wing(
-      [1.13, 2.43, 2.84],
-      [2.09, 5.22, 3.44],
-      [2.09, 5.23, 3.78],
-      [1.13, 2.4, 3.61],
-      edge,
-    )
-    wing(
-      [1.97, 4.87, 2.35],
-      [2.11, 5.24, 2.63],
-      [2.11, 5.24, 3.78],
-      [1.97, 4.87, 3.76],
-      accent,
-    )
-    wing(
-      [1.92, 4.7, 2.26],
-      [1.959, 4.81, 2.36],
-      [1.959, 4.81, 3.74],
-      [1.92, 4.7, 3.74],
-      metal,
-    )
-    wing(
-      [1.3, 2.97, 1.12],
-      [1.33, 3.01, 1.17],
-      [1.33, 3.03, 3.63],
-      [1.3, 2.97, 3.63],
-      0x5b8096,
-    )
-    // Bevel the fins so the canted tail stays visible edge-on.
-    rod([s*1.04,2.18,.30],[s*2.08,5.24,2.65],.046,edge,.029,6)
-    rod([s*2.08,5.24,2.65],[s*2.08,5.23,3.78],.035,accent,.035,6)
-    rod([s*1.05,2.2,3.6],[s*2.08,5.23,3.78],.027,dark,.022,6)
+    // All-moving stabilators mix pitch and differential roll. A true
+    // tapered root connects them to the twin engine fairings.
+    const tail=parts.count()
+    leaf51([[1.08,1.94,2.79],[4.27,1.796,4.48],[4.04,1.76,5.55],[1.19,1.91,5.03]]
+      .map(([u,v,w])=>[s*u,v,w]),[0,-.12,0],0x778998,dark)
+    wing([1.26,1.942,2.908],[4.27,1.803,4.48],[4.25,1.81,4.58],[1.36,1.947,3.11],metal)
+    wing([3.54,1.852,4.14],[3.703,1.836,4.21],[3.615,1.805,5.44],[3.453,1.823,5.415],dark)
+    wing([3.744,1.838,4.25],[3.831,1.821,4.29],[3.72,1.811,5.478],[3.65,1.814,5.445],accent)
+    hinge(f=>pitch51(f)*.82+s*roll51(f)*.27,tail,[s*1.17,1.905,3.85],[3.12,-.132*s,.78*s],-25.5)
+    // The rudder has its own spar. No fixed duplicate behind a deflected
+    // surface. Stripe ends follow the actual hinge and move with the cap.
+    const point=(u,v,d=0)=>[s*(1.052+1.03*v+d),2.174+3.076*v,
+      .29+2.314*v+u*(3.37-2.161*v)]
+    const band=(l,r,a,b,d,colour)=>quad(point(l,a,d),point(r,a,d),point(r,b,d),point(l,b,d),colour)
+    leaf51([point(0,0),point(.725,0),point(.725,1),point(0,1)],[-s*.09,.02,0],0x354558,dark)
+    for(const d of [.013,-.102]){
+      band(.01,.719,.866,.994,d,accent)
+      band(.026,.709,.80,.833,d,metal)
+      band(.028,.70,.25,.267,d,0x5b8096)
+    }
+    rod(point(0,0),point(0,1),.061,edge,.034,6)
+    rod(point(0,1),point(.72,1),.046,accent,.039,6)
+    const rudder=parts.count()
+    const root=point(.739,0),top=point(.739,1)
+    leaf51([root,top,point(1,1),point(1,0)],[-s*.053,.006,0],edge,dark)
+    for(const d of [.01,-.061]){
+      band(.742,.995,.867,.998,d,accent)
+      band(.742,.995,.80,.833,d,metal)
+    }
+    hinge(f=>f.rudder??0,rudder,root,top.map((t,j)=>t-root[j]),26)
     // Main exhaust hatch, lock pins and stripe around the nacelle.
     rod([x, 1.83, 4.39], [x, 1.83, 4.5], 0.68, dark, 0.657, 20)
     rod([x, 1.83, 4.49], [x, 1.83, 4.55], 0.667, metal, 0.663, 20)
@@ -1175,6 +1182,15 @@ function fighter(scene, halo, c) {
       12,
     )
     rod([x, 1.63, 0.76], [ax, 0.68, 0], 0.047, dark)
+    // Oleos, scissor links and disc brake spokes all retract with the leg.
+    rod([ax,.382,.075],[ax-s*.23,.91,.009],.074,0xcedae1,.09,8)
+    rod([ax,.465,-.081],[ax-s*.115,.76,-.32],.033,metal,.036,5)
+    rod([ax-s*.115,.76,-.32],[ax-s*.24,1.08,-.073],.028,edge,.03,5)
+    for(let i=0;i<6;i++){
+      const pt=(u,r)=>[ax+s*.285,.378+Math.cos(u)*r,Math.sin(u)*r]
+      const a=i*PI/3
+      quad(pt(a,.107),pt(a+.212,.203),pt(a+.445,.203),pt(a+.214,.107),0x445468)
+    }
     hinge('gear', leg, [s * 1.55, 1.72, -0.16], [0, 0, 1], -s * 108)
     rod([0.71 * s, 2.22, -7.28], [0.77 * s, 2.26, -5.6], 0.04, edge)
     rod([0.72 * s, 2.26, -6.92], [0.79 * s, 2.3, -6.51], 0.072, accent)
@@ -1191,6 +1207,12 @@ function fighter(scene, halo, c) {
       0.29,
       14,
     )
+  rod([0,1.71,-5.519],[0,.753,-5.866],.055,edge,.048,6)
+  for(const s of [-1,1]){
+    rod([s*.18,.29,-5.67],[s*.204,.29,-5.67],.143,metal,.151,10)
+    rod([s*.204,.29,-5.67],[s*.209,.29,-5.67],.081,dark,.079,8)
+    box(s*.112,.994,-6.024,.069,.108,.085,0xfff8cb)
+  }
   hinge('gear', nose, [0, 1.59, -6.17], [1, 0, 0], -83)
   // Rich graphics bake the markings onto the moving shell. In simple
   // mode retain the two lightweight stencil boards on each side.
@@ -2500,6 +2522,7 @@ export function makeCarrierView(engine, c, preset='auto') {
     lift = 0,
     w = engine.domElement.width,
     h = engine.domElement.height,
+    composite,
   ) {
     const aspect = w / h,
       narrow = aspect < 1,
@@ -2524,8 +2547,10 @@ export function makeCarrierView(engine, c, preset='auto') {
         (0.035 + 0.18 * power * power + 0.15 * heat) * (storm ? 1.07 : 1)
     }
     for (const b of beacon) {
-      b.scale.setScalar(storm ? 1.31 : 0.66)
-      b.material.opacity = storm ? 0.73 : 0.41
+      const phase=f.t%1.24,flash=phase<.053||(phase>.145&&phase<.203)
+      b.material.color.setHex(flash?0xeefaff:b.position.x<0?0xff2413:0x32ff94)
+      b.scale.setScalar(flash?1.45:storm?1.14:.58)
+      b.material.opacity=flash?.93:storm?.73:.39
     }
     exhaust(f)
     contact(f)
@@ -2576,9 +2601,13 @@ export function makeCarrierView(engine, c, preset='auto') {
     if (fx) fx(f, x, y, z)
     const clear = engine.autoClear
     try {
-      engine.setRenderTarget(null)
+      engine.setRenderTarget(composite?.target??null)
       engine.autoClear = true
       engine.render(scene, camera)
+      if(composite){
+        engine.setRenderTarget(null)
+        composite.present()
+      }
       if (rain && !f.impact)
         rain.draw(engine, f, aspect, seat, ocean.flash.value)
       if (seat && Math.abs(orbit) < 0.09 && Math.abs(lift) < 0.13) {
@@ -2588,6 +2617,7 @@ export function makeCarrierView(engine, c, preset='auto') {
         engine.render(panel.layer, panel.cam)
       }
     } finally {
+      if(composite&&engine.getRenderTarget()===composite.target)engine.setRenderTarget(null)
       engine.autoClear = clear
     }
   }
@@ -2608,3 +2638,5 @@ export function makeCarrierView(engine, c, preset='auto') {
   }
   return { draw, dispose }
 }
+
+export {fighter as fighterModel51, fighterRig as rig51}

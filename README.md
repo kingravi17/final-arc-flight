@@ -10,6 +10,25 @@ Land an airliner in a daily challenge or bring a fighter back to a moving deck. 
 
 The GitHub Pages edition stores scores and flight paths locally. The Cloudflare edition shares rankings and supports optional flight sync. No account or installation is needed to play. Each origin has separate local progress. The public repository contains game source and build tools. Native distribution packages, signing materials and private deployment state are kept out of the repository.
 
+## V33.15.0 · Adaptive 4K and rebuilt aircraft
+
+Open **Graphics, ATC radio & cockpit seat** before a flight or pause and change **Graphics**. Saved settings carry over. Use **Auto** on phones. It has independent scene and instrument budgets. Desktop players can choose either of the following on eligible devices with data saving off.
+
+* **4K output · Adaptive** presents up to 3840 × 2160. It starts the 3D world at up to 1920 × 1080, adjusts its pixel count using recent frame intervals and scales the final colour image for display. The cockpit is drawn afterwards. There is no synthetic frame generation. This option targets 60 FPS. Actual frame rates depend on the device and scene.
+* **Native 4K · Fixed** draws the entire scene at the output resolution, up to 3840 × 2160. It retains the cinematic effects and costs more GPU time. The 4K choices both request the large material sheets on capable desktops. A 4096-pixel material describes texture size, independently of screen resolution.
+
+Pause to inspect measured FPS and output dimensions. If the scene and display resolutions differ, the report also shows 3D scene size. The world uses the same flight controls, map coordinates and collision data in both modes.
+
+The new aircraft surfaces use a [fresh Blender Cycles GPU bake](BAKE51.md). Moving engine components, swept tail sections, gear, flaps and fighter control surfaces are modeled in the shared aircraft code. On mapped terrain with aerial coverage, the shader takes colour and parcel shapes from the site image and adds slope erosion, ground cover, snow, rippling water and directional shading where applicable. Sites without that input retain the existing procedural fallback. Airport fittings, facade details and lot layouts are illustrative. The game is an approximation for entertainment.
+
+For the optional browser regression pass, start the local server on port 8080, install Edge and Playwright Core, then use the following command. Replace the second path with the directory containing Playwright Core’s index.mjs. The script uses isolated browser profiles and blocks score submissions.
+
+```powershell
+node city45-smoke.mjs C:\Temp\ArcFrames .\node_modules\playwright-core http://127.0.0.1:8080 IXL-land-adaptive-sample IXL-land-native-sample IXL-land-phone-sample HYD-wide-sample
+```
+
+Each sample counts actual presentations and browser callbacks for 20 seconds, checks uploaded terrain and aircraft texture dimensions and saves a screenshot. The phone and landscape runs emulate touch and viewport size on the host GPU. Device validation still requires the target phones.
+
 ## V33.14.1 · Leh valley arrival and light tracking
 
 This release replaces the V33.14.0 CPU preview surfaces with results from a [private Kaggle Tesla T4 render via Actions](https://github.com/kingravi17/final-arc-flight/actions/runs/52586502255). The GPU generated three 4096² source maps. A Blender 4.5.6 Cycles CUDA pass supplied directional detail for the rock surface. A second Blender bake produced the final panels for three screen tiers. You can check both receipts and every shipped file with `python -B verify50.py --all`. The interactive renderer remains WebGL in the browser.

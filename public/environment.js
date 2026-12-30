@@ -208,7 +208,7 @@ export function buildWorld(c, scene) {
       depthWrite: false,
     }),
   )
-  sky.renderOrder = -5
+  sky.renderOrder = 40 // shade sky only where opaque objects left the depth clear
   scene.add(sky)
   const clouds = atmosphere(c, scene, texture)
   const glow = texture(64, 64, (g) => {
