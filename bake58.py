@@ -9,7 +9,7 @@ from PIL import Image
 
 k.KERNEL='final-arc-urban-58-20270102'
 k.TITLE='Final Arc Urban 58 20270102'
-k.PATTERN=r'\A(?:(?:(?:urban)(?:paint|data|lit))56\.webp|receipt58\.json)\Z'
+k.PATTERN=r'\A(?:(?:(?:urban)(?:paint|data|lit))58\.webp|receipt58\.json)\Z'
 
 def main():
     if not __debug__:raise RuntimeError('Validation must be enabled')
