@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       max-parallel: 2
       matrix:
-        shard: [0, 1, 2, 3]
+        shard: ['AMD BLR JAI', 'BKK DEL HYD']
     env:
       OPENBLAS_NUM_THREADS: 1
       OMP_NUM_THREADS: 1
@@ -24,12 +24,13 @@ jobs:
         with:
           python-version: '3.11'
       - run: python -m pip install numpy scipy pillow pyproj
-      - run: python -B -u rangesGlobal59.py "$RUNNER_TEMP/work" ${{ matrix.shard }} 4
+      - run: python -B -u rangesGlobal59.py "$RUNNER_TEMP/work" 0 1 ${{ matrix.shard }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
-          name: terrain59-${{ matrix.shard }}
+          name: dense59-${{ strategy.job-index }}
           retention-days: 1
           if-no-files-found: error
           path: |
             ${{ runner.temp }}/work/satellite59-*.webp
             ${{ runner.temp }}/work/ranges59.json
+

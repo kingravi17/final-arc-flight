@@ -121,7 +121,12 @@ def read_cog(folder,scene,projection,band,selected=None):
 def encode(rgb, folder, code):
     src=Image.fromarray(rgb)
     outputs=[]
-    for n, suffix, cap, qualities in [(4096,'',3000000,[74,68,62,55,48]), (2048,'-2',850000,[62,56,50,44])]:
+    # Dense cities such as Delhi need more encoded detail than open hills.
+    # Allow larger files for those sites instead of lowering optical quality.
+    urban=code in ('AMD','BKK','BLR','DEL','HYD','JAI')
+    tiers=[(4096,'',5350000,[78,74,68,62]),(2048,'-2',1470000,[72,67,62,57])] if urban else [
+        (4096,'',3000000,[74,68,62,55,48]), (2048,'-2',850000,[62,56,50,44])]
+    for n, suffix, cap, qualities in tiers:
         view=src if n==N else src.resize((n,n),Image.Resampling.LANCZOS)
         output=folder/f'satellite59-{code}{suffix}.webp'
         for q in qualities:
@@ -150,6 +155,13 @@ def encode(rgb, folder, code):
 
 def build(folder,code):
     origin,scene=site(code)
+    # Standalone TCI windows in these two mountain regions had a few
+    # truly black samples. The validated secondary swaths fill the gaps.
+    supplements={'INN':['S2B_32TPT_20251226_1_L2A','S2B_32TPT_20260724_0_L2A'],
+                 'PBH':['S2B_45RYL_20230109_0_L2A']}
+    if code in supplements:
+        from rangesGlobal59 import build as mosaic
+        return mosaic(folder,code,[scene,*supplements[code]])
     zone=int(scene[4:6])
     day=datetime.strptime(scene.split('_')[2],'%Y%m%d')
     grid=projection(origin,zone,1)
