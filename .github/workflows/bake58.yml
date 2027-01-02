@@ -1,0 +1,37 @@
+name: Private Cycles road and roof relief 58
+on:
+  push:
+    branches: [bake-urban58-20270102]
+permissions:
+  contents: read
+concurrency:
+  group: final-arc-textures-58
+  cancel-in-progress: false
+jobs:
+  textures:
+    if: github.repository == 'kingravi17/final-arc-flight' && github.ref == 'refs/heads/bake-urban58-20270102' && github.actor == 'kingravi17'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 92
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0
+        with:
+          python-version: '3.11'
+      - name: Install isolated API client
+        run: |
+          python -m venv "$RUNNER_TEMP/arc58"
+          "$RUNNER_TEMP/arc58/bin/python" -m pip install --quiet kaggle==2.2.6 kagglesdk==0.1.40 pillow==11.3.0
+      - name: Bake procedural surfaces in an isolated private T4 session
+        env:
+          KAGGLE_API_TOKEN: ${{ secrets.KAGGLE_API_TOKEN }}
+        run: '"$RUNNER_TEMP/arc58/bin/python" -B bake58.py'
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: surfaces58
+          retention-days: 1
+          if-no-files-found: error
+          path: |
+            textures58/*.webp
+            textures58/receipt58.json
