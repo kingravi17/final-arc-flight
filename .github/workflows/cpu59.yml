@@ -5,7 +5,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: final-arc-textures-59
+  group: final-arc-textures-59-cpu
   cancel-in-progress: false
 jobs:
   textures:
